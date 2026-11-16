@@ -1,0 +1,373 @@
+{
+  "environment": {
+    "node": "v24.22.1",
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpus": 12,
+    "cpuModel": "Apple M3 Pro",
+    "totalMemMB": 18432,
+    "timestamp": "2026-11-14T23:02:19.500Z"
+  },
+  "agentBenchmarks": {
+    "console_primitives": {
+      "iterations": 2000,
+      "payloadBytes": 22,
+      "latencyMs": {
+        "count": 2000,
+        "p50": 0,
+        "p95": 0.001,
+        "p99": 0.002,
+        "max": 0.009
+      }
+    },
+    "console_nested_60x4": {
+      "iterations": 200,
+      "payloadBytes": 1719,
+      "latencyMs": {
+        "count": 200,
+        "p50": 0.01,
+        "p95": 0.013,
+        "p99": 0.024,
+        "max": 0.032
+      }
+    },
+    "console_circular": {
+      "iterations": 1000,
+      "payloadBytes": 39,
+      "latencyMs": {
+        "count": 1000,
+        "p50": 0.001,
+        "p95": 0.001,
+        "p99": 0.002,
+        "max": 0.013
+      }
+    },
+    "console_large_array_2000": {
+      "iterations": 500,
+      "payloadBytes": 1306,
+      "latencyMs": {
+        "count": 500,
+        "p50": 0.01,
+        "p95": 0.014,
+        "p99": 0.018,
+        "max": 0.069
+      }
+    },
+    "network_small_json": {
+      "iterations": 2000,
+      "payloadBytes": 27,
+      "latencyMs": {
+        "count": 2000,
+        "p50": 0,
+        "p95": 0.001,
+        "p99": 0.002,
+        "max": 0.014
+      }
+    },
+    "network_large_json": {
+      "iterations": 200,
+      "payloadBytes": 1060,
+      "latencyMs": {
+        "count": 200,
+        "p50": 0.009,
+        "p95": 0.012,
+        "p99": 0.028,
+        "max": 1.894
+      }
+    },
+    "fetch_200kb_nonblocking_return_ms": 0.537,
+    "fetch_200kb_captured_chars": 50012
+  },
+  "serverBenchmarks": [
+    {
+      "name": "1_fast",
+      "totalSentEvents": 10000,
+      "fastDoneMs": 138.6,
+      "drainMs": 0,
+      "fastLatenciesMs": {
+        "count": 1000,
+        "p50": 2.689,
+        "p95": 4.819,
+        "p99": 5.409,
+        "max": 5.57
+      },
+      "fastReceivedEach": [
+        10000
+      ],
+      "legacyReceivedEach": [],
+      "peakAppQueueBytes": 0,
+      "peakBufferedAmountSumBytes": 0,
+      "peakRssDeltaMB": 32.97,
+      "peakHeapDeltaMB": 24.38,
+      "midDiagDroppedEvents": 0,
+      "endDiagDroppedEvents": 0,
+      "slowAccounting": []
+    },
+    {
+      "name": "3_fast",
+      "totalSentEvents": 10000,
+      "fastDoneMs": 133.5,
+      "drainMs": 0,
+      "fastLatenciesMs": {
+        "count": 3000,
+        "p50": 3.474,
+        "p95": 4.517,
+        "p99": 5.017,
+        "max": 5.666
+      },
+      "fastReceivedEach": [
+        10000,
+        10000,
+        10000
+      ],
+      "legacyReceivedEach": [],
+      "peakAppQueueBytes": 0,
+      "peakBufferedAmountSumBytes": 0,
+      "peakRssDeltaMB": 6.86,
+      "peakHeapDeltaMB": 6.79,
+      "midDiagDroppedEvents": 0,
+      "endDiagDroppedEvents": 0,
+      "slowAccounting": []
+    },
+    {
+      "name": "10_fast",
+      "totalSentEvents": 10000,
+      "fastDoneMs": 10132.8,
+      "drainMs": 0,
+      "fastLatenciesMs": {
+        "count": 3850,
+        "p50": 15.691,
+        "p95": 21.691,
+        "p99": 24.423,
+        "max": 25.072
+      },
+      "fastReceivedEach": [
+        3850,
+        3850,
+        3850,
+        3850,
+        3850,
+        3850,
+        3850,
+        3850,
+        3850,
+        3850
+      ],
+      "legacyReceivedEach": [],
+      "peakAppQueueBytes": 10422560,
+      "peakBufferedAmountSumBytes": 5292960,
+      "peakRssDeltaMB": 55.25,
+      "peakHeapDeltaMB": 52.11,
+      "midDiagDroppedEvents": 61500,
+      "endDiagDroppedEvents": 61500,
+      "slowAccounting": []
+    },
+    {
+      "name": "1_fast_1_slow",
+      "totalSentEvents": 10000,
+      "fastDoneMs": 147.2,
+      "drainMs": 185.4,
+      "fastLatenciesMs": {
+        "count": 1000,
+        "p50": 3.6,
+        "p95": 11.091,
+        "p99": 12.018,
+        "max": 12.288
+      },
+      "fastReceivedEach": [
+        10000
+      ],
+      "legacyReceivedEach": [],
+      "peakAppQueueBytes": 1042472,
+      "peakBufferedAmountSumBytes": 530362,
+      "peakRssDeltaMB": 84.67,
+      "peakHeapDeltaMB": 3.57,
+      "midDiagDroppedEvents": 7430,
+      "endDiagDroppedEvents": 7430,
+      "slowAccounting": [
+        {
+          "idx": 0,
+          "receivedEvents": 2570,
+          "gapCount": 1,
+          "droppedReportedInGaps": 7430,
+          "accountedTotal": 10000,
+          "sentTotal": 10000,
+          "closedCode": null
+        }
+      ]
+    },
+    {
+      "name": "7_fast_3_slow",
+      "totalSentEvents": 10000,
+      "fastDoneMs": 10154.3,
+      "drainMs": 121.4,
+      "fastLatenciesMs": {
+        "count": 2625,
+        "p50": 17.143,
+        "p95": 26.56,
+        "p99": 28.395,
+        "max": 29.186
+      },
+      "fastReceivedEach": [
+        3750,
+        3750,
+        3750,
+        3750,
+        3750,
+        3750,
+        3750
+      ],
+      "legacyReceivedEach": [],
+      "peakAppQueueBytes": 10424740,
+      "peakBufferedAmountSumBytes": 3804340,
+      "peakRssDeltaMB": 20.84,
+      "peakHeapDeltaMB": 51.89,
+      "midDiagDroppedEvents": 66880,
+      "endDiagDroppedEvents": 66880,
+      "slowAccounting": [
+        {
+          "idx": 0,
+          "receivedEvents": 2290,
+          "gapCount": 1,
+          "droppedReportedInGaps": 7710,
+          "accountedTotal": 10000,
+          "sentTotal": 10000,
+          "closedCode": null
+        },
+        {
+          "idx": 1,
+          "receivedEvents": 2290,
+          "gapCount": 1,
+          "droppedReportedInGaps": 7710,
+          "accountedTotal": 10000,
+          "sentTotal": 10000,
+          "closedCode": null
+        },
+        {
+          "idx": 2,
+          "receivedEvents": 2290,
+          "gapCount": 1,
+          "droppedReportedInGaps": 7710,
+          "accountedTotal": 10000,
+          "sentTotal": 10000,
+          "closedCode": null
+        }
+      ]
+    },
+    {
+      "name": "mixed_legacy_and_batch",
+      "totalSentEvents": 2000,
+      "fastDoneMs": 160.5,
+      "drainMs": 0,
+      "fastLatenciesMs": {
+        "count": 400,
+        "p50": 25.52,
+        "p95": 123.017,
+        "p99": 123.805,
+        "max": 123.932
+      },
+      "fastReceivedEach": [
+        2000,
+        2000
+      ],
+      "legacyReceivedEach": [
+        2000,
+        2000
+      ],
+      "peakAppQueueBytes": 688020,
+      "peakBufferedAmountSumBytes": 2111280,
+      "peakRssDeltaMB": 3.27,
+      "peakHeapDeltaMB": 5.83,
+      "midDiagDroppedEvents": 0,
+      "endDiagDroppedEvents": 0,
+      "slowAccounting": []
+    },
+    {
+      "name": "large_250kb_batches",
+      "totalSentEvents": 100,
+      "fastDoneMs": 156.8,
+      "drainMs": 185.3,
+      "fastLatenciesMs": {
+        "count": 40,
+        "p50": 28.585,
+        "p95": 124.685,
+        "p99": 125.089,
+        "max": 125.089
+      },
+      "fastReceivedEach": [
+        100,
+        100
+      ],
+      "legacyReceivedEach": [],
+      "peakAppQueueBytes": 1354287,
+      "peakBufferedAmountSumBytes": 2031489,
+      "peakRssDeltaMB": 14.09,
+      "peakHeapDeltaMB": 9.56,
+      "midDiagDroppedEvents": 35,
+      "endDiagDroppedEvents": 35,
+      "slowAccounting": [
+        {
+          "idx": 0,
+          "receivedEvents": 65,
+          "gapCount": 1,
+          "droppedReportedInGaps": 35,
+          "accountedTotal": 100,
+          "sentTotal": 100,
+          "closedCode": null
+        }
+      ]
+    }
+  ],
+  "globalMemoryVerification": {
+    "initialSlowViewers": 18,
+    "remainingConnectedViewers": 18,
+    "disconnectedWith1011": 0,
+    "globalQueuedBytes": 16773574,
+    "globalBudgetBytes": 16777216,
+    "sumViewerBufferedAmountBytes": 9518670,
+    "note": "globalQueuedBytes tracks application queues only, NOT sum of viewer.bufferedAmount."
+  },
+  "e2eStageLatency": {
+    "totalCapturedEvents": 4115,
+    "totalReceivedEvents": 4527,
+    "totalReduxDispatches": 620,
+    "uncorrelatedCount": 0,
+    "clientParseMs": {
+      "count": 620,
+      "p50": 0.015,
+      "p95": 0.04,
+      "p99": 0.088,
+      "max": 0.264
+    },
+    "reduxDispatchMs": {
+      "count": 620,
+      "p50": 1.985,
+      "p95": 4.82,
+      "p99": 5.614,
+      "max": 6.511
+    },
+    "totalCaptureToReduxMs": {
+      "count": 4115,
+      "p50": 18.096,
+      "p95": 42.95,
+      "p99": 46.897,
+      "max": 47.055
+    },
+    "eventLoopDelayP99Ms": 13.763,
+    "rssDeltaMB": 113.73,
+    "heapDeltaMB": -25.77
+  },
+  "clientReduxBenchmarks": {
+    "cumulative_10000_events": {
+      "batches": 200,
+      "totalMs": 186.15,
+      "retainedEvents": 500
+    }
+  },
+  "futureReduxTransport": {
+    "acceptedInBatchTransport": true,
+    "reduxEventsRetainedInLatest500": 50,
+    "sampleType": "redux.action"
+  },
+  "compatibilityMatrix": {}
+}

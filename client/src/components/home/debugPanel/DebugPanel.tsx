@@ -5,65 +5,86 @@ import type { AppDispatch } from "../../../redux/Store";
 import {
   clearEvents,
   setFilter,
-  selectFilter,
   selectAllEvents,
+  selectFilter,
+  selectFilteredEvents,
+  selectFilterCounts,
+  selectAvailableNetworkMethods,
 } from "../../../redux/debugSlice/DebugSlice";
 import { useAppSelector } from "../../../hooks/redux/useRedux";
-import { FILTERS, applyFilter, getFilterCount } from "./utils/filters";
+import type { TimelineExpansionController } from "./utils/types";
+import { FILTERS } from "./utils/filters";
 import { TimelineItem } from "./components/TimelineItem/TimelineItem";
 import { EmptyState } from "./components/EmptyState/EmptyState";
 import { TypesPanel } from "./components/TypesPanel/TypesPanel";
-import type { NetworkEvent } from "../../../redux/debugSlice/types";
+import { StreamGapBanners } from "./components/StreamGapBanners/StreamGapBanners";
+import { useVirtualTimeline } from "./hooks/useVirtualTimeline";
+import { useTimelineExpansionState } from "./hooks/useTimelineExpansionState";
 import styles from "./DebugPanel.module.css";
 
-export const DebugPanel = () => {
+export interface DebugPanelProps {
+  expansion?: TimelineExpansionController;
+}
+
+export const DebugPanel = ({ expansion: externalExpansion }: DebugPanelProps = {}) => {
   const dispatch = useDispatch<AppDispatch>();
-  const filter = useAppSelector(selectFilter);
   const allEvents = useAppSelector(selectAllEvents);
+  const filter = useAppSelector(selectFilter);
+  const filteredEvents = useAppSelector(selectFilteredEvents);
+  const filterCounts = useAppSelector(selectFilterCounts);
+  const availableMethods = useAppSelector(selectAvailableNetworkMethods);
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [openId, setOpenId] = useState<string | null>(null);
   const [typesOpen, setTypesOpen] = useState(false);
   const [selectedMethods, setSelectedMethods] = useState<Set<string>>(new Set());
 
-  const availableMethods = useMemo(() => {
-    if (filter !== "network") return [];
-    const methods = new Set<string>();
-    allEvents.forEach((e) => {
-      if (e.type === "network" && e.method) {
-        methods.add(e.method.toUpperCase());
-      }
-    });
-    return Array.from(methods).sort();
-  }, [allEvents, filter]);
+  // Fallback internal state keeps standalone DebugPanel mounts working while
+  // letting Home own expansion state across Files/Debug view navigation.
+  const internalExpansion = useTimelineExpansionState({
+    events: allEvents,
+    enabled: !externalExpansion,
+  });
+  const expansion = externalExpansion ?? internalExpansion;
 
-  const filtered = applyFilter(allEvents, filter);
-
-  let methodFiltered = filtered;
-  if (filter === "network" && selectedMethods.size > 0) {
-    methodFiltered = filtered.filter((e) => {
+  const methodFiltered = useMemo(() => {
+    if (filter !== "network" || selectedMethods.size === 0) {
+      return filteredEvents;
+    }
+    return filteredEvents.filter((e) => {
       if (e.type !== "network") return false;
       return e.method && selectedMethods.has(e.method.toUpperCase());
     });
-  }
+  }, [filteredEvents, filter, selectedMethods]);
 
-  const events = searchQuery
-    ? methodFiltered.filter((event) => {
-        const query = searchQuery.toLowerCase();
-        if (event.type === "console") {
-          return event.args.some((arg) =>
-            String(arg).toLowerCase().includes(query)
-          );
-        }
-        if (event.type === "network") {
-          return (
-            event.url.toLowerCase().includes(query) ||
-            (event.method && event.method.toLowerCase().includes(query))
-          );
-        }
-        return false;
-      })
-    : methodFiltered;
+  const events = useMemo(() => {
+    if (!searchQuery) return methodFiltered;
+    const query = searchQuery.toLowerCase();
+    return methodFiltered.filter((event) => {
+      if (event.type === "console") {
+        return event.args.some((arg) =>
+          String(arg).toLowerCase().includes(query)
+        );
+      }
+      if (event.type === "network") {
+        return (
+          event.url.toLowerCase().includes(query) ||
+          (event.method && event.method.toLowerCase().includes(query))
+        );
+      }
+      return false;
+    });
+  }, [methodFiltered, searchQuery]);
+
+  const {
+    containerRef,
+    visibleItems,
+    topSpacerHeight,
+    bottomSpacerHeight,
+    newEventsCount,
+    scrollToTop,
+    handleMeasure,
+    handleScroll,
+  } = useVirtualTimeline({ items: events });
 
   return (
     <div className={styles.container}>
@@ -78,14 +99,13 @@ export const DebugPanel = () => {
         />
         <div className={styles.filterBar}>
           {FILTERS.map((f) => {
-            const count = getFilterCount(allEvents, f.key);
+            const count = filterCounts[f.key] ?? 0;
             return (
               <button
                 key={f.key}
                 className={`${styles.filterBtn} ${filter === f.key ? styles.filterBtnActive : ""}`}
                 onClick={() => {
                   dispatch(setFilter(f.key));
-                  setOpenId(null);
                 }}
               >
                 {f.label}
@@ -125,7 +145,7 @@ export const DebugPanel = () => {
             title="Clear"
             onClick={() => {
               dispatch(clearEvents());
-              setOpenId(null);
+              expansion.clearAll();
             }}
           >
             <svg
@@ -145,6 +165,18 @@ export const DebugPanel = () => {
           </button>
         </div>
       </div>
+
+      <StreamGapBanners />
+
+      {newEventsCount > 0 && (
+        <button
+          className={styles.newEventsBadge}
+          onClick={scrollToTop}
+          title="Click to jump to newest events"
+        >
+          ↓ {newEventsCount} new event{newEventsCount === 1 ? "" : "s"}
+        </button>
+      )}
 
       {filter === "network" && availableMethods.length > 0 && (
         <div className={styles.methodsBar}>
@@ -169,21 +201,32 @@ export const DebugPanel = () => {
         </div>
       )}
 
-      <div className={styles.timeline}>
+      <div
+        ref={containerRef}
+        className={styles.timeline}
+        onScroll={handleScroll}
+      >
         {events.length === 0 ? (
           <EmptyState />
         ) : (
-          events.map((event, i) => (
-            <TimelineItem
-              key={event.id}
-              event={event}
-              prevTs={events[i + 1]?.timestamp}
-              isOpen={openId === event.id}
-              onToggle={() =>
-                setOpenId((prev) => (prev === event.id ? null : event.id))
-              }
-            />
-          ))
+          <>
+            <div style={{ height: topSpacerHeight, flexShrink: 0 }} />
+            {visibleItems.map(({ event, index }) => (
+              <TimelineItem
+                key={event.id}
+                event={event}
+                prevTs={events[index + 1]?.timestamp}
+                isOpen={expansion.expandedIds.has(event.id)}
+                uiState={expansion.uiStateById.get(event.id)}
+                onToggle={expansion.toggleExpanded}
+                onTabChange={expansion.setItemTab}
+                onResponseViewChange={expansion.setItemResponseView}
+                onJsonPathToggle={expansion.toggleJsonPath}
+                onMeasure={handleMeasure}
+              />
+            ))}
+            <div style={{ height: bottomSpacerHeight, flexShrink: 0 }} />
+          </>
         )}
       </div>
 

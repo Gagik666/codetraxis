@@ -4,7 +4,7 @@
   "private": true,
   "main": "src/index.ts",
   "scripts": {
-    "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
+    "dev": "node ../scripts/ensure-core.js --dev && ts-node-dev --respawn --transpile-only src/index.ts",
     "build": "tsc",
     "lint": "eslint src"
   },

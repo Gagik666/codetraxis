@@ -5,7 +5,7 @@
  * __PROJECT_ID__ is replaced at install time with the server's unique project ID.
  * __XHR_LINE__ is replaced with the appropriate XHR setup line (with/without comment).
  */
-import { createTreeViewerBridge } from "./shared";
+import { createTreeViewerBridge, redactUrl, redactHeaders } from "./shared";
 import { setupConsoleInterceptor } from "./interceptors/consoleInterceptor";
 import { setupFetchInterceptor }   from "./interceptors/fetchInterceptor";
 import { setupXhrInterceptor }     from "./interceptors/xhrInterceptor";
@@ -142,82 +142,141 @@ export function attachAxios(instance: any): void {
   if (instance[INSTALLED_KEY]) return;
   instance[INSTALLED_KEY] = true;
 
-  const REQ_ID_KEY    = "__tv_req_id__";
-  const REQ_START_KEY = "__tv_req_start__";
+  interface AxiosCapturedMeta {
+    id: string;
+    start: number;
+    method: string;
+    url: string;
+    requestHeaders?: Record<string, string>;
+    requestBody?: unknown;
+  }
+
+  const metaByConfig = new WeakMap<object, AxiosCapturedMeta>();
 
   const joinUrl = (base?: string, url?: string) => {
-    if (!base) return url || "";
-    if (!url)  return base;
-    try { return new URL(url, base).toString(); } catch { return `${base}${url}`; }
+    const raw = (() => {
+      if (!base) return url || "";
+      if (!url)  return base;
+      try { return new URL(url, base).toString(); } catch { return `${base}${url}`; }
+    })();
+    return redactUrl(raw, treeViewerBridge.config?.redaction);
   };
 
   const normalizeHeaders = (h: unknown): Record<string, string> | undefined => {
-    if (!h) return undefined;
+    if (!h || typeof h !== "object") return undefined;
     try {
-      if (typeof (h as any).toJSON === "function") return (h as any).toJSON() as Record<string, string>;
-      return { ...(h as Record<string, string>) };
+      const sourceObj: Record<string, unknown> =
+        typeof (h as { toJSON?: unknown }).toJSON === "function"
+          ? ((h as { toJSON: () => Record<string, unknown> }).toJSON() ?? {})
+          : (h as Record<string, unknown>);
+      const out: Record<string, string> = {};
+      const keys = Object.keys(sourceObj);
+      const limit = Math.min(keys.length, 50);
+      for (let i = 0; i < limit; i++) {
+        const k = keys[i];
+        const v = sourceObj[k];
+        if (v != null && typeof v !== "function") {
+          out[k] = String(v).slice(0, 2000);
+        }
+      }
+      return redactHeaders(out, treeViewerBridge.config?.redaction);
     } catch { return undefined; }
+  };
+
+  const serializeAxiosData = (data: unknown, profile: "networkRequest" | "networkResponse"): unknown => {
+    if (data === undefined) return undefined;
+    try {
+      return treeViewerBridge.safeSerialize(data, profile);
+    } catch {
+      return "[unserializable]";
+    }
   };
 
   instance.interceptors.request.use(
     (config: any) => {
-      const id    = treeViewerBridge.uid();
-      const start = Date.now();
-      config[REQ_ID_KEY]    = id;
-      config[REQ_START_KEY] = start;
-      treeViewerBridge.send({
-        id, type: "network", transport: "axios",
-        method: (config.method || "get").toUpperCase(),
-        url: joinUrl(config.baseURL, config.url),
-        requestHeaders: normalizeHeaders(config.headers),
-        requestBody: treeViewerBridge.safeSerialize(config.data),
-        state: "pending", timestamp: start,
-      });
+      try {
+        const id     = treeViewerBridge.uid();
+        const start  = Date.now();
+        const method = String(config?.method || "get").toUpperCase();
+        const url    = joinUrl(config?.baseURL, config?.url);
+        const requestHeaders = normalizeHeaders(config?.headers);
+        const requestBody    = serializeAxiosData(config?.data, "networkRequest");
+
+        if (config && typeof config === "object") {
+          metaByConfig.set(config, { id, start, method, url, requestHeaders, requestBody });
+        }
+
+        treeViewerBridge.send({
+          id, type: "network", transport: "axios",
+          method, url, requestHeaders, requestBody,
+          state: "pending", timestamp: start,
+        });
+      } catch { /* never break axios request */ }
       return config;
     },
     (error: any) => {
-      treeViewerBridge.send({
-        id: treeViewerBridge.uid(), type: "network", transport: "axios",
-        state: "error", timestamp: Date.now(),
-        error: treeViewerBridge.safeSerialize(error),
-      });
+      try {
+        treeViewerBridge.send({
+          id: treeViewerBridge.uid(), type: "network", transport: "axios",
+          state: "error", timestamp: Date.now(),
+          error: treeViewerBridge.safeSerialize(error, "networkResponse"),
+        });
+      } catch { /* ignore */ }
       return Promise.reject(error);
     },
   );
 
   instance.interceptors.response.use(
     (response: any) => {
-      const id    = response.config[REQ_ID_KEY]    || treeViewerBridge.uid();
-      const start = response.config[REQ_START_KEY] || Date.now();
-      treeViewerBridge.send({
-        id, type: "network", transport: "axios",
-        method: (response.config.method || "get").toUpperCase(),
-        url: joinUrl(response.config.baseURL, response.config.url),
-        status: response.status,
-        requestHeaders: normalizeHeaders(response.config.headers),
-        requestBody: treeViewerBridge.safeSerialize(response.config.data),
-        responseHeaders: normalizeHeaders(response.headers),
-        responseBody: treeViewerBridge.safeSerialize(response.data),
-        state: "success", duration: Date.now() - start, timestamp: start,
-      });
+      try {
+        const cfg = response?.config;
+        const cached = cfg && typeof cfg === "object" ? metaByConfig.get(cfg) : undefined;
+        const id     = cached?.id     ?? treeViewerBridge.uid();
+        const start  = cached?.start  ?? Date.now();
+        const method = cached?.method ?? String(cfg?.method || "get").toUpperCase();
+        const url    = cached?.url    ?? joinUrl(cfg?.baseURL, cfg?.url);
+        const requestHeaders = cached ? cached.requestHeaders : normalizeHeaders(cfg?.headers);
+        const requestBody    = cached ? cached.requestBody    : serializeAxiosData(cfg?.data, "networkRequest");
+
+        treeViewerBridge.send({
+          id, type: "network", transport: "axios",
+          method, url,
+          status: response?.status,
+          requestHeaders,
+          requestBody,
+          responseHeaders: normalizeHeaders(response?.headers),
+          responseBody: serializeAxiosData(response?.data, "networkResponse"),
+          state: "success", duration: Date.now() - start, timestamp: start,
+        });
+      } catch { /* never break axios response */ }
       return response;
     },
     (error: any) => {
-      const cfg   = error?.config || {};
-      const id    = cfg[REQ_ID_KEY]    || treeViewerBridge.uid();
-      const start = cfg[REQ_START_KEY] || Date.now();
-      treeViewerBridge.send({
-        id, type: "network", transport: "axios",
-        method: (cfg.method || "get").toUpperCase(),
-        url: joinUrl(cfg.baseURL, cfg.url),
-        status: error?.response?.status,
-        requestHeaders: normalizeHeaders(cfg.headers),
-        requestBody: treeViewerBridge.safeSerialize(cfg.data),
-        responseHeaders: normalizeHeaders(error?.response?.headers),
-        responseBody: treeViewerBridge.safeSerialize(error?.response?.data),
-        state: "error", duration: Date.now() - start, timestamp: start,
-        error: treeViewerBridge.safeSerialize({ message: error?.message, code: error?.code, name: error?.name }),
-      });
+      try {
+        const cfg = error?.config;
+        const cached = cfg && typeof cfg === "object" ? metaByConfig.get(cfg) : undefined;
+        const id     = cached?.id     ?? treeViewerBridge.uid();
+        const start  = cached?.start  ?? Date.now();
+        const method = cached?.method ?? String(cfg?.method || "get").toUpperCase();
+        const url    = cached?.url    ?? joinUrl(cfg?.baseURL, cfg?.url);
+        const requestHeaders = cached ? cached.requestHeaders : normalizeHeaders(cfg?.headers);
+        const requestBody    = cached ? cached.requestBody    : serializeAxiosData(cfg?.data, "networkRequest");
+
+        treeViewerBridge.send({
+          id, type: "network", transport: "axios",
+          method, url,
+          status: error?.response?.status,
+          requestHeaders,
+          requestBody,
+          responseHeaders: normalizeHeaders(error?.response?.headers),
+          responseBody: serializeAxiosData(error?.response?.data, "networkResponse"),
+          state: "error", duration: Date.now() - start, timestamp: start,
+          error: treeViewerBridge.safeSerialize(
+            { message: error?.message, code: error?.code, name: error?.name },
+            "networkResponse",
+          ),
+        });
+      } catch { /* never break axios error rejection */ }
       return Promise.reject(error);
     },
   );
@@ -234,43 +293,58 @@ export function attachSocketIO(socket: any): void {
   if (socket[INSTALLED_KEY]) return;
   socket[INSTALLED_KEY] = true;
 
-  const url: string = socket.io?.uri ?? socket.nsp ?? "socket.io";
+  const url: string = redactUrl(
+    socket.io?.uri ?? socket.nsp ?? "socket.io",
+    treeViewerBridge.config?.redaction,
+  );
 
   // ── Incoming events ──────────────────────────────────────────────────────
-  socket.onAny((event: string, ...args: unknown[]) => {
-    treeViewerBridge.send({
-      id: treeViewerBridge.uid(),
-      type: "network",
-      transport: "websocket",
-      url,
-      method: "MESSAGE",
-      responseBody: treeViewerBridge.truncate(
-        JSON.stringify({ event, data: args.length === 1 ? args[0] : args }),
-      ),
-      state: "success",
-      timestamp: Date.now(),
+  if (typeof socket.onAny === "function") {
+    socket.onAny((event: string, ...args: unknown[]) => {
+      try {
+        const payload = treeViewerBridge.safeSerialize(
+          { event, data: args.length === 1 ? args[0] : args },
+          "socketIO",
+        );
+        treeViewerBridge.send({
+          id: treeViewerBridge.uid(),
+          type: "network",
+          transport: "websocket",
+          url,
+          method: "MESSAGE",
+          responseBody: payload,
+          state: "success",
+          timestamp: Date.now(),
+        });
+      } catch { /* never break socket.io listener */ }
     });
-  });
+  }
 
   // ── Outgoing events ──────────────────────────────────────────────────────
-  const origEmit = socket.emit.bind(socket);
-  socket.emit = (event: string, ...args: unknown[]) => {
-    if (!["ping", "pong"].includes(event)) {
-      treeViewerBridge.send({
-        id: treeViewerBridge.uid(),
-        type: "network",
-        transport: "websocket",
-        url,
-        method: "SEND",
-        requestBody: treeViewerBridge.truncate(
-          JSON.stringify({ event, data: args[0] }),
-        ),
-        state: "success",
-        timestamp: Date.now(),
-      });
-    }
-    return origEmit(event, ...args);
-  };
+  if (typeof socket.emit === "function") {
+    const origEmit = socket.emit;
+    socket.emit = function(this: any, event: string, ...args: unknown[]) {
+      try {
+        if (!["ping", "pong"].includes(event)) {
+          const payload = treeViewerBridge.safeSerialize(
+            { event, data: args.length <= 1 ? args[0] : args },
+            "socketIO",
+          );
+          treeViewerBridge.send({
+            id: treeViewerBridge.uid(),
+            type: "network",
+            transport: "websocket",
+            url,
+            method: "SEND",
+            requestBody: payload,
+            state: "success",
+            timestamp: Date.now(),
+          });
+        }
+      } catch { /* never break socket.io emit */ }
+      return origEmit.apply(this, [event, ...args]);
+    };
+  }
 }
 
 export {};

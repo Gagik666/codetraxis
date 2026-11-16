@@ -22,14 +22,17 @@ export function setupConsoleInterceptor(bridge: TreeViewerBridge): void {
   (["log", "info", "warn", "error"] as const).forEach((level) => {
     // @ts-ignore
     console[level] = (...args: unknown[]) => {
-      original[level](...args);
-      bridge.send({
-        id: bridge.uid(),
-        type: "console",
-        level,
-        args: args.map((a) => bridge.safeSerialize(a)),
-        timestamp: Date.now(),
-      });
+      const result = original[level](...args);
+      try {
+        bridge.send({
+          id: bridge.uid(),
+          type: "console",
+          level,
+          args: args.map((a) => bridge.safeSerialize(a, "console")),
+          timestamp: Date.now(),
+        });
+      } catch { /* never break application console */ }
+      return result;
     };
   });
 }

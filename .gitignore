@@ -1,7 +1,5 @@
 # ===== Dependencies =====
 node_modules/
-server/src/
-client/src/
 dist/
 .env
 
@@ -50,3 +48,7 @@ lerna-debug.log*
 !.vscode/extensions.json
 !.vscode/settings.json
 codetraxisAgent-dist/
+
+# ===== Rust Core =====
+native/codetraxis-core/target/
+native/codetraxis-core/*.node

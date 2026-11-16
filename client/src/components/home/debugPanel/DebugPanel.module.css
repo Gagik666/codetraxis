@@ -208,6 +208,8 @@
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
+  /* Native scroll anchoring conflicts with virtualized item-based anchoring when rows prepend or re-measure */
+  overflow-anchor: none;
   scrollbar-width: thin;
   scrollbar-color: rgba(128, 128, 128, 0.25) transparent;
 }
@@ -221,4 +223,99 @@
   background: rgba(128, 128, 128, 0.25);
   border-radius: 4px;
 }
+
+/* ── Floating New Events Indicator ───────────────────────────────── */
+.newEventsBadge {
+  position: absolute;
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #7587a6;
+  color: #1e1e1e;
+  border: none;
+  border-radius: 14px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: background 0.15s, transform 0.15s;
+}
+
+.newEventsBadge:hover {
+  background: #8fa1c0;
+  transform: translateX(-50%) translateY(-1px);
+}
+
+/* ── Banners (Backpressure Stream Gap & Disconnect) ─────────────── */
+.bannerWarning {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: rgba(205, 168, 105, 0.12);
+  border-bottom: 1px solid rgba(205, 168, 105, 0.3);
+  padding: 8px 16px;
+  font-size: 13px;
+  color: #cda869;
+  flex-shrink: 0;
+}
+
+.bannerError {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: rgba(207, 106, 76, 0.12);
+  border-bottom: 1px solid rgba(207, 106, 76, 0.3);
+  padding: 8px 16px;
+  font-size: 13px;
+  color: #cf6a4c;
+  flex-shrink: 0;
+}
+
+.bannerContent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+
+.bannerIcon {
+  flex-shrink: 0;
+  display: inline-flex;
+}
+
+.bannerText {
+  line-height: 1.4;
+}
+
+.bannerSubtext {
+  font-size: 11px;
+  opacity: 0.8;
+  margin-left: 6px;
+}
+
+.bannerBtn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  color: inherit;
+  font-size: 11px;
+  font-family: inherit;
+  padding: 3px 8px;
+  cursor: pointer;
+  transition: background 0.15s;
+  white-space: nowrap;
+}
+
+.bannerBtn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
 

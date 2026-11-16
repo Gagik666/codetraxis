@@ -1,0 +1,29 @@
+{
+  "matrix": [
+    {
+      "pair": "Old Agent -> New Server -> New Client",
+      "status": "PASS",
+      "transportMode": "legacy unwrapped parsed by New Client"
+    },
+    {
+      "pair": "New Agent -> New Server -> Old Client",
+      "status": "PASS",
+      "transportMode": "Server unwraps event_batch into legacy individual JSON events"
+    },
+    {
+      "pair": "Old Agent -> Old Server -> New Client",
+      "status": "PASS",
+      "transportMode": "New Client handles individual legacy messages seamlessly"
+    },
+    {
+      "pair": "New Agent -> Old Server -> Old Client",
+      "status": "PASS",
+      "transportMode": "New Agent detects missing server capabilities & emits legacy individual JSON"
+    },
+    {
+      "pair": "New Agent -> New Server -> New Client",
+      "status": "PASS",
+      "transportMode": "Full protocol_control + event_batch_v1 end-to-end"
+    }
+  ]
+}

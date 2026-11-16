@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { installAgent, removeAgent } from "../utils/agent/agentInstaller";
 import { PROJECT_ID } from "../index";
+import { beginAgentTransaction, endAgentTransaction } from "../utils/watcher/watcherService";
 
 const router = Router();
 
@@ -11,11 +12,15 @@ const router = Router();
 router.post("/install", async (req, res) => {
   const targetDir = process.env.WORKING_DIR || process.cwd();
 
-  const result = await installAgent(targetDir, PROJECT_ID);
-
-  // Всегда возвращаем 200 — клиент проверяет result.success сам.
-  // 400 приводит к тому, что axios бросает исключение и result.error теряется.
-  res.json(result);
+  beginAgentTransaction();
+  try {
+    const result = await installAgent(targetDir, PROJECT_ID);
+    // Всегда возвращаем 200 — клиент проверяет result.success сам.
+    // 400 приводит к тому, что axios бросает исключение и result.error теряется.
+    res.json(result);
+  } finally {
+    endAgentTransaction();
+  }
 });
 
 /**
@@ -38,7 +43,6 @@ router.get("/config", (_req, res) => {
 router.get("/status", async (req, res) => {
   const { findEntryFile } = await import("../utils/agent/agentInstaller");
   const fs = await import("node:fs/promises");
-  const path = await import("node:path");
 
   const targetDir = process.env.WORKING_DIR || process.cwd();
   const entryFile = await findEntryFile(targetDir);
@@ -63,8 +67,13 @@ router.get("/status", async (req, res) => {
  */
 router.delete("/uninstall", async (_req, res) => {
   const targetDir = process.env.WORKING_DIR || process.cwd();
-  const result = await removeAgent(targetDir);
-  res.json(result);
+  beginAgentTransaction();
+  try {
+    const result = await removeAgent(targetDir);
+    res.json(result);
+  } finally {
+    endAgentTransaction();
+  }
 });
 
 export default router;

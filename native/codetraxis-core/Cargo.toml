@@ -1,0 +1,24 @@
+[package]
+name = "codetraxis-core"
+version = "0.1.0"
+edition = "2021"
+description = "CodeTraxis Rust Core — native Node.js addon via NAPI-RS"
+license = "MIT"
+authors = ["Gagik Vardanyan"]
+
+[lib]
+name = "codetraxis_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+globset = "0.4.21"
+ignore = "0.4.34"
+napi = { version = "2", features = ["napi4"] }
+napi-derive = "2"
+notify = "6.1.1"
+
+[build-dependencies]
+napi-build = "2"
+
+[profile.release]
+opt-level = 3

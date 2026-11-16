@@ -1,0 +1,305 @@
+{
+  "environment": {
+    "chromeVersion": "Chrome 157.0.8103.51",
+    "viewport": "1440x900",
+    "serverUrl": "http://localhost:53040/",
+    "debugWsUrl": "ws://localhost:53040/debug?projectId=cab304e7574fafa1"
+  },
+  "mountBenchmarks": {
+    "mount_50": {
+      "eventsSent": 50,
+      "wsPushToPaintMs": 23.37,
+      "mountedRows": 28,
+      "timelineScrollHeight": 2321,
+      "timelineClientHeight": 809,
+      "totalDomNodes": 312,
+      "longtaskCount": 0,
+      "maxLongtaskMs": 0,
+      "rafFrameCount": 0,
+      "rafDroppedOver20ms": 0,
+      "rafDroppedOver50ms": 0,
+      "maxRafDeltaMs": 0,
+      "cdpPerf": {
+        "layoutCount": 1,
+        "layoutDurationMs": 1.7,
+        "recalcStyleCount": 3,
+        "recalcStyleDurationMs": 0.72,
+        "scriptDurationMs": 4.7,
+        "taskDurationMs": 10.11,
+        "jsHeapUsedMB": 7.57,
+        "jsHeapTotalMB": 12.2,
+        "domNodes": 504
+      }
+    },
+    "mount_250": {
+      "eventsSent": 250,
+      "wsPushToPaintMs": 16.34,
+      "mountedRows": 28,
+      "timelineScrollHeight": 11649,
+      "timelineClientHeight": 809,
+      "totalDomNodes": 312,
+      "longtaskCount": 0,
+      "maxLongtaskMs": 0,
+      "rafFrameCount": 0,
+      "rafDroppedOver20ms": 0,
+      "rafDroppedOver50ms": 0,
+      "maxRafDeltaMs": 0,
+      "cdpPerf": {
+        "layoutCount": 5,
+        "layoutDurationMs": 2.49,
+        "recalcStyleCount": 6,
+        "recalcStyleDurationMs": 0.99,
+        "scriptDurationMs": 6.4,
+        "taskDurationMs": 11.5,
+        "jsHeapUsedMB": 8.12,
+        "jsHeapTotalMB": 12.7,
+        "domNodes": 2341
+      }
+    },
+    "mount_500": {
+      "eventsSent": 500,
+      "wsPushToPaintMs": 27.49,
+      "mountedRows": 28,
+      "timelineScrollHeight": 23309,
+      "timelineClientHeight": 809,
+      "totalDomNodes": 312,
+      "longtaskCount": 0,
+      "maxLongtaskMs": 0,
+      "rafFrameCount": 1,
+      "rafDroppedOver20ms": 0,
+      "rafDroppedOver50ms": 0,
+      "maxRafDeltaMs": 16.7,
+      "cdpPerf": {
+        "layoutCount": 10,
+        "layoutDurationMs": 6.16,
+        "recalcStyleCount": 12,
+        "recalcStyleDurationMs": 2.54,
+        "scriptDurationMs": 14.46,
+        "taskDurationMs": 25.6,
+        "jsHeapUsedMB": 9.04,
+        "jsHeapTotalMB": 15.45,
+        "domNodes": 5998
+      }
+    }
+  },
+  "throughputBenchmarks": {
+    "continuous_50_eps": {
+      "totalEvents": 150,
+      "totalMs": 3014.92,
+      "probePaintLatencyMs": {
+        "count": 4,
+        "avg": 18.67,
+        "p50": 18.3,
+        "p95": 20.62,
+        "max": 20.62
+      },
+      "mountedRows": 20,
+      "timelineScrollHeight": 8242,
+      "allCounterText": "All150",
+      "totalDomNodes": 240,
+      "longtaskCount": 0,
+      "maxLongtaskMs": 0,
+      "rafFrameCount": 182,
+      "rafDroppedOver20ms": 0,
+      "rafDroppedOver50ms": 0,
+      "maxRafDeltaMs": 16.8,
+      "cdpPerf": {
+        "layoutCount": 30,
+        "layoutDurationMs": 17.41,
+        "recalcStyleCount": 213,
+        "recalcStyleDurationMs": 15.91,
+        "scriptDurationMs": 51.95,
+        "taskDurationMs": 160.32,
+        "jsHeapUsedMB": 10.04,
+        "jsHeapTotalMB": 17.45,
+        "domNodes": 7964
+      }
+    },
+    "continuous_300_eps": {
+      "totalEvents": 1200,
+      "totalMs": 4227.89,
+      "probePaintLatencyMs": {
+        "count": 9,
+        "avg": 18.45,
+        "p50": 18.63,
+        "p95": 19.31,
+        "max": 19.31
+      },
+      "mountedRows": 24,
+      "timelineScrollHeight": 27490,
+      "allCounterText": "All500",
+      "totalDomNodes": 276,
+      "longtaskCount": 0,
+      "maxLongtaskMs": 0,
+      "rafFrameCount": 254,
+      "rafDroppedOver20ms": 0,
+      "rafDroppedOver50ms": 0,
+      "maxRafDeltaMs": 16.8,
+      "cdpPerf": {
+        "layoutCount": 80,
+        "layoutDurationMs": 57.07,
+        "recalcStyleCount": 336,
+        "recalcStyleDurationMs": 34.91,
+        "scriptDurationMs": 211.6,
+        "taskDurationMs": 470.33,
+        "jsHeapUsedMB": 9.56,
+        "jsHeapTotalMB": 19.2,
+        "domNodes": 1575
+      }
+    },
+    "burst_1000_events": {
+      "totalEvents": 1000,
+      "totalMs": 40.37,
+      "probePaintLatencyMs": {
+        "count": 1,
+        "avg": 38.57,
+        "p50": 38.57,
+        "p95": 38.57,
+        "max": 38.57
+      },
+      "mountedRows": 28,
+      "timelineScrollHeight": 23309,
+      "allCounterText": "All500",
+      "totalDomNodes": 312,
+      "longtaskCount": 0,
+      "maxLongtaskMs": 0,
+      "rafFrameCount": 3,
+      "rafDroppedOver20ms": 0,
+      "rafDroppedOver50ms": 0,
+      "maxRafDeltaMs": 16.7,
+      "cdpPerf": {
+        "layoutCount": 20,
+        "layoutDurationMs": 9.11,
+        "recalcStyleCount": 24,
+        "recalcStyleDurationMs": 3.54,
+        "scriptDurationMs": 21.77,
+        "taskDurationMs": 41.52,
+        "jsHeapUsedMB": 7.67,
+        "jsHeapTotalMB": 20.95,
+        "domNodes": 1185
+      }
+    },
+    "cumulative_3000_events": {
+      "totalEvents": 3000,
+      "totalMs": 134.69,
+      "probePaintLatencyMs": {
+        "count": 1,
+        "avg": 123.94,
+        "p50": 123.94,
+        "p95": 123.94,
+        "max": 123.94
+      },
+      "mountedRows": 28,
+      "timelineScrollHeight": 23309,
+      "allCounterText": "All500",
+      "totalDomNodes": 312,
+      "longtaskCount": 0,
+      "maxLongtaskMs": 0,
+      "rafFrameCount": 9,
+      "rafDroppedOver20ms": 0,
+      "rafDroppedOver50ms": 0,
+      "maxRafDeltaMs": 16.7,
+      "cdpPerf": {
+        "layoutCount": 60,
+        "layoutDurationMs": 32.76,
+        "recalcStyleCount": 70,
+        "recalcStyleDurationMs": 11.39,
+        "scriptDurationMs": 77.72,
+        "taskDurationMs": 137.43,
+        "jsHeapUsedMB": 10.78,
+        "jsHeapTotalMB": 27.45,
+        "domNodes": 6296
+      }
+    }
+  },
+  "dynamicHeightsAndVirtualizer": {
+    "initialMeasure": {
+      "collapsedRow0Height": 54.59,
+      "collapsedRow1Height": 54.59,
+      "timelineScrollHeightInitially": 2321,
+      "expectedIfAll50At36px": 1800,
+      "expectedIfAll50Measured51px": 2730,
+      "row0HeaderText": "03:23:39.636",
+      "row1Top": 145.59,
+      "row2Top": 200.19
+    },
+    "expandConsoleMeasure": {
+      "expandedRowHeight": 259.38,
+      "scrollHeightBefore": 2321,
+      "scrollHeightAfterImmediate": 2525,
+      "scrollHeightDelta": 204,
+      "nextRowTopBefore": 200.19,
+      "nextRowTopAfter": 404.97,
+      "overlapsNextRow": false
+    },
+    "afterScrollTrigger": {
+      "scrollHeightBeforeScrollTrigger": 2525,
+      "scrollHeightAfterScrollTrigger": 2531
+    },
+    "netTabCheck": {
+      "hResp": 222.39,
+      "shResp": 2494,
+      "hHeaders": 222.39,
+      "shHeaders": 2494,
+      "hReq": 222.39,
+      "shReq": 2494
+    },
+    "resizeCheck": {
+      "narrowRow2Height": 222.39,
+      "narrowScrollHeight": 2496
+    }
+  },
+  "scrollAnchoring": {
+    "anchorSetup": {
+      "scrollTopBefore": 1800,
+      "anchorUniqueToken": "anch_con_160",
+      "anchorFullText": "03:23:40.235 | +0ms | LOG | [anch] anch_con_160 message {\"idx\":160,\"marker\":\"anch_160\",\"data\":\"cccccccccccccccccccccccccccccc\"}",
+      "anchorTopBefore": 394.34
+    },
+    "afterPrepend10": {
+      "scrollTopAfter": 2560,
+      "scrollTopDelta": 760,
+      "anchorStillMounted": true,
+      "anchorTopAfter": 34.78,
+      "driftPx": -359.56
+    },
+    "afterEvict500": {
+      "scrollTopAfter500Burst": 20560,
+      "hasNewBanner": true
+    }
+  },
+  "filteringAndUiState": {
+    "firstRowTexts": [
+      "03:23:40.998 | +0ms | EVENT",
+      "03:23:40.998 | +0ms | GET (200) | /v1/items/flt_494",
+      "03:23:40.998 | +0ms | LOG | [flt] flt_con_493 message {\"idx\":493,\"marker\":\"flt_493\",\"data\":\"ccccccccccccccccccccccccc\"}",
+      "03:23:40.998 | +0ms | LOG | [flt] flt_con_492 message {\"idx\":492,\"marker\":\"flt_492\",\"data\":\"ccccccccccccccccccccccccc\"}",
+      "03:23:40.998 | +0ms | LOG | [flt] flt_con_491 message {\"idx\":491,\"marker\":\"flt_491\",\"data\":\"ccccccccccccccccccccccccc\"}"
+    ],
+    "reduxRowExpandedHeight": 54.59,
+    "reduxRowHtmlLen": 499,
+    "netSwitchMs": 32.8,
+    "netRowsCount": 18,
+    "checkboxes": [
+      {
+        "label": "GET",
+        "checked": false
+      },
+      {
+        "label": "POST",
+        "checked": false
+      }
+    ],
+    "searchMs": 45.79,
+    "matchedRows": [
+      "03:23:35.998 | WARN | NEEDLE_TAIL_489_MATCH"
+    ]
+  },
+  "streamGapUi": {
+    "hasGapText": true,
+    "hadAckButton": true,
+    "dismissedAfterAcknowledge": true,
+    "bodySnippet": "ct-p45-browser-proj-qt7jPk\n\n●\nAgent\n×\nTIMELINE\nAll\n500\nNetwork\n46\nConsole\n453\n⚠️\nStream Gap: 77 live events dropped due to client backpressure.(621.9 KB across 77 batch frames)\nAcknowledge\n03:23:41.361\n+0ms\nLOG\nGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG"
+  },
+  "consoleErrors": []
+}

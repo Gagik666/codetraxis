@@ -43,6 +43,10 @@ export default defineConfig({
         target: 'ws://localhost:3333',
         ws: true,
       },
+      '/debug': {
+        target: 'ws://localhost:3333',
+        ws: true,
+      },
     },
   },
 })

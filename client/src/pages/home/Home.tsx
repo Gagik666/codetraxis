@@ -11,16 +11,26 @@ import { LeftContentTree } from "../../components/home/leftContentTree/LeftConte
 import { useProjectWatcher } from "../../hooks/useProjectWatcher";
 import { FileViewer } from "../../components/home/fileViewer/FileViewer";
 import { DebugPanel } from "../../components/home/debugPanel/DebugPanel";
+import { useTimelineExpansionState } from "../../components/home/debugPanel/hooks/useTimelineExpansionState";
 import { AddAgentModal } from "../../components/home/addAgentModal/AddAgentModal";
 import { RemoveAgentModal } from "../../components/home/removeAgentModal/RemoveAgentModal";
 import { useDebugSocket } from "../../hooks/useDebugSocket";
-import { selectAgentStatus, setAgentStatus, setInstalledInFile, clearEvents } from "../../redux/debugSlice/DebugSlice";
+import {
+  selectAgentStatus,
+  selectAllEvents,
+  setAgentStatus,
+  setInstalledInFile,
+  clearEvents,
+} from "../../redux/debugSlice/DebugSlice";
+import { selectTreeProjectId } from "../../redux/treeSlice/TreeSlice";
 import { useAppSelector } from "../../hooks/redux/useRedux";
 import { agentApi } from "../../axios/agent/agentApi";
 
 export const Home = () => {
   const dispatch    = useDispatch<AppDispatch>();
   const agentStatus = useAppSelector(selectAgentStatus);
+  const treeProjectId = useAppSelector(selectTreeProjectId);
+  const allEvents = useAppSelector(selectAllEvents);
 
   const [showModal, setShowModal]             = useState(false);
   const [showRemoveModal, setShowRemoveModal] = useState(false);
@@ -44,7 +54,14 @@ export const Home = () => {
   useProjectWatcher();
 
   // Debug WebSocket — подключается только когда агент установлен
-  useDebugSocket(agentStatus === "installed");
+  const debugProjectId = useDebugSocket(agentStatus === "installed");
+  const activeProjectId = debugProjectId ?? treeProjectId ?? null;
+
+  // Expansion & per-entry inspection state lives above DebugPanel to survive Files/Debug switches
+  const expansion = useTimelineExpansionState({
+    events: allEvents,
+    projectId: activeProjectId,
+  });
 
   const handleRemoveAgent = async () => {
     try {
@@ -77,7 +94,7 @@ export const Home = () => {
             <FileViewer />
           </>
         ) : (
-          <DebugPanel />
+          <DebugPanel expansion={expansion} />
         )}
       </div>
 

@@ -5,11 +5,22 @@ import { getAppTreeThunk } from "../redux/treeSlice/asyncthunk";
 import { getFileContentThunk } from "../redux/fileSlice/asyncthunk";
 import { useAppSelector } from "./redux/useRedux";
 import { selectFile } from "../redux/fileSlice/FileSlice";
+import {
+  applyTreePatch,
+  setTreeResync,
+  selectTreeRevision,
+} from "../redux/treeSlice/TreeSlice";
+import type {
+  TreePatchMessage,
+  TreeResyncMessage,
+} from "../axios/tree/treeModel";
 
 type ProjectEvent =
-  | { type: "connected" }
+  | { type: "connected"; projectId?: string; revision?: number }
   | { type: "tree_changed" }
-  | { type: "file_changed"; path: string };
+  | { type: "file_changed"; path: string }
+  | TreePatchMessage
+  | TreeResyncMessage;
 
 const WS_URL = `ws://localhost:3333/ws`;
 const RECONNECT_MS = 3000;
@@ -19,11 +30,13 @@ export const useProjectWatcher = () => {
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Храним текущий открытый файл в ref — чтобы не пересоздавать WebSocket
-  // при каждом изменении selectedFile
   const selectedFile = useAppSelector(selectFile);
   const selectedFileRef = useRef(selectedFile);
   selectedFileRef.current = selectedFile;
+
+  const currentRevision = useAppSelector(selectTreeRevision);
+  const revisionRef = useRef(currentRevision);
+  revisionRef.current = currentRevision;
 
   useEffect(() => {
     const connect = () => {
@@ -43,17 +56,24 @@ export const useProjectWatcher = () => {
           const data: ProjectEvent = JSON.parse(event.data as string);
 
           if (data.type === "connected") {
-            console.log("✅ Watcher ready");
-          }
-
-          if (data.type === "tree_changed") {
-            console.log("🌳 Tree changed — refetching...");
+            console.log("✅ Watcher ready", data.projectId ? `(project: ${data.projectId}, rev: ${data.revision})` : "");
+          } else if (data.type === "tree_patch") {
+            // Incremental patch update without fetching full tree
+            if (revisionRef.current === 0 || data.baseRevision === revisionRef.current) {
+              dispatch(applyTreePatch(data));
+            } else {
+              console.warn(
+                `[Watcher] Revision gap: expected base ${revisionRef.current}, received ${data.baseRevision}. Refetching full tree.`
+              );
+              dispatch(getAppTreeThunk());
+            }
+          } else if (data.type === "tree_resync") {
+            dispatch(setTreeResync(data));
+          } else if (data.type === "tree_changed") {
+            console.log("🌳 Tree changed (fallback) — refetching...");
             dispatch(getAppTreeThunk());
-          }
-
-          if (data.type === "file_changed") {
+          } else if (data.type === "file_changed") {
             console.log(`📝 File changed: ${data.path}`);
-            // Если этот файл сейчас открыт — обновляем его содержимое
             if (selectedFileRef.current?.path === data.path) {
               console.log(`🔄 Reloading open file: ${data.path}`);
               dispatch(getFileContentThunk(data.path));

@@ -1,5 +1,9 @@
-import type { DebugEvent, NetworkEvent } from "../../../../redux/debugSlice/types";
-import type { DebugFilter } from "../../../../redux/debugSlice/types";
+import {
+  isReduxEventType,
+  type DebugEvent,
+  type DebugFilter,
+  type NetworkEvent,
+} from "../../../../redux/debugSlice/types";
 import type { NetTab } from "./types";
 import { tryParseJson } from "./parsers";
 
@@ -20,10 +24,9 @@ export function applyFilter(
   events: DebugEvent[],
   filter: DebugFilter,
 ): DebugEvent[] {
-  if (filter === "all")     return events;
   if (filter === "console") return events.filter((e) => e.type === "console");
   if (filter === "network") return events.filter((e) => e.type === "network");
-  return events;
+  return events.filter((e) => !isReduxEventType(e.type));
 }
 
 export function getFilterCount(

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import type React from "react";
 import type { NetworkEvent } from "../../../../../redux/debugSlice/types";
-import type { NetTab, ResponseView } from "../../utils/types";
+import type { NetTab, ResponseView, NetworkItemUIState } from "../../utils/types";
 import { NET_TABS, getBodyToCopy } from "../../utils/filters";
 import { getStatusColor } from "../../utils/colors";
 import { isHtmlBody } from "../../utils/parsers";
@@ -15,11 +15,45 @@ import { GenerateTypesButton } from "../GenerateTypesButton/GenerateTypesButton"
 import { TypesPanel } from "../TypesPanel/TypesPanel";
 import styles from "./NetworkExpanded.module.css";
 
-export const NetworkExpanded = ({ event }: { event: NetworkEvent }) => {
+export interface NetworkExpandedProps {
+  event: NetworkEvent;
+  uiState?: NetworkItemUIState;
+  onTabChange?: (id: string, tab: NetTab) => void;
+  onResponseViewChange?: (id: string, view: ResponseView) => void;
+  onJsonPathToggle?: (id: string, section: string, path: string, expanded: boolean) => void;
+}
+
+export const NetworkExpanded = ({
+  event,
+  uiState,
+  onTabChange,
+  onResponseViewChange,
+  onJsonPathToggle,
+}: NetworkExpandedProps) => {
   const defaultTab: NetTab = "response";
-  const [tab, setTab] = useState<NetTab>(defaultTab);
-  const [responseView, setResponseView] = useState<ResponseView>("code");
+  const [localTab, setLocalTab] = useState<NetTab>(defaultTab);
+  const [localResponseView, setLocalResponseView] = useState<ResponseView>("code");
   const [typesCode, setTypesCode] = useState<string | null>(null);
+
+  const tab = uiState?.activeTab ?? localTab;
+  const responseView = uiState?.responseView ?? localResponseView;
+
+  const setTab = (nextTab: NetTab) => {
+    if (onTabChange) {
+      onTabChange(event.id, nextTab);
+    } else {
+      setLocalTab(nextTab);
+    }
+  };
+
+  const setResponseView = (nextView: ResponseView) => {
+    if (onResponseViewChange) {
+      onResponseViewChange(event.id, nextView);
+    } else {
+      setLocalResponseView(nextView);
+    }
+  };
+
   const copyText = getBodyToCopy(event, tab);
 
   // Determine the raw body for the current tab
@@ -175,14 +209,26 @@ export const NetworkExpanded = ({ event }: { event: NetworkEvent }) => {
           />
         ) : tab === "response" ? (
           event.responseBody ? (
-            <JsonOrText value={event.responseBody} />
+            <JsonOrText
+              value={event.responseBody}
+              eventId={event.id}
+              section="response"
+              expandedPaths={uiState?.expandedJsonPathsBySection?.response}
+              onJsonPathToggle={onJsonPathToggle}
+            />
           ) : (
             <span className={styles.noData}>No response body</span>
           )
         ) : null}
         {tab === "request" &&
           (event.requestBody ? (
-            <JsonOrText value={event.requestBody} />
+            <JsonOrText
+              value={event.requestBody}
+              eventId={event.id}
+              section="request"
+              expandedPaths={uiState?.expandedJsonPathsBySection?.request}
+              onJsonPathToggle={onJsonPathToggle}
+            />
           ) : (
             <span className={styles.noData}>No request body</span>
           ))}

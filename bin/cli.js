@@ -216,10 +216,11 @@ async function startProd() {
   let spinnerInterval = null;
 
   const showSpinner = (text) => {
+    if (!process.stdout.isTTY) return;
     if (spinnerInterval) clearInterval(spinnerInterval);
     spinnerInterval = setInterval(() => {
-      process.stdout.clearLine(0);
-      process.stdout.cursorTo(2);
+      if (process.stdout.clearLine) process.stdout.clearLine(0);
+      if (process.stdout.cursorTo) process.stdout.cursorTo(2);
       process.stdout.write(`${c.neonCyan}${spinner.get()}${c.reset}  ${c.dim}${text}${c.reset}`);
     }, 80);
   };
@@ -228,8 +229,8 @@ async function startProd() {
     if (spinnerInterval) {
       clearInterval(spinnerInterval);
       spinnerInterval = null;
-      process.stdout.clearLine(0);
-      process.stdout.cursorTo(0);
+      if (process.stdout.clearLine) process.stdout.clearLine(0);
+      if (process.stdout.cursorTo) process.stdout.cursorTo(0);
     }
   };
 
@@ -301,20 +302,34 @@ async function startProd() {
 
 // ── Dev ───────────────────────────────────────────────────────────────────────
 async function startDev() {
+  const ensureCoreScript = path.join(__dirname, '../scripts/ensure-core.js');
+  if (fs.existsSync(ensureCoreScript)) {
+    try {
+      execSync(`node "${ensureCoreScript}" --dev`, {
+        cwd: path.join(__dirname, '..'),
+        stdio: 'inherit',
+      });
+    } catch {
+      // Allow dev startup to continue with JavaScript fallback
+    }
+  }
+
   const port = await getFreePort(PORT);
   printHeader(port);
 
   const serverPath = path.join(__dirname, '../server');
   const clientPath = path.join(__dirname, '../client');
 
-  const server = spawn('npm', ['run', 'dev'], {
-    cwd: serverPath, shell: true,
+  const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+
+  const server = spawn(npmCmd, ['run', 'dev'], {
+    cwd: serverPath,
     stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, WORKING_DIR: ROOT, PORT: String(port) },
   });
 
-  const client = spawn('npm', ['run', 'dev'], {
-    cwd: clientPath, shell: true,
+  const client = spawn(npmCmd, ['run', 'dev'], {
+    cwd: clientPath,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 
