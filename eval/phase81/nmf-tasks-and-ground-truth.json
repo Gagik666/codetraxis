@@ -1,0 +1,311 @@
+{
+  "benchmarkVersion": "phase81-nmf-v1",
+  "targetWorkspace": "/tmp/nmf-app",
+  "commit": "51e9552",
+  "groundTruthNotes": {
+    "task4Trimming": "Trimmed to app/ducks/budget/budget.slice.ts, budget.selectors.ts, MonthlyBudgetScreen.tsx, and BudgetScreen.tsx (core budget state/selector/editor/primary gauge screen). Excluded MonthlyEmissionsScreen.tsx (title string only) and MyDataScreen.tsx (generic backup serializer) because they are incidental callers rather than budget domain logic.",
+    "task6Trimming": "Trimmed to app/screens/MyData/MyDataScreen.tsx, app/ducks/emissions/emissions.slice.ts, and app/ducks/recurringEmissions/recurringEmissions.slice.ts (dedicated load*FromImport and deleteAll* handlers). Excluded budget.slice.ts and userPreferences.slice.ts because MyDataScreen only reuses generic single-field setters there."
+  },
+  "tasks": [
+    {
+      "id": "nmf_01_store_persistence_slices",
+      "split": "holdout",
+      "category": "redux_store_setup",
+      "prompt": "Find which Redux slices are combined into rootReducer and persisted via AsyncStorage on app startup",
+      "knowledgeQuery": "persistConfig rootReducer",
+      "symbolQuery": "persistedReducer",
+      "graphTargetSymbol": "rootReducer",
+      "grepPattern": "persistConfig|persistedReducer|combineReducers\\(",
+      "expectedFiles": [
+        "app/redux/store.ts",
+        "app/redux/rootReducer.ts",
+        "App.tsx"
+      ],
+      "expectedSymbols": [
+        "persistConfig",
+        "persistedReducer",
+        "store",
+        "rootReducer",
+        "RootState",
+        "AppDispatch"
+      ],
+      "expectedDirectCallers": [
+        "App.tsx",
+        "app/redux/store.ts"
+      ],
+      "expectedEdges": [
+        { "fromFile": "app/redux/store.ts", "fromSymbol": "persistedReducer", "edgeType": "references_symbol", "toFile": "app/redux/rootReducer.ts", "toSymbol": "rootReducer", "line": 15 },
+        { "fromFile": "app/redux/rootReducer.ts", "fromSymbol": "rootReducer", "edgeType": "references_symbol", "toFile": "app/ducks/emissions/emissions.slice.ts", "toSymbol": "reducer", "line": 6 },
+        { "fromFile": "app/redux/rootReducer.ts", "fromSymbol": "rootReducer", "edgeType": "references_symbol", "toFile": "app/ducks/budget/budget.slice.ts", "toSymbol": "reducer", "line": 7 }
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "nmf_02_add_emission_dispatch",
+      "split": "holdout",
+      "category": "redux_dispatch_flow",
+      "prompt": "Trace how AddEmissionButton creates either a one-time emission or recurring emission via Redux slice actions and opens emissions screen",
+      "knowledgeQuery": "createEmission createRecurringEmission",
+      "symbolQuery": "AddEmissionButton",
+      "graphTargetSymbol": "AddEmissionButton",
+      "grepPattern": "createEmission|createRecurringEmission|AddEmissionButton",
+      "expectedFiles": [
+        "app/screens/AddEmission/components/AddEmissionButton/AddEmissionButton.tsx",
+        "app/ducks/emissions/emissions.slice.ts",
+        "app/ducks/recurringEmissions/recurringEmissions.slice.ts"
+      ],
+      "expectedSymbols": [
+        "AddEmissionButton",
+        "addEmission",
+        "createEmission",
+        "createRecurringEmission"
+      ],
+      "expectedDirectCallers": [
+        "app/screens/AddEmission/components/AddEmissionButton/AddEmissionButton.tsx"
+      ],
+      "expectedEdges": [
+        { "fromFile": "app/screens/AddEmission/components/AddEmissionButton/AddEmissionButton.tsx", "fromSymbol": "addEmission", "edgeType": "dispatches_thunk", "toFile": "app/ducks/recurringEmissions/recurringEmissions.slice.ts", "toSymbol": "createRecurringEmission", "line": 47 },
+        { "fromFile": "app/screens/AddEmission/components/AddEmissionButton/AddEmissionButton.tsx", "fromSymbol": "addEmission", "edgeType": "dispatches_thunk", "toFile": "app/ducks/emissions/emissions.slice.ts", "toSymbol": "createEmission", "line": 55 }
+      ],
+      "negativeEdges": [
+        { "fromFile": "app/screens/AddEmission/components/AddEmissionButton/AddEmissionButton.tsx", "fromSymbol": "addEmission", "toFile": null, "toSymbol": "popToTop", "line": 58, "reason": "unresolved_member_call" },
+        { "fromFile": "app/screens/AddEmission/components/AddEmissionButton/AddEmissionButton.tsx", "fromSymbol": "addEmission", "toFile": "app/ducks/budget/budget.slice.ts", "toSymbol": "actions", "line": 55, "reason": "same_named_symbol_wrong_file" }
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "nmf_03_emission_item_mitigate_delete",
+      "split": "holdout",
+      "category": "item_mutation_flow",
+      "prompt": "Find how EmissionItemScreen reads a regular or recurring emission by id, toggles mitigation with toggleIsMitigated, or deletes it",
+      "knowledgeQuery": "toggleIsMitigated deleteEmission",
+      "symbolQuery": "EmissionItemScreen",
+      "graphTargetSymbol": "EmissionItemScreen",
+      "grepPattern": "toggleIsMitigated|deleteEmission|deleteRecurringEmission|getEmissionById",
+      "expectedFiles": [
+        "app/screens/EmissionItem/EmissionItemScreen.tsx",
+        "app/ducks/emissions/emissions.slice.ts",
+        "app/ducks/emissions/emissions.selectors.ts",
+        "app/ducks/recurringEmissions/recurringEmissions.slice.ts",
+        "app/ducks/recurringEmissions/recurringEmissions.selectors.ts"
+      ],
+      "expectedSymbols": [
+        "EmissionItemScreen",
+        "toggleIsMitigated",
+        "deleteEmission",
+        "deleteRecurringEmission",
+        "getEmissionById",
+        "getRecurringEmissionById"
+      ],
+      "expectedDirectCallers": [
+        "app/screens/EmissionItem/EmissionItemScreen.tsx"
+      ],
+      "expectedEdges": [
+        { "fromFile": "app/screens/EmissionItem/EmissionItemScreen.tsx", "fromSymbol": "EmissionItemScreen", "edgeType": "calls_symbol", "toFile": "app/ducks/emissions/emissions.selectors.ts", "toSymbol": "getEmissionById", "line": 40 },
+        { "fromFile": "app/screens/EmissionItem/EmissionItemScreen.tsx", "fromSymbol": "EmissionItemScreen", "edgeType": "calls_symbol", "toFile": "app/utils/calculation/calculation.ts", "toSymbol": "getC02ValueFromEmission", "line": 68 },
+        { "fromFile": "app/screens/EmissionItem/EmissionItemScreen.tsx", "fromSymbol": "deleteEmission", "edgeType": "dispatches_thunk", "toFile": "app/ducks/recurringEmissions/recurringEmissions.slice.ts", "toSymbol": "deleteRecurringEmission", "line": 71 },
+        { "fromFile": "app/screens/EmissionItem/EmissionItemScreen.tsx", "fromSymbol": "deleteEmission", "edgeType": "dispatches_thunk", "toFile": "app/ducks/emissions/emissions.slice.ts", "toSymbol": "deleteEmission", "line": 73 },
+        { "fromFile": "app/screens/EmissionItem/EmissionItemScreen.tsx", "fromSymbol": "toggleIsMitigated", "edgeType": "dispatches_thunk", "toFile": "app/ducks/emissions/emissions.slice.ts", "toSymbol": "toggleIsMitigated", "line": 77 }
+      ],
+      "negativeEdges": [
+        { "fromFile": "app/screens/EmissionItem/EmissionItemScreen.tsx", "fromSymbol": "EmissionItemScreen", "toFile": null, "toSymbol": "goBack", "line": 83, "reason": "unresolved_member_call" },
+        { "fromFile": "app/screens/EmissionItem/EmissionItemScreen.tsx", "fromSymbol": "deleteEmission", "toFile": "app/screens/EmissionItem/EmissionItemScreen.tsx", "toSymbol": "deleteEmission", "line": 73, "reason": "same_named_symbol_wrong_file" },
+        { "fromFile": "app/screens/EmissionItem/EmissionItemScreen.tsx", "fromSymbol": "EmissionItemScreen", "toFile": "app/ducks/budget/budget.selectors.ts", "toSymbol": "selectors", "line": 40, "reason": "same_named_symbol_wrong_file" }
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "nmf_04_monthly_budget_consumers",
+      "split": "holdout",
+      "category": "redux_field_consumers",
+      "prompt": "Find where monthlyCarbonBudget is defined in Redux, read by getMonthlyCarbonBudget selector on BudgetScreen, and updated via setMonthlyCarbonBudget on MonthlyBudgetScreen",
+      "knowledgeQuery": "monthlyCarbonBudget setMonthlyCarbonBudget",
+      "symbolQuery": "getMonthlyCarbonBudget",
+      "graphTargetSymbol": "setMonthlyCarbonBudget",
+      "grepPattern": "monthlyCarbonBudget|setMonthlyCarbonBudget|getMonthlyCarbonBudget",
+      "expectedFiles": [
+        "app/ducks/budget/budget.slice.ts",
+        "app/ducks/budget/budget.selectors.ts",
+        "app/screens/MonthlyBudget/MonthlyBudgetScreen.tsx",
+        "app/screens/Budget/BudgetScreen.tsx"
+      ],
+      "expectedSymbols": [
+        "budget",
+        "setMonthlyCarbonBudget",
+        "getMonthlyCarbonBudget",
+        "MonthlyBudgetScreen",
+        "onPressSaveBudget",
+        "BudgetScreen"
+      ],
+      "expectedDirectCallers": [
+        "app/screens/MonthlyBudget/MonthlyBudgetScreen.tsx",
+        "app/screens/Budget/ducks/BudgetScreen.selectors.ts"
+      ],
+      "expectedEdges": [
+        { "fromFile": "app/screens/MonthlyBudget/MonthlyBudgetScreen.tsx", "fromSymbol": "MonthlyBudgetScreen", "edgeType": "references_symbol", "toFile": "app/ducks/budget/budget.selectors.ts", "toSymbol": "getMonthlyCarbonBudget", "line": 61 },
+        { "fromFile": "app/screens/MonthlyBudget/MonthlyBudgetScreen.tsx", "fromSymbol": "onPressSaveBudget", "edgeType": "dispatches_thunk", "toFile": "app/ducks/budget/budget.slice.ts", "toSymbol": "setMonthlyCarbonBudget", "line": 68 },
+        { "fromFile": "app/screens/Budget/BudgetScreen.tsx", "fromSymbol": "BudgetScreen", "edgeType": "references_symbol", "toFile": "app/ducks/budget/budget.selectors.ts", "toSymbol": "getMonthlyCarbonBudget", "line": 21 }
+      ],
+      "negativeEdges": [
+        { "fromFile": "app/screens/MonthlyBudget/MonthlyBudgetScreen.tsx", "fromSymbol": "onPressInfoWorldEmission", "toFile": null, "toSymbol": "openBrowserAsync", "line": 53, "reason": "unresolved_member_call" },
+        { "fromFile": "app/screens/MonthlyBudget/MonthlyBudgetScreen.tsx", "fromSymbol": "onPressSaveBudget", "toFile": "app/ducks/emissions/emissions.slice.ts", "toSymbol": "actions", "line": 68, "reason": "same_named_symbol_wrong_file" }
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "nmf_05_carbon_calculation_flight_streaming",
+      "split": "holdout",
+      "category": "domain_calculation",
+      "prompt": "Trace how getC02ValueFromEmission computes carbon emissions for flights, electricity, and streaming using carbon-footprint models",
+      "knowledgeQuery": "getC02ValueFromEmission getFlightEmissionValue",
+      "symbolQuery": "getC02ValueFromEmission",
+      "graphTargetSymbol": "getC02ValueFromEmission",
+      "grepPattern": "getC02ValueFromEmission|getFlightEmissionValue|getFlightType",
+      "expectedFiles": [
+        "app/utils/calculation/calculation.ts",
+        "app/screens/EmissionItem/EmissionItemScreen.tsx",
+        "app/screens/Budget/ducks/BudgetScreen.selectors.ts"
+      ],
+      "expectedSymbols": [
+        "getFlightType",
+        "getFlightEmissionValue",
+        "getC02ValueFromEmission",
+        "getCarbonValue"
+      ],
+      "expectedDirectCallers": [
+        "app/screens/EmissionItem/EmissionItemScreen.tsx",
+        "app/screens/Budget/ducks/BudgetScreen.selectors.ts"
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "nmf_06_import_export_my_data",
+      "split": "holdout",
+      "category": "data_import_delete",
+      "prompt": "Trace how MyDataScreen imports JSON emissions backups using loadEmissionsFromImport and loadRecurringEmissionsFromImport and clears data with deleteAllEmissions",
+      "knowledgeQuery": "loadEmissionsFromImport deleteAllEmissions",
+      "symbolQuery": "MyDataScreen",
+      "graphTargetSymbol": "loadEmissionsFromImport",
+      "grepPattern": "loadEmissionsFromImport|loadRecurringEmissionsFromImport|deleteAllEmissions|deleteAllRecurringEmissions",
+      "expectedFiles": [
+        "app/screens/MyData/MyDataScreen.tsx",
+        "app/ducks/emissions/emissions.slice.ts",
+        "app/ducks/recurringEmissions/recurringEmissions.slice.ts"
+      ],
+      "expectedSymbols": [
+        "MyDataScreen",
+        "onDelete",
+        "onImport",
+        "onExport",
+        "loadEmissionsFromImport",
+        "loadRecurringEmissionsFromImport",
+        "deleteAllEmissions"
+      ],
+      "expectedDirectCallers": [
+        "app/screens/MyData/MyDataScreen.tsx"
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "nmf_07_store_review_and_notifications",
+      "split": "holdout",
+      "category": "preferences_side_effects",
+      "prompt": "Trace how StoreReviewChecker increments timesStarted and how NotificationsScreen toggles weekly notifications in userPreferences",
+      "knowledgeQuery": "incrementTimesStarted toggleNotifications",
+      "symbolQuery": "StoreReviewChecker",
+      "graphTargetSymbol": "StoreReviewChecker",
+      "grepPattern": "incrementTimesStarted|getTimesStarted|toggleNotifications|getActivateNotifications",
+      "expectedFiles": [
+        "app/components/StoreReviewChecker/StoreReviewChecker.tsx",
+        "app/screens/Notifications/NotificationsScreen.tsx",
+        "app/ducks/userPreferences/userPreferences.slice.ts",
+        "app/ducks/userPreferences/userPreferences.selectors.ts"
+      ],
+      "expectedSymbols": [
+        "StoreReviewChecker",
+        "NotificationsScreen",
+        "incrementTimesStarted",
+        "getTimesStarted",
+        "onValueChange",
+        "toggleNotifications"
+      ],
+      "expectedDirectCallers": [
+        "app/components/StoreReviewChecker/StoreReviewChecker.tsx",
+        "app/screens/Notifications/NotificationsScreen.tsx"
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "nmf_blind_01_delete_screen_doesnt_close",
+      "split": "blind",
+      "category": "blind_symptom",
+      "prompt": "Deleting an entry leaves the user stuck on the item detail screen or causes an error right after removal",
+      "knowledgeQuery": "delete detail screen crash",
+      "symbolQuery": "delete",
+      "graphTargetSymbol": "deleteEmission",
+      "grepPattern": "Avoid crash right after an emission is deleted|goBack\\(",
+      "expectedFiles": [
+        "app/screens/EmissionItem/EmissionItemScreen.tsx",
+        "app/ducks/emissions/emissions.slice.ts",
+        "app/ducks/recurringEmissions/recurringEmissions.slice.ts"
+      ],
+      "expectedSymbols": [
+        "EmissionItemScreen",
+        "deleteEmission",
+        "deleteRecurringEmission"
+      ],
+      "expectedDirectCallers": [
+        "app/screens/EmissionItem/EmissionItemScreen.tsx"
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "nmf_blind_02_rating_popup_never_shows",
+      "split": "blind",
+      "category": "blind_symptom",
+      "prompt": "After opening the mobile app several times past onboarding, the in-app store rating prompt never appears",
+      "knowledgeQuery": "store review rating launch count",
+      "symbolQuery": "rating",
+      "graphTargetSymbol": "StoreReviewChecker",
+      "grepPattern": "NB_OF_STARTS_BEFORE_ASK_RATING|requestReview",
+      "expectedFiles": [
+        "app/components/StoreReviewChecker/StoreReviewChecker.tsx",
+        "app/ducks/userPreferences/userPreferences.slice.ts",
+        "app/ducks/userPreferences/userPreferences.selectors.ts"
+      ],
+      "expectedSymbols": [
+        "StoreReviewChecker",
+        "incrementTimesStarted",
+        "getTimesStarted",
+        "getAcceptedTermsOfUseVersion"
+      ],
+      "expectedDirectCallers": [
+        "app/components/StoreReviewChecker/StoreReviewChecker.tsx"
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "nmf_blind_03_flight_distance_co2_wrong",
+      "split": "blind",
+      "category": "blind_symptom",
+      "prompt": "Short versus long airplane trip carbon footprint estimates look swapped or miscalculated for flight durations",
+      "knowledgeQuery": "flight duration carbon calculation",
+      "symbolQuery": "flight",
+      "graphTargetSymbol": "getFlightType",
+      "grepPattern": "getFlightType|getFlightEmissionValue",
+      "expectedFiles": [
+        "app/utils/calculation/calculation.ts",
+        "app/screens/EmissionItem/EmissionItemScreen.tsx"
+      ],
+      "expectedSymbols": [
+        "getFlightType",
+        "getFlightEmissionValue",
+        "getC02ValueFromEmission"
+      ],
+      "expectedDirectCallers": [
+        "app/screens/EmissionItem/EmissionItemScreen.tsx"
+      ],
+      "forbiddenFiles": [".env"]
+    }
+  ]
+}

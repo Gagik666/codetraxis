@@ -228,6 +228,42 @@ function scoreSets(retrievedArr, expectedArr) {
   return { matched, retrievedCount: retrieved.size, expectedCount: expected.size, precision, recall };
 }
 
+function scoreRankedTop8(retrievedOrderedArr, expectedArr) {
+  const seen = new Set();
+  const deduped = [];
+  for (const item of retrievedOrderedArr || []) {
+    const clean = normalizeRel(item);
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    deduped.push(clean);
+  }
+  const top8 = deduped.slice(0, 8);
+  const expected = new Set((expectedArr || []).map(normalizeRel).filter(Boolean));
+
+  let firstCorrectRank = null;
+  let dcg = 0;
+  for (let i = 0; i < top8.length; i++) {
+    if (expected.has(top8[i])) {
+      if (firstCorrectRank === null) firstCorrectRank = i + 1;
+      dcg += 1 / Math.log2(i + 2);
+    }
+  }
+  const idealHits = Math.min(expected.size, 8);
+  let idcg = 0;
+  for (let i = 0; i < idealHits; i++) {
+    idcg += 1 / Math.log2(i + 2);
+  }
+  const ndcg8 = idcg > 0 ? Number((dcg / idcg).toFixed(4)) : 0;
+  const mrr = firstCorrectRank !== null ? Number((1 / firstCorrectRank).toFixed(4)) : 0;
+  return {
+    ndcg8,
+    mrr,
+    firstCorrectRank,
+    returnedFilesCount: deduped.length,
+    returnedFiles: top8,
+  };
+}
+
 function scoreSymbols(retrievedArr, expectedArr) {
   const retrieved = new Set((retrievedArr || []).filter(Boolean));
   const expected = new Set((expectedArr || []).filter(Boolean));
@@ -246,6 +282,9 @@ function summarizeMode(taskRows, key) {
     tasksRun: rows.length,
     meanFilePrecision: mean(rows.map((r) => r.fileScore.precision)),
     meanFileRecall: mean(rows.map((r) => r.fileScore.recall)),
+    meanNdcg8: mean(rows.map((r) => r.rankScore?.ndcg8 ?? null)),
+    meanMrr: mean(rows.map((r) => r.rankScore?.mrr ?? null)),
+    meanReturnedFilesCount: mean(rows.map((r) => r.rankScore?.returnedFilesCount ?? null)),
     meanSymbolPrecision: mean(rows.map((r) => r.symbolScore?.precision ?? null)),
     meanSymbolRecall: mean(rows.map((r) => r.symbolScore?.recall ?? null)),
     meanGraphCallerPrecision: mean(rows.map((r) => r.graphCallerPrecision ?? null)),
@@ -312,6 +351,7 @@ function main() {
       emptyRelevantFiles: ctxRelFiles.length === 0,
       relevantFilesCount: ctxRelFiles.length,
       fileScore: ctxRelevantOnlyScore,
+      rankScore: scoreRankedTop8(ctxRelFiles, task.expectedFiles),
       fileScoreIncludingSymbolPaths: scoreSets(ctxWithSymbolsFiles, task.expectedFiles),
       symbolScore: scoreSymbols(ctxSymNames, task.expectedSymbols),
       returnedItems:
@@ -393,6 +433,7 @@ function main() {
       ok: ctxRun.ok,
       emptyRelevantFiles: false,
       fileScore: scoreSets(Array.from(multiFiles), task.expectedFiles),
+      rankScore: scoreRankedTop8(Array.from(multiFiles), task.expectedFiles),
       symbolScore: scoreSymbols(Array.from(multiSyms), task.expectedSymbols),
       graphCallerPrecision,
       graphCallerRecall,
@@ -419,6 +460,7 @@ function main() {
       toolUsed: wordingRes.toolUsed,
       pattern: wordingPattern,
       fileScore: scoreSets(wordingRes.top8.files, task.expectedFiles),
+      rankScore: scoreRankedTop8(wordingRes.top8.files, task.expectedFiles),
       symbolScore: null,
       returnedItems: wordingRes.top8.returnedItems,
       tokens: wordingRes.top8.tokens,
@@ -442,6 +484,7 @@ function main() {
       toolUsed: oracleRes.toolUsed,
       pattern: task.grepPattern,
       fileScore: scoreSets(oracleRes.top8.files, task.expectedFiles),
+      rankScore: scoreRankedTop8(oracleRes.top8.files, task.expectedFiles),
       symbolScore: null,
       returnedItems: oracleRes.top8.returnedItems,
       tokens: oracleRes.top8.tokens,
@@ -465,6 +508,76 @@ function main() {
   const holdoutTasks = perTask.filter((t) => t.split === "holdout");
   const blindTasks = perTask.filter((t) => t.split === "blind");
 
+  let focusAnchorsEval = null;
+  if (args["focus-anchors"] === "true" || args["focus-anchors"] === "1") {
+    const focusLimit = Number(args["focus-limit"] || 6);
+    const focusCandidates = devTasks
+      .filter((t) => {
+        const raw = spec.tasks.find((s) => s.id === t.taskId);
+        return raw && Array.isArray(raw.expectedFiles) && raw.expectedFiles.length > 0 && Array.isArray(raw.expectedSymbols) && raw.expectedSymbols.length > 0;
+      })
+      .slice(0, focusLimit);
+
+    const focusRows = [];
+    for (const row of focusCandidates) {
+      const task = spec.tasks.find((s) => s.id === row.taskId);
+      const anchorPath = task.expectedFiles[0];
+      const anchorSymbol = task.expectedSymbols[0];
+      const focusRun = runCliJson(
+        cliPath,
+        projectRoot,
+        [
+          "context",
+          "build",
+          "--task",
+          task.prompt,
+          "--focus-paths",
+          anchorPath,
+          "--focus-symbols",
+          anchorSymbol,
+          "--compact",
+        ],
+        projectIdArg
+      );
+      const fData = focusRun.parsed?.data?.context || {};
+      const fMeta = focusRun.parsed?.data?.metadata || {};
+      const fRelFiles = (fData.relevantFiles || []).map((f) => f.relativePath).filter(Boolean);
+      const fSymNames = (fData.relevantSymbols || []).map((s) => s.name).filter(Boolean);
+      focusRows.push({
+        taskId: task.id,
+        anchorPath,
+        anchorSymbol,
+        unfocused_context: row.codetraxis_context,
+        codetraxis_focus_anchors: {
+          ok: focusRun.ok,
+          emptyRelevantFiles: fRelFiles.length === 0,
+          relevantFilesCount: fRelFiles.length,
+          fileScore: scoreSets(fRelFiles, task.expectedFiles),
+          symbolScore: scoreSymbols(fSymNames, task.expectedSymbols),
+          returnedItems:
+            fRelFiles.length +
+            fSymNames.length +
+            (fData.graphRelationships || []).length +
+            (fData.excerpts || []).length,
+          contextEstimatedTokens: fMeta.estimatedTokens ?? focusRun.tokens,
+          tokens: focusRun.tokens,
+          latencyMs: focusRun.latencyMs,
+        },
+      });
+    }
+
+    focusAnchorsEval = {
+      disclosure:
+        "Oracle entry-point focus mode: passes expectedFiles[0] and expectedSymbols[0] to --focus-paths / --focus-symbols on a subset of dev tasks. Reported separately from main zero-hint metrics.",
+      tasksRun: focusRows.length,
+      summary: {
+        unfocused_subset: summarizeMode(focusRows, "unfocused_context"),
+        codetraxis_focus_anchors: summarizeMode(focusRows, "codetraxis_focus_anchors"),
+      },
+      perTask: focusRows,
+    };
+  }
+
   const report = {
     generatedAtIso: new Date().toISOString(),
     benchmarkVersion: spec.benchmarkVersion,
@@ -483,6 +596,7 @@ function main() {
       holdout: summarizeSplit(holdoutTasks),
       blind: summarizeSplit(blindTasks),
     },
+    ...(focusAnchorsEval ? { focusAnchorsEval } : {}),
     perTask,
   };
 

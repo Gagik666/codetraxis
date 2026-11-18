@@ -50,6 +50,18 @@
       "expectedDirectCallers": [
         "src/redux/slices/chatSlice/asyncthunk.ts"
       ],
+      "expectedEdges": [
+        { "fromFile": "src/screens/chat/smbChat1/SmbChat1.tsx", "fromSymbol": "onSend", "edgeType": "dispatches_thunk", "toFile": "src/redux/slices/chatSlice/asyncthunk.ts", "toSymbol": "postMessagingHalperResponseThunk", "line": 101 },
+        { "fromFile": "src/screens/chat/smbChat1/SmbChat1.tsx", "fromSymbol": "onSend", "edgeType": "dispatches_thunk", "toFile": "src/redux/slices/chatSlice/ChatSlice.ts", "toSymbol": "setUpdateMessagingHalperMessagesText", "line": 100 },
+        { "fromFile": "src/redux/slices/chatSlice/asyncthunk.ts", "fromSymbol": "postMessagingHalperResponseThunk", "edgeType": "calls_symbol", "toFile": "src/axios/services/chatService.ts", "toSymbol": "postMessagingHalperResponse", "line": 144 },
+        { "fromFile": "src/axios/services/chatService.ts", "fromSymbol": "postMessagingHalperResponse", "edgeType": "references_symbol", "toFile": "src/axios/endpints/chatEndpoints.ts", "toSymbol": "chatEndpoints", "line": 27 }
+      ],
+      "negativeEdges": [
+        { "fromFile": "src/screens/chat/smbChat1/SmbChat1.tsx", "fromSymbol": "onSend", "toFile": null, "toSymbol": "scrollToOffset", "line": 98, "reason": "unresolved_member_call" },
+        { "fromFile": "src/axios/services/chatService.ts", "fromSymbol": "postMessagingHalperResponse", "toFile": null, "toSymbol": "post", "line": 27, "reason": "unresolved_member_call" },
+        { "fromFile": "src/screens/chat/smbChat1/SmbChat1.tsx", "fromSymbol": "onLike", "toFile": "src/screens/chat/chatMessages/ChatMessages.tsx", "toSymbol": "onLike", "line": 124, "reason": "same_named_symbol_wrong_file" },
+        { "fromFile": "src/redux/slices/chatSlice/ChatSlice.ts", "fromSymbol": "ChatSlice", "toFile": "src/redux/slices/profileSlice/reducers.ts", "toSymbol": "reducers", "line": 59, "reason": "same_named_symbol_wrong_file" }
+      ],
       "forbiddenFiles": [".env"]
     },
     {
@@ -76,6 +88,11 @@
       "expectedDirectCallers": [
         "src/redux/slices/chatSlice/asyncthunk.ts"
       ],
+      "expectedEdges": [
+        { "fromFile": "src/axios/services/chatService.ts", "fromSymbol": "postMessagingHalperResponse", "edgeType": "references_symbol", "toFile": "src/axios/endpints/chatEndpoints.ts", "toSymbol": "chatEndpoints", "line": 27 },
+        { "fromFile": "src/redux/slices/chatSlice/asyncthunk.ts", "fromSymbol": "postMessagingHalperResponseThunk", "edgeType": "calls_symbol", "toFile": "src/axios/services/chatService.ts", "toSymbol": "postMessagingHalperResponse", "line": 144 },
+        { "fromFile": "src/screens/chat/smbChat1/SmbChat1.tsx", "fromSymbol": "onSend", "edgeType": "dispatches_thunk", "toFile": "src/redux/slices/chatSlice/asyncthunk.ts", "toSymbol": "postMessagingHalperResponseThunk", "line": 101 }
+      ],
       "forbiddenFiles": [".env"]
     },
     {
@@ -100,6 +117,16 @@
       ],
       "expectedDirectCallers": [
         "src/screens/chat/chatMessages/ChatMessages.tsx"
+      ],
+      "expectedEdges": [
+        { "fromFile": "src/screens/chat/chatMessages/ChatMessages.tsx", "fromSymbol": "onSendTextMessage", "edgeType": "dispatches_thunk", "toFile": "src/redux/slices/chatSlice/ChatSlice.ts", "toSymbol": "setAddChatMessage", "line": 245 },
+        { "fromFile": "src/screens/chat/chatMessages/ChatMessages.tsx", "fromSymbol": "onSendTextMessage", "edgeType": "calls_symbol", "toFile": "src/axios/services/chatService.ts", "toSymbol": "postSendChatMessage", "line": 261 },
+        { "fromFile": "src/screens/chat/chatMessages/ChatMessages.tsx", "fromSymbol": "ChatMessages", "edgeType": "renders_component", "toFile": "src/components/chat/chatSendItem/ChatSendItem.tsx", "toSymbol": "ChatSendItem", "line": 331 },
+        { "fromFile": "src/axios/services/chatService.ts", "fromSymbol": "postSendChatMessage", "edgeType": "references_symbol", "toFile": "src/axios/endpints/chatEndpoints.ts", "toSymbol": "chatEndpoints", "line": 131 }
+      ],
+      "negativeEdges": [
+        { "fromFile": "src/axios/services/chatService.ts", "fromSymbol": "postSendChatMessage", "toFile": null, "toSymbol": "post", "line": 131, "reason": "unresolved_member_call" },
+        { "fromFile": "src/screens/chat/chatMessages/ChatMessages.tsx", "fromSymbol": "onLike", "toFile": "src/screens/chat/smbChat1/SmbChat1.tsx", "toSymbol": "onLike", "line": 94, "reason": "same_named_symbol_wrong_file" }
       ],
       "forbiddenFiles": [".env"]
     },
@@ -157,6 +184,17 @@
         "src/screens/authScreens/loginScreen/LoginScreen.tsx",
         "src/screens/authScreens/registrationPasswordScreen/RegistrationPasswordScreen.tsx"
       ],
+      "expectedEdges": [
+        { "fromFile": "src/screens/authScreens/loginScreen/LoginScreen.tsx", "fromSymbol": "onLogin", "edgeType": "calls_symbol", "toFile": "src/axios/services/autService.ts", "toSymbol": "postLogin", "line": 87 },
+        { "fromFile": "src/screens/authScreens/loginScreen/LoginScreen.tsx", "fromSymbol": "onLogin", "edgeType": "calls_symbol", "toFile": "src/axios/tokenStore.ts", "toSymbol": "setAccessToken", "line": 95 },
+        { "fromFile": "src/screens/authScreens/loginScreen/LoginScreen.tsx", "fromSymbol": "onLogin", "edgeType": "dispatches_thunk", "toFile": "src/redux/slices/profileSlice/ProfileSlice.ts", "toSymbol": "setProfileStatus", "line": 96 },
+        { "fromFile": "src/axios/services/autService.ts", "fromSymbol": "postLogin", "edgeType": "references_symbol", "toFile": "src/axios/endpints/auth.ts", "toSymbol": "authEndpoints", "line": 21 }
+      ],
+      "negativeEdges": [
+        { "fromFile": "src/screens/authScreens/loginScreen/LoginScreen.tsx", "fromSymbol": "onLogin", "toFile": null, "toSymbol": "dismiss", "line": 84, "reason": "unresolved_member_call" },
+        { "fromFile": "src/screens/authScreens/loginScreen/LoginScreen.tsx", "fromSymbol": "onLogin", "toFile": null, "toSymbol": "reset", "line": 103, "reason": "unresolved_member_call" },
+        { "fromFile": "src/axios/services/autService.ts", "fromSymbol": "postLogin", "toFile": null, "toSymbol": "post", "line": 21, "reason": "unresolved_member_call" }
+      ],
       "forbiddenFiles": [".env"]
     },
     {
@@ -209,6 +247,12 @@
       ],
       "expectedDirectCallers": [
         "src/axios/axios.ts"
+      ],
+      "expectedEdges": [
+        { "fromFile": "src/axios/axios.ts", "fromSymbol": "smartAxios", "edgeType": "calls_symbol", "toFile": "src/axios/tokenStore.ts", "toSymbol": "getAccessToken", "line": 51 },
+        { "fromFile": "src/axios/axios.ts", "fromSymbol": "smartAxios", "edgeType": "calls_symbol", "toFile": "src/axios/services/autService.ts", "toSymbol": "postRefreshToken", "line": 114 },
+        { "fromFile": "src/axios/services/autService.ts", "fromSymbol": "postRefreshToken", "edgeType": "references_symbol", "toFile": "src/axios/endpints/auth.ts", "toSymbol": "authEndpoints", "line": 103 },
+        { "fromFile": "src/axios/services/autService.ts", "fromSymbol": "postRefreshToken", "edgeType": "calls_symbol", "toFile": "src/axios/tokenStore.ts", "toSymbol": "setAccessToken", "line": 109 }
       ],
       "forbiddenFiles": [".env"]
     },
@@ -488,6 +532,10 @@
         "src/screens/authScreens/loginScreen/LoginScreen.tsx",
         "src/screens/authScreens/registrationPasswordScreen/RegistrationPasswordScreen.tsx"
       ],
+      "expectedEdges": [
+        { "fromFile": "src/screens/authScreens/loginScreen/LoginScreen.tsx", "fromSymbol": "onLogin", "edgeType": "calls_symbol", "toFile": "src/axios/services/autService.ts", "toSymbol": "postLogin", "line": 87 },
+        { "fromFile": "src/screens/authScreens/registrationPasswordScreen/RegistrationPasswordScreen.tsx", "fromSymbol": "onNext", "edgeType": "calls_symbol", "toFile": "src/axios/services/autService.ts", "toSymbol": "postLogin", "line": 86 }
+      ],
       "forbiddenFiles": [".env"]
     },
     {
@@ -620,6 +668,12 @@
       ],
       "expectedDirectCallers": [
         "src/axios/axios.ts"
+      ],
+      "expectedEdges": [
+        { "fromFile": "src/axios/axios.ts", "fromSymbol": "smartAxios", "edgeType": "calls_symbol", "toFile": "src/axios/tokenStore.ts", "toSymbol": "getAccessToken", "line": 51 },
+        { "fromFile": "src/axios/axios.ts", "fromSymbol": "smartAxios", "edgeType": "calls_symbol", "toFile": "src/axios/services/autService.ts", "toSymbol": "postRefreshToken", "line": 114 },
+        { "fromFile": "src/axios/services/autService.ts", "fromSymbol": "postRefreshToken", "edgeType": "references_symbol", "toFile": "src/axios/endpints/auth.ts", "toSymbol": "authEndpoints", "line": 103 },
+        { "fromFile": "src/axios/services/autService.ts", "fromSymbol": "postRefreshToken", "edgeType": "calls_symbol", "toFile": "src/axios/tokenStore.ts", "toSymbol": "setAccessToken", "line": 109 }
       ],
       "forbiddenFiles": [".env"]
     },

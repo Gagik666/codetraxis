@@ -1,0 +1,1557 @@
+{
+  "generatedAtIso": "2026-11-18T13:43:30.667Z",
+  "benchmarkVersion": "phase81-nmf-v1",
+  "targetWorkspace": "/tmp/nmf-app",
+  "ripgrepBinary": "rg",
+  "ripgrepVersion": "ripgrep 15.2.0",
+  "scoringPolicy": {
+    "emptyRelevantFilesPrecisionRecall": 0,
+    "excludedFromAverages": false,
+    "top8Capping": "Files ranked by match count DESC then path ASC; top 8 files kept; matched line output capped at ~2000 tokens (8000 bytes).",
+    "oracleRegexDisclosure": "oracle_rg_upper_bound / oracle_rg_top8 patterns were manually authored using ground-truth symbols/endpoints and are separated from task_wording_rg."
+  },
+  "summary": {
+    "all": {
+      "codetraxis_context": {
+        "tasksRun": 10,
+        "meanFilePrecision": 0.4475,
+        "meanFileRecall": 0.5067,
+        "meanSymbolPrecision": 0.2842,
+        "meanSymbolRecall": 0.4321,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 30.3,
+        "meanTokens": 3215.1,
+        "totalTokens": 32151,
+        "meanLatencyMs": 65.988,
+        "emptyRelevantFilesTasks": 0
+      },
+      "codetraxis_multi": {
+        "tasksRun": 10,
+        "meanFilePrecision": 0.267,
+        "meanFileRecall": 0.7967,
+        "meanSymbolPrecision": 0.2635,
+        "meanSymbolRecall": 0.6238,
+        "meanGraphCallerPrecision": 0.1,
+        "meanReturnedItems": 43.8,
+        "meanTokens": 4216,
+        "totalTokens": 42160,
+        "meanLatencyMs": 229.754,
+        "emptyRelevantFilesTasks": 0
+      },
+      "task_wording_rg": {
+        "tasksRun": 10,
+        "meanFilePrecision": 0.0192,
+        "meanFileRecall": 0.95,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 1409.8,
+        "meanTokens": 43345.7,
+        "totalTokens": 433457,
+        "meanLatencyMs": 18.821,
+        "emptyRelevantFilesTasks": 0
+      },
+      "task_wording_rg_top8": {
+        "tasksRun": 10,
+        "meanFilePrecision": 0.0875,
+        "meanFileRecall": 0.2083,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 80.1,
+        "meanTokens": 1990.1,
+        "totalTokens": 19901,
+        "meanLatencyMs": 18.821,
+        "emptyRelevantFilesTasks": 0
+      },
+      "oracle_rg_upper_bound": {
+        "tasksRun": 10,
+        "meanFilePrecision": 0.3935,
+        "meanFileRecall": 0.7633,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 31.7,
+        "meanTokens": 983.2,
+        "totalTokens": 9832,
+        "meanLatencyMs": 15.556,
+        "emptyRelevantFilesTasks": 0
+      },
+      "oracle_rg_top8": {
+        "tasksRun": 10,
+        "meanFilePrecision": 0.4325,
+        "meanFileRecall": 0.705,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 22.7,
+        "meanTokens": 679,
+        "totalTokens": 6790,
+        "meanLatencyMs": 15.556,
+        "emptyRelevantFilesTasks": 0
+      }
+    },
+    "dev": {
+      "codetraxis_context": {
+        "tasksRun": 0,
+        "meanFilePrecision": null,
+        "meanFileRecall": null,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": null,
+        "meanTokens": null,
+        "totalTokens": 0,
+        "meanLatencyMs": null,
+        "emptyRelevantFilesTasks": 0
+      },
+      "codetraxis_multi": {
+        "tasksRun": 0,
+        "meanFilePrecision": null,
+        "meanFileRecall": null,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": null,
+        "meanTokens": null,
+        "totalTokens": 0,
+        "meanLatencyMs": null,
+        "emptyRelevantFilesTasks": 0
+      },
+      "task_wording_rg": {
+        "tasksRun": 0,
+        "meanFilePrecision": null,
+        "meanFileRecall": null,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": null,
+        "meanTokens": null,
+        "totalTokens": 0,
+        "meanLatencyMs": null,
+        "emptyRelevantFilesTasks": 0
+      },
+      "task_wording_rg_top8": {
+        "tasksRun": 0,
+        "meanFilePrecision": null,
+        "meanFileRecall": null,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": null,
+        "meanTokens": null,
+        "totalTokens": 0,
+        "meanLatencyMs": null,
+        "emptyRelevantFilesTasks": 0
+      },
+      "oracle_rg_upper_bound": {
+        "tasksRun": 0,
+        "meanFilePrecision": null,
+        "meanFileRecall": null,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": null,
+        "meanTokens": null,
+        "totalTokens": 0,
+        "meanLatencyMs": null,
+        "emptyRelevantFilesTasks": 0
+      },
+      "oracle_rg_top8": {
+        "tasksRun": 0,
+        "meanFilePrecision": null,
+        "meanFileRecall": null,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": null,
+        "meanTokens": null,
+        "totalTokens": 0,
+        "meanLatencyMs": null,
+        "emptyRelevantFilesTasks": 0
+      }
+    },
+    "holdout": {
+      "codetraxis_context": {
+        "tasksRun": 7,
+        "meanFilePrecision": 0.5631,
+        "meanFileRecall": 0.6048,
+        "meanSymbolPrecision": 0.3564,
+        "meanSymbolRecall": 0.4864,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 30.2857,
+        "meanTokens": 3250.7143,
+        "totalTokens": 22755,
+        "meanLatencyMs": 66.7771,
+        "emptyRelevantFilesTasks": 0
+      },
+      "codetraxis_multi": {
+        "tasksRun": 7,
+        "meanFilePrecision": 0.3378,
+        "meanFileRecall": 0.8762,
+        "meanSymbolPrecision": 0.3265,
+        "meanSymbolRecall": 0.665,
+        "meanGraphCallerPrecision": 0.1429,
+        "meanReturnedItems": 43.4286,
+        "meanTokens": 4231.1429,
+        "totalTokens": 29618,
+        "meanLatencyMs": 223.3714,
+        "emptyRelevantFilesTasks": 0
+      },
+      "task_wording_rg": {
+        "tasksRun": 7,
+        "meanFilePrecision": 0.0218,
+        "meanFileRecall": 1,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 1623.1429,
+        "meanTokens": 48800.4286,
+        "totalTokens": 341603,
+        "meanLatencyMs": 19.1871,
+        "emptyRelevantFilesTasks": 0
+      },
+      "task_wording_rg_top8": {
+        "tasksRun": 7,
+        "meanFilePrecision": 0.1071,
+        "meanFileRecall": 0.2262,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 77.2857,
+        "meanTokens": 1987.7143,
+        "totalTokens": 13914,
+        "meanLatencyMs": 19.1871,
+        "emptyRelevantFilesTasks": 0
+      },
+      "oracle_rg_upper_bound": {
+        "tasksRun": 7,
+        "meanFilePrecision": 0.4265,
+        "meanFileRecall": 0.9238,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 41,
+        "meanTokens": 1280.8571,
+        "totalTokens": 8966,
+        "meanLatencyMs": 15.3029,
+        "emptyRelevantFilesTasks": 0
+      },
+      "oracle_rg_top8": {
+        "tasksRun": 7,
+        "meanFilePrecision": 0.4821,
+        "meanFileRecall": 0.8405,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 28.1429,
+        "meanTokens": 846.2857,
+        "totalTokens": 5924,
+        "meanLatencyMs": 15.3029,
+        "emptyRelevantFilesTasks": 0
+      }
+    },
+    "blind": {
+      "codetraxis_context": {
+        "tasksRun": 3,
+        "meanFilePrecision": 0.1778,
+        "meanFileRecall": 0.2778,
+        "meanSymbolPrecision": 0.1157,
+        "meanSymbolRecall": 0.3056,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 30.3333,
+        "meanTokens": 3132,
+        "totalTokens": 9396,
+        "meanLatencyMs": 64.1467,
+        "emptyRelevantFilesTasks": 0
+      },
+      "codetraxis_multi": {
+        "tasksRun": 3,
+        "meanFilePrecision": 0.1017,
+        "meanFileRecall": 0.6111,
+        "meanSymbolPrecision": 0.1164,
+        "meanSymbolRecall": 0.5278,
+        "meanGraphCallerPrecision": 0,
+        "meanReturnedItems": 44.6667,
+        "meanTokens": 4180.6667,
+        "totalTokens": 12542,
+        "meanLatencyMs": 244.6467,
+        "emptyRelevantFilesTasks": 0
+      },
+      "task_wording_rg": {
+        "tasksRun": 3,
+        "meanFilePrecision": 0.0131,
+        "meanFileRecall": 0.8333,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 912,
+        "meanTokens": 30618,
+        "totalTokens": 91854,
+        "meanLatencyMs": 17.9667,
+        "emptyRelevantFilesTasks": 0
+      },
+      "task_wording_rg_top8": {
+        "tasksRun": 3,
+        "meanFilePrecision": 0.0417,
+        "meanFileRecall": 0.1667,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 86.6667,
+        "meanTokens": 1995.6667,
+        "totalTokens": 5987,
+        "meanLatencyMs": 17.9667,
+        "emptyRelevantFilesTasks": 0
+      },
+      "oracle_rg_upper_bound": {
+        "tasksRun": 3,
+        "meanFilePrecision": 0.3167,
+        "meanFileRecall": 0.3889,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 10,
+        "meanTokens": 288.6667,
+        "totalTokens": 866,
+        "meanLatencyMs": 16.1467,
+        "emptyRelevantFilesTasks": 0
+      },
+      "oracle_rg_top8": {
+        "tasksRun": 3,
+        "meanFilePrecision": 0.3167,
+        "meanFileRecall": 0.3889,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 10,
+        "meanTokens": 288.6667,
+        "totalTokens": 866,
+        "meanLatencyMs": 16.1467,
+        "emptyRelevantFilesTasks": 0
+      }
+    }
+  },
+  "perTask": [
+    {
+      "taskId": "nmf_01_store_persistence_slices",
+      "split": "holdout",
+      "category": "redux_store_setup",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0.375,
+          "recall": 1
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 3,
+          "retrievedCount": 9,
+          "expectedCount": 3,
+          "precision": 0.3333,
+          "recall": 1
+        },
+        "symbolScore": {
+          "matched": 5,
+          "retrievedCount": 11,
+          "expectedCount": 6,
+          "precision": 0.4545,
+          "recall": 0.8333
+        },
+        "returnedItems": 34,
+        "contextEstimatedTokens": 1999,
+        "tokens": 3433,
+        "latencyMs": 86.37
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 10,
+          "expectedCount": 3,
+          "precision": 0.3,
+          "recall": 1
+        },
+        "symbolScore": {
+          "matched": 6,
+          "retrievedCount": 12,
+          "expectedCount": 6,
+          "precision": 0.5,
+          "recall": 1
+        },
+        "graphCallerPrecision": 1,
+        "graphCallerRecall": 0.5,
+        "returnedItems": 46,
+        "tokens": 4296,
+        "latencyMs": 243.2
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "slices|combined|rootReducer|persisted|AsyncStorage|app",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 134,
+          "expectedCount": 3,
+          "precision": 0.0224,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 596,
+        "tokens": 25408,
+        "latencyMs": 28.44
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "slices|combined|rootReducer|persisted|AsyncStorage|app",
+        "fileScore": {
+          "matched": 0,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0,
+          "recall": 0
+        },
+        "symbolScore": null,
+        "returnedItems": 95,
+        "tokens": 1987,
+        "latencyMs": 28.44
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "persistConfig|persistedReducer|combineReducers\\(",
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 2,
+          "expectedCount": 3,
+          "precision": 1,
+          "recall": 0.6667
+        },
+        "symbolScore": null,
+        "returnedItems": 4,
+        "tokens": 65,
+        "latencyMs": 15.42
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "persistConfig|persistedReducer|combineReducers\\(",
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 2,
+          "expectedCount": 3,
+          "precision": 1,
+          "recall": 0.6667
+        },
+        "symbolScore": null,
+        "returnedItems": 4,
+        "tokens": 65,
+        "latencyMs": 15.42
+      }
+    },
+    {
+      "taskId": "nmf_02_add_emission_dispatch",
+      "split": "holdout",
+      "category": "redux_dispatch_flow",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 2,
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 2,
+          "expectedCount": 3,
+          "precision": 1,
+          "recall": 0.6667
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 3,
+          "retrievedCount": 9,
+          "expectedCount": 3,
+          "precision": 0.3333,
+          "recall": 1
+        },
+        "symbolScore": {
+          "matched": 1,
+          "retrievedCount": 4,
+          "expectedCount": 4,
+          "precision": 0.25,
+          "recall": 0.25
+        },
+        "returnedItems": 28,
+        "contextEstimatedTokens": 1992,
+        "tokens": 3266,
+        "latencyMs": 65.85
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 9,
+          "expectedCount": 3,
+          "precision": 0.3333,
+          "recall": 1
+        },
+        "symbolScore": {
+          "matched": 3,
+          "retrievedCount": 8,
+          "expectedCount": 4,
+          "precision": 0.375,
+          "recall": 0.75
+        },
+        "graphCallerPrecision": 0,
+        "graphCallerRecall": 0,
+        "returnedItems": 42,
+        "tokens": 4344,
+        "latencyMs": 220.34
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "AddEmissionButton|creates|either|one-time|emission|recurring|slice|actions",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 291,
+          "expectedCount": 3,
+          "precision": 0.0103,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 3281,
+        "tokens": 94767,
+        "latencyMs": 17.01
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "AddEmissionButton|creates|either|one-time|emission|recurring|slice|actions",
+        "fileScore": {
+          "matched": 0,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0,
+          "recall": 0
+        },
+        "symbolScore": null,
+        "returnedItems": 73,
+        "tokens": 1984,
+        "latencyMs": 17.01
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "createEmission|createRecurringEmission|AddEmissionButton",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 12,
+          "expectedCount": 3,
+          "precision": 0.25,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 24,
+        "tokens": 691,
+        "latencyMs": 15.45
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "createEmission|createRecurringEmission|AddEmissionButton",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0.375,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 20,
+        "tokens": 561,
+        "latencyMs": 15.45
+      }
+    },
+    {
+      "taskId": "nmf_03_emission_item_mitigate_delete",
+      "split": "holdout",
+      "category": "item_mutation_flow",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 3,
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 3,
+          "expectedCount": 5,
+          "precision": 0.6667,
+          "recall": 0.4
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 4,
+          "retrievedCount": 9,
+          "expectedCount": 5,
+          "precision": 0.4444,
+          "recall": 0.8
+        },
+        "symbolScore": {
+          "matched": 2,
+          "retrievedCount": 8,
+          "expectedCount": 6,
+          "precision": 0.25,
+          "recall": 0.3333
+        },
+        "returnedItems": 29,
+        "contextEstimatedTokens": 1984,
+        "tokens": 3275,
+        "latencyMs": 65.98
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 9,
+          "expectedCount": 5,
+          "precision": 0.4444,
+          "recall": 0.8
+        },
+        "symbolScore": {
+          "matched": 3,
+          "retrievedCount": 9,
+          "expectedCount": 6,
+          "precision": 0.3333,
+          "recall": 0.5
+        },
+        "graphCallerPrecision": 0,
+        "graphCallerRecall": 0,
+        "returnedItems": 41,
+        "tokens": 4290,
+        "latencyMs": 223.32
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "EmissionItemScreen|reads|regular|recurring|emission|toggles|mitigation|toggleIsMitigated",
+        "fileScore": {
+          "matched": 5,
+          "retrievedCount": 268,
+          "expectedCount": 5,
+          "precision": 0.0187,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 3206,
+        "tokens": 91825,
+        "latencyMs": 18.52
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "EmissionItemScreen|reads|regular|recurring|emission|toggles|mitigation|toggleIsMitigated",
+        "fileScore": {
+          "matched": 0,
+          "retrievedCount": 8,
+          "expectedCount": 5,
+          "precision": 0,
+          "recall": 0
+        },
+        "symbolScore": null,
+        "returnedItems": 73,
+        "tokens": 1984,
+        "latencyMs": 18.52
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "toggleIsMitigated|deleteEmission|deleteRecurringEmission|getEmissionById",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 13,
+          "expectedCount": 5,
+          "precision": 0.3077,
+          "recall": 0.8
+        },
+        "symbolScore": null,
+        "returnedItems": 37,
+        "tokens": 1081,
+        "latencyMs": 15.72
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "toggleIsMitigated|deleteEmission|deleteRecurringEmission|getEmissionById",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 8,
+          "expectedCount": 5,
+          "precision": 0.5,
+          "recall": 0.8
+        },
+        "symbolScore": null,
+        "returnedItems": 31,
+        "tokens": 855,
+        "latencyMs": 15.72
+      }
+    },
+    {
+      "taskId": "nmf_04_monthly_budget_consumers",
+      "split": "holdout",
+      "category": "redux_field_consumers",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 5,
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 5,
+          "expectedCount": 4,
+          "precision": 0.4,
+          "recall": 0.5
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 4,
+          "retrievedCount": 12,
+          "expectedCount": 4,
+          "precision": 0.3333,
+          "recall": 1
+        },
+        "symbolScore": {
+          "matched": 4,
+          "retrievedCount": 7,
+          "expectedCount": 6,
+          "precision": 0.5714,
+          "recall": 0.6667
+        },
+        "returnedItems": 31,
+        "contextEstimatedTokens": 1899,
+        "tokens": 2841,
+        "latencyMs": 60.31
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 12,
+          "expectedCount": 4,
+          "precision": 0.3333,
+          "recall": 1
+        },
+        "symbolScore": {
+          "matched": 4,
+          "retrievedCount": 9,
+          "expectedCount": 6,
+          "precision": 0.4444,
+          "recall": 0.6667
+        },
+        "graphCallerPrecision": 0,
+        "graphCallerRecall": 0,
+        "returnedItems": 44,
+        "tokens": 3756,
+        "latencyMs": 212.99
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "monthlyCarbonBudget|defined|getMonthlyCarbonBudget|selector|BudgetScreen|updated|setMonthlyCarbonBudget|MonthlyBudgetScreen",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 93,
+          "expectedCount": 4,
+          "precision": 0.043,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 411,
+        "tokens": 12968,
+        "latencyMs": 16.43
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "monthlyCarbonBudget|defined|getMonthlyCarbonBudget|selector|BudgetScreen|updated|setMonthlyCarbonBudget|MonthlyBudgetScreen",
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 8,
+          "expectedCount": 4,
+          "precision": 0.25,
+          "recall": 0.5
+        },
+        "symbolScore": null,
+        "returnedItems": 74,
+        "tokens": 1994,
+        "latencyMs": 16.43
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "monthlyCarbonBudget|setMonthlyCarbonBudget|getMonthlyCarbonBudget",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 11,
+          "expectedCount": 4,
+          "precision": 0.3636,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 35,
+        "tokens": 948,
+        "latencyMs": 15.87
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "monthlyCarbonBudget|setMonthlyCarbonBudget|getMonthlyCarbonBudget",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 8,
+          "expectedCount": 4,
+          "precision": 0.375,
+          "recall": 0.75
+        },
+        "symbolScore": null,
+        "returnedItems": 31,
+        "tokens": 822,
+        "latencyMs": 15.87
+      }
+    },
+    {
+      "taskId": "nmf_05_carbon_calculation_flight_streaming",
+      "split": "holdout",
+      "category": "domain_calculation",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 3,
+        "fileScore": {
+          "matched": 0,
+          "retrievedCount": 3,
+          "expectedCount": 3,
+          "precision": 0,
+          "recall": 0
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 1,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0.125,
+          "recall": 0.3333
+        },
+        "symbolScore": {
+          "matched": 1,
+          "retrievedCount": 8,
+          "expectedCount": 4,
+          "precision": 0.125,
+          "recall": 0.25
+        },
+        "returnedItems": 29,
+        "contextEstimatedTokens": 2000,
+        "tokens": 3491,
+        "latencyMs": 62.22
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0.125,
+          "recall": 0.3333
+        },
+        "symbolScore": {
+          "matched": 2,
+          "retrievedCount": 16,
+          "expectedCount": 4,
+          "precision": 0.125,
+          "recall": 0.5
+        },
+        "graphCallerPrecision": 0,
+        "graphCallerRecall": 0,
+        "returnedItems": 43,
+        "tokens": 4505,
+        "latencyMs": 220.3
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "getC02ValueFromEmission|computes|carbon|emissions|flights|electricity|streaming|using",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 281,
+          "expectedCount": 3,
+          "precision": 0.0107,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 1774,
+        "tokens": 56763,
+        "latencyMs": 17.03
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "getC02ValueFromEmission|computes|carbon|emissions|flights|electricity|streaming|using",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0.125,
+          "recall": 0.3333
+        },
+        "symbolScore": null,
+        "returnedItems": 61,
+        "tokens": 1993,
+        "latencyMs": 17.03
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "getC02ValueFromEmission|getFlightEmissionValue|getFlightType",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 13,
+          "expectedCount": 3,
+          "precision": 0.2308,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 131,
+        "tokens": 4475,
+        "latencyMs": 14.74
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "getC02ValueFromEmission|getFlightEmissionValue|getFlightType",
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0.25,
+          "recall": 0.6667
+        },
+        "symbolScore": null,
+        "returnedItems": 57,
+        "tokens": 1996,
+        "latencyMs": 14.74
+      }
+    },
+    {
+      "taskId": "nmf_06_import_export_my_data",
+      "split": "holdout",
+      "category": "data_import_delete",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 2,
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 2,
+          "expectedCount": 3,
+          "precision": 1,
+          "recall": 0.6667
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 3,
+          "retrievedCount": 7,
+          "expectedCount": 3,
+          "precision": 0.4286,
+          "recall": 1
+        },
+        "symbolScore": {
+          "matched": 4,
+          "retrievedCount": 7,
+          "expectedCount": 7,
+          "precision": 0.5714,
+          "recall": 0.5714
+        },
+        "returnedItems": 28,
+        "contextEstimatedTokens": 1832,
+        "tokens": 2894,
+        "latencyMs": 63.34
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 7,
+          "expectedCount": 3,
+          "precision": 0.4286,
+          "recall": 1
+        },
+        "symbolScore": {
+          "matched": 4,
+          "retrievedCount": 14,
+          "expectedCount": 7,
+          "precision": 0.2857,
+          "recall": 0.5714
+        },
+        "graphCallerPrecision": 0,
+        "graphCallerRecall": 0,
+        "returnedItems": 41,
+        "tokens": 3801,
+        "latencyMs": 225.82
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "MyDataScreen|imports|JSON|emissions|backups|using|loadEmissionsFromImport|loadRecurringEmissionsFromImport",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 263,
+          "expectedCount": 3,
+          "precision": 0.0114,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 1700,
+        "tokens": 48542,
+        "latencyMs": 19.12
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "MyDataScreen|imports|JSON|emissions|backups|using|loadEmissionsFromImport|loadRecurringEmissionsFromImport",
+        "fileScore": {
+          "matched": 0,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0,
+          "recall": 0
+        },
+        "symbolScore": null,
+        "returnedItems": 89,
+        "tokens": 1986,
+        "latencyMs": 19.12
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "loadEmissionsFromImport|loadRecurringEmissionsFromImport|deleteAllEmissions|deleteAllRecurringEmissions",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 9,
+          "expectedCount": 3,
+          "precision": 0.3333,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 32,
+        "tokens": 973,
+        "latencyMs": 14.94
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "loadEmissionsFromImport|loadRecurringEmissionsFromImport|deleteAllEmissions|deleteAllRecurringEmissions",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0.375,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 30,
+        "tokens": 892,
+        "latencyMs": 14.94
+      }
+    },
+    {
+      "taskId": "nmf_07_store_review_and_notifications",
+      "split": "holdout",
+      "category": "preferences_side_effects",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 8,
+          "expectedCount": 4,
+          "precision": 0.5,
+          "recall": 1
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 4,
+          "retrievedCount": 10,
+          "expectedCount": 4,
+          "precision": 0.4,
+          "recall": 1
+        },
+        "symbolScore": {
+          "matched": 3,
+          "retrievedCount": 11,
+          "expectedCount": 6,
+          "precision": 0.2727,
+          "recall": 0.5
+        },
+        "returnedItems": 33,
+        "contextEstimatedTokens": 1999,
+        "tokens": 3555,
+        "latencyMs": 63.37
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 10,
+          "expectedCount": 4,
+          "precision": 0.4,
+          "recall": 1
+        },
+        "symbolScore": {
+          "matched": 4,
+          "retrievedCount": 18,
+          "expectedCount": 6,
+          "precision": 0.2222,
+          "recall": 0.6667
+        },
+        "graphCallerPrecision": 0,
+        "graphCallerRecall": 0,
+        "returnedItems": 47,
+        "tokens": 4626,
+        "latencyMs": 217.63
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "StoreReviewChecker|increments|timesStarted|NotificationsScreen|toggles|weekly|notifications|userPreferences",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 111,
+          "expectedCount": 4,
+          "precision": 0.036,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 394,
+        "tokens": 11330,
+        "latencyMs": 17.76
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "StoreReviewChecker|increments|timesStarted|NotificationsScreen|toggles|weekly|notifications|userPreferences",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 8,
+          "expectedCount": 4,
+          "precision": 0.375,
+          "recall": 0.75
+        },
+        "symbolScore": null,
+        "returnedItems": 76,
+        "tokens": 1986,
+        "latencyMs": 17.76
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "incrementTimesStarted|getTimesStarted|toggleNotifications|getActivateNotifications",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 8,
+          "expectedCount": 4,
+          "precision": 0.5,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 24,
+        "tokens": 733,
+        "latencyMs": 14.98
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "incrementTimesStarted|getTimesStarted|toggleNotifications|getActivateNotifications",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 8,
+          "expectedCount": 4,
+          "precision": 0.5,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 24,
+        "tokens": 733,
+        "latencyMs": 14.98
+      }
+    },
+    {
+      "taskId": "nmf_blind_01_delete_screen_doesnt_close",
+      "split": "blind",
+      "category": "blind_symptom",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 5,
+        "fileScore": {
+          "matched": 0,
+          "retrievedCount": 5,
+          "expectedCount": 3,
+          "precision": 0,
+          "recall": 0
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 0,
+          "retrievedCount": 15,
+          "expectedCount": 3,
+          "precision": 0,
+          "recall": 0
+        },
+        "symbolScore": {
+          "matched": 0,
+          "retrievedCount": 9,
+          "expectedCount": 3,
+          "precision": 0,
+          "recall": 0
+        },
+        "returnedItems": 31,
+        "contextEstimatedTokens": 1995,
+        "tokens": 2968,
+        "latencyMs": 62.43
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 21,
+          "expectedCount": 3,
+          "precision": 0.1429,
+          "recall": 1
+        },
+        "symbolScore": {
+          "matched": 2,
+          "retrievedCount": 16,
+          "expectedCount": 3,
+          "precision": 0.125,
+          "recall": 0.6667
+        },
+        "graphCallerPrecision": 0,
+        "graphCallerRecall": 0,
+        "returnedItems": 48,
+        "tokens": 4238,
+        "latencyMs": 218.11
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "Deleting|entry|leaves|stuck|item|detail|causes|error",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 221,
+          "expectedCount": 3,
+          "precision": 0.0136,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 1471,
+        "tokens": 41703,
+        "latencyMs": 18.19
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "Deleting|entry|leaves|stuck|item|detail|causes|error",
+        "fileScore": {
+          "matched": 0,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0,
+          "recall": 0
+        },
+        "symbolScore": null,
+        "returnedItems": 113,
+        "tokens": 1998,
+        "latencyMs": 18.19
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "Avoid crash right after an emission is deleted|goBack\\(",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 5,
+          "expectedCount": 3,
+          "precision": 0.2,
+          "recall": 0.3333
+        },
+        "symbolScore": null,
+        "returnedItems": 6,
+        "tokens": 153,
+        "latencyMs": 15.75
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "Avoid crash right after an emission is deleted|goBack\\(",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 5,
+          "expectedCount": 3,
+          "precision": 0.2,
+          "recall": 0.3333
+        },
+        "symbolScore": null,
+        "returnedItems": 6,
+        "tokens": 153,
+        "latencyMs": 15.75
+      }
+    },
+    {
+      "taskId": "nmf_blind_02_rating_popup_never_shows",
+      "split": "blind",
+      "category": "blind_symptom",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 3,
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 3,
+          "expectedCount": 3,
+          "precision": 0.3333,
+          "recall": 0.3333
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 1,
+          "retrievedCount": 9,
+          "expectedCount": 3,
+          "precision": 0.1111,
+          "recall": 0.3333
+        },
+        "symbolScore": {
+          "matched": 1,
+          "retrievedCount": 8,
+          "expectedCount": 4,
+          "precision": 0.125,
+          "recall": 0.25
+        },
+        "returnedItems": 29,
+        "contextEstimatedTokens": 1934,
+        "tokens": 3184,
+        "latencyMs": 66.66
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 14,
+          "expectedCount": 3,
+          "precision": 0.0714,
+          "recall": 0.3333
+        },
+        "symbolScore": {
+          "matched": 1,
+          "retrievedCount": 11,
+          "expectedCount": 4,
+          "precision": 0.0909,
+          "recall": 0.25
+        },
+        "graphCallerPrecision": 0,
+        "graphCallerRecall": 0,
+        "returnedItems": 42,
+        "tokens": 4128,
+        "latencyMs": 223.03
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "After|opening|mobile|app|several|times|past|onboarding",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 163,
+          "expectedCount": 3,
+          "precision": 0.0184,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 705,
+        "tokens": 28110,
+        "latencyMs": 17.38
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "After|opening|mobile|app|several|times|past|onboarding",
+        "fileScore": {
+          "matched": 0,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0,
+          "recall": 0
+        },
+        "symbolScore": null,
+        "returnedItems": 95,
+        "tokens": 1999,
+        "latencyMs": 17.38
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "NB_OF_STARTS_BEFORE_ASK_RATING|requestReview",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 2,
+          "expectedCount": 3,
+          "precision": 0.5,
+          "recall": 0.3333
+        },
+        "symbolScore": null,
+        "returnedItems": 5,
+        "tokens": 138,
+        "latencyMs": 15.92
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "NB_OF_STARTS_BEFORE_ASK_RATING|requestReview",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 2,
+          "expectedCount": 3,
+          "precision": 0.5,
+          "recall": 0.3333
+        },
+        "symbolScore": null,
+        "returnedItems": 5,
+        "tokens": 138,
+        "latencyMs": 15.92
+      }
+    },
+    {
+      "taskId": "nmf_blind_03_flight_distance_co2_wrong",
+      "split": "blind",
+      "category": "blind_symptom",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 5,
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 5,
+          "expectedCount": 2,
+          "precision": 0.2,
+          "recall": 0.5
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 1,
+          "retrievedCount": 9,
+          "expectedCount": 2,
+          "precision": 0.1111,
+          "recall": 0.5
+        },
+        "symbolScore": {
+          "matched": 2,
+          "retrievedCount": 9,
+          "expectedCount": 3,
+          "precision": 0.2222,
+          "recall": 0.6667
+        },
+        "returnedItems": 31,
+        "contextEstimatedTokens": 1840,
+        "tokens": 3244,
+        "latencyMs": 63.35
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 11,
+          "expectedCount": 2,
+          "precision": 0.0909,
+          "recall": 0.5
+        },
+        "symbolScore": {
+          "matched": 2,
+          "retrievedCount": 15,
+          "expectedCount": 3,
+          "precision": 0.1333,
+          "recall": 0.6667
+        },
+        "graphCallerPrecision": 0,
+        "graphCallerRecall": 0,
+        "returnedItems": 44,
+        "tokens": 4176,
+        "latencyMs": 292.8
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "Short|versus|long|airplane|trip|carbon|footprint|estimates",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 137,
+          "expectedCount": 2,
+          "precision": 0.0073,
+          "recall": 0.5
+        },
+        "symbolScore": null,
+        "returnedItems": 560,
+        "tokens": 22041,
+        "latencyMs": 18.33
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "Short|versus|long|airplane|trip|carbon|footprint|estimates",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 8,
+          "expectedCount": 2,
+          "precision": 0.125,
+          "recall": 0.5
+        },
+        "symbolScore": null,
+        "returnedItems": 52,
+        "tokens": 1990,
+        "latencyMs": 18.33
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "getFlightType|getFlightEmissionValue",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 4,
+          "expectedCount": 2,
+          "precision": 0.25,
+          "recall": 0.5
+        },
+        "symbolScore": null,
+        "returnedItems": 19,
+        "tokens": 575,
+        "latencyMs": 16.77
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "getFlightType|getFlightEmissionValue",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 4,
+          "expectedCount": 2,
+          "precision": 0.25,
+          "recall": 0.5
+        },
+        "symbolScore": null,
+        "returnedItems": 19,
+        "tokens": 575,
+        "latencyMs": 16.77
+      }
+    }
+  ]
+}

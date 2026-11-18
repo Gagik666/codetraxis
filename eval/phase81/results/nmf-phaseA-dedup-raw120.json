@@ -1,0 +1,2250 @@
+{
+  "generatedAtIso": "2026-11-18T15:21:43.590Z",
+  "benchmarkVersion": "phase81-nmf-v1",
+  "targetWorkspace": "/tmp/nmf-app",
+  "ripgrepBinary": "rg",
+  "ripgrepVersion": "ripgrep 15.2.0",
+  "scoringPolicy": {
+    "emptyRelevantFilesPrecisionRecall": 0,
+    "excludedFromAverages": false,
+    "top8Capping": "Files ranked by match count DESC then path ASC; top 8 files kept; matched line output capped at ~2000 tokens (8000 bytes).",
+    "oracleRegexDisclosure": "oracle_rg_upper_bound / oracle_rg_top8 patterns were manually authored using ground-truth symbols/endpoints and are separated from task_wording_rg."
+  },
+  "summary": {
+    "all": {
+      "codetraxis_context": {
+        "tasksRun": 10,
+        "meanFilePrecision": 0.2875,
+        "meanFileRecall": 0.6767,
+        "meanNdcg8": 0.6697,
+        "meanMrr": 0.825,
+        "meanReturnedFilesCount": 8,
+        "meanSymbolPrecision": 0.2972,
+        "meanSymbolRecall": 0.4488,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 31.8,
+        "meanTokens": 2223.9,
+        "totalTokens": 22239,
+        "meanLatencyMs": 71.328,
+        "emptyRelevantFilesTasks": 0
+      },
+      "codetraxis_multi": {
+        "tasksRun": 10,
+        "meanFilePrecision": 0.2168,
+        "meanFileRecall": 0.7967,
+        "meanNdcg8": 0.6697,
+        "meanMrr": 0.825,
+        "meanReturnedFilesCount": 12.9,
+        "meanSymbolPrecision": 0.2422,
+        "meanSymbolRecall": 0.6405,
+        "meanGraphCallerPrecision": 0.1,
+        "meanReturnedItems": 47.9,
+        "meanTokens": 3554.1,
+        "totalTokens": 35541,
+        "meanLatencyMs": 235.368,
+        "emptyRelevantFilesTasks": 0
+      },
+      "task_wording_rg": {
+        "tasksRun": 10,
+        "meanFilePrecision": 0.0192,
+        "meanFileRecall": 0.95,
+        "meanNdcg8": null,
+        "meanMrr": null,
+        "meanReturnedFilesCount": null,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 1409.8,
+        "meanTokens": 43345.7,
+        "totalTokens": 433457,
+        "meanLatencyMs": 18.475,
+        "emptyRelevantFilesTasks": 0
+      },
+      "task_wording_rg_top8": {
+        "tasksRun": 10,
+        "meanFilePrecision": 0.0875,
+        "meanFileRecall": 0.2083,
+        "meanNdcg8": 0.1403,
+        "meanMrr": 0.1533,
+        "meanReturnedFilesCount": 8,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 80.1,
+        "meanTokens": 1990.1,
+        "totalTokens": 19901,
+        "meanLatencyMs": 18.475,
+        "emptyRelevantFilesTasks": 0
+      },
+      "oracle_rg_upper_bound": {
+        "tasksRun": 10,
+        "meanFilePrecision": 0.3935,
+        "meanFileRecall": 0.7633,
+        "meanNdcg8": null,
+        "meanMrr": null,
+        "meanReturnedFilesCount": null,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 31.7,
+        "meanTokens": 983.2,
+        "totalTokens": 9832,
+        "meanLatencyMs": 15.883,
+        "emptyRelevantFilesTasks": 0
+      },
+      "oracle_rg_top8": {
+        "tasksRun": 10,
+        "meanFilePrecision": 0.4325,
+        "meanFileRecall": 0.705,
+        "meanNdcg8": 0.6546,
+        "meanMrr": 0.8167,
+        "meanReturnedFilesCount": 6.1,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 22.7,
+        "meanTokens": 679,
+        "totalTokens": 6790,
+        "meanLatencyMs": 15.883,
+        "emptyRelevantFilesTasks": 0
+      }
+    },
+    "dev": {
+      "codetraxis_context": {
+        "tasksRun": 0,
+        "meanFilePrecision": null,
+        "meanFileRecall": null,
+        "meanNdcg8": null,
+        "meanMrr": null,
+        "meanReturnedFilesCount": null,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": null,
+        "meanTokens": null,
+        "totalTokens": 0,
+        "meanLatencyMs": null,
+        "emptyRelevantFilesTasks": 0
+      },
+      "codetraxis_multi": {
+        "tasksRun": 0,
+        "meanFilePrecision": null,
+        "meanFileRecall": null,
+        "meanNdcg8": null,
+        "meanMrr": null,
+        "meanReturnedFilesCount": null,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": null,
+        "meanTokens": null,
+        "totalTokens": 0,
+        "meanLatencyMs": null,
+        "emptyRelevantFilesTasks": 0
+      },
+      "task_wording_rg": {
+        "tasksRun": 0,
+        "meanFilePrecision": null,
+        "meanFileRecall": null,
+        "meanNdcg8": null,
+        "meanMrr": null,
+        "meanReturnedFilesCount": null,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": null,
+        "meanTokens": null,
+        "totalTokens": 0,
+        "meanLatencyMs": null,
+        "emptyRelevantFilesTasks": 0
+      },
+      "task_wording_rg_top8": {
+        "tasksRun": 0,
+        "meanFilePrecision": null,
+        "meanFileRecall": null,
+        "meanNdcg8": null,
+        "meanMrr": null,
+        "meanReturnedFilesCount": null,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": null,
+        "meanTokens": null,
+        "totalTokens": 0,
+        "meanLatencyMs": null,
+        "emptyRelevantFilesTasks": 0
+      },
+      "oracle_rg_upper_bound": {
+        "tasksRun": 0,
+        "meanFilePrecision": null,
+        "meanFileRecall": null,
+        "meanNdcg8": null,
+        "meanMrr": null,
+        "meanReturnedFilesCount": null,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": null,
+        "meanTokens": null,
+        "totalTokens": 0,
+        "meanLatencyMs": null,
+        "emptyRelevantFilesTasks": 0
+      },
+      "oracle_rg_top8": {
+        "tasksRun": 0,
+        "meanFilePrecision": null,
+        "meanFileRecall": null,
+        "meanNdcg8": null,
+        "meanMrr": null,
+        "meanReturnedFilesCount": null,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": null,
+        "meanTokens": null,
+        "totalTokens": 0,
+        "meanLatencyMs": null,
+        "emptyRelevantFilesTasks": 0
+      }
+    },
+    "holdout": {
+      "codetraxis_context": {
+        "tasksRun": 7,
+        "meanFilePrecision": 0.375,
+        "meanFileRecall": 0.8476,
+        "meanNdcg8": 0.802,
+        "meanMrr": 0.8929,
+        "meanReturnedFilesCount": 8,
+        "meanSymbolPrecision": 0.3581,
+        "meanSymbolRecall": 0.4626,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 31.4286,
+        "meanTokens": 2189.7143,
+        "totalTokens": 15328,
+        "meanLatencyMs": 73.9586,
+        "emptyRelevantFilesTasks": 0
+      },
+      "codetraxis_multi": {
+        "tasksRun": 7,
+        "meanFilePrecision": 0.2657,
+        "meanFileRecall": 0.8762,
+        "meanNdcg8": 0.802,
+        "meanMrr": 0.8929,
+        "meanReturnedFilesCount": 11.8571,
+        "meanSymbolPrecision": 0.2839,
+        "meanSymbolRecall": 0.6412,
+        "meanGraphCallerPrecision": 0.1429,
+        "meanReturnedItems": 47,
+        "meanTokens": 3507.1429,
+        "totalTokens": 24550,
+        "meanLatencyMs": 241.53,
+        "emptyRelevantFilesTasks": 0
+      },
+      "task_wording_rg": {
+        "tasksRun": 7,
+        "meanFilePrecision": 0.0218,
+        "meanFileRecall": 1,
+        "meanNdcg8": null,
+        "meanMrr": null,
+        "meanReturnedFilesCount": null,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 1623.1429,
+        "meanTokens": 48800.4286,
+        "totalTokens": 341603,
+        "meanLatencyMs": 18.8914,
+        "emptyRelevantFilesTasks": 0
+      },
+      "task_wording_rg_top8": {
+        "tasksRun": 7,
+        "meanFilePrecision": 0.1071,
+        "meanFileRecall": 0.2262,
+        "meanNdcg8": 0.1666,
+        "meanMrr": 0.1905,
+        "meanReturnedFilesCount": 8,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 77.2857,
+        "meanTokens": 1987.7143,
+        "totalTokens": 13914,
+        "meanLatencyMs": 18.8914,
+        "emptyRelevantFilesTasks": 0
+      },
+      "oracle_rg_upper_bound": {
+        "tasksRun": 7,
+        "meanFilePrecision": 0.4265,
+        "meanFileRecall": 0.9238,
+        "meanNdcg8": null,
+        "meanMrr": null,
+        "meanReturnedFilesCount": null,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 41,
+        "meanTokens": 1280.8571,
+        "totalTokens": 8966,
+        "meanLatencyMs": 16.0543,
+        "emptyRelevantFilesTasks": 0
+      },
+      "oracle_rg_top8": {
+        "tasksRun": 7,
+        "meanFilePrecision": 0.4821,
+        "meanFileRecall": 0.8405,
+        "meanNdcg8": 0.7458,
+        "meanMrr": 0.8095,
+        "meanReturnedFilesCount": 7.1429,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 28.1429,
+        "meanTokens": 846.2857,
+        "totalTokens": 5924,
+        "meanLatencyMs": 16.0543,
+        "emptyRelevantFilesTasks": 0
+      }
+    },
+    "blind": {
+      "codetraxis_context": {
+        "tasksRun": 3,
+        "meanFilePrecision": 0.0833,
+        "meanFileRecall": 0.2778,
+        "meanNdcg8": 0.3608,
+        "meanMrr": 0.6667,
+        "meanReturnedFilesCount": 8,
+        "meanSymbolPrecision": 0.1553,
+        "meanSymbolRecall": 0.4167,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 32.6667,
+        "meanTokens": 2303.6667,
+        "totalTokens": 6911,
+        "meanLatencyMs": 65.19,
+        "emptyRelevantFilesTasks": 0
+      },
+      "codetraxis_multi": {
+        "tasksRun": 3,
+        "meanFilePrecision": 0.1025,
+        "meanFileRecall": 0.6111,
+        "meanNdcg8": 0.3608,
+        "meanMrr": 0.6667,
+        "meanReturnedFilesCount": 15.3333,
+        "meanSymbolPrecision": 0.145,
+        "meanSymbolRecall": 0.6389,
+        "meanGraphCallerPrecision": 0,
+        "meanReturnedItems": 50,
+        "meanTokens": 3663.6667,
+        "totalTokens": 10991,
+        "meanLatencyMs": 220.99,
+        "emptyRelevantFilesTasks": 0
+      },
+      "task_wording_rg": {
+        "tasksRun": 3,
+        "meanFilePrecision": 0.0131,
+        "meanFileRecall": 0.8333,
+        "meanNdcg8": null,
+        "meanMrr": null,
+        "meanReturnedFilesCount": null,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 912,
+        "meanTokens": 30618,
+        "totalTokens": 91854,
+        "meanLatencyMs": 17.5033,
+        "emptyRelevantFilesTasks": 0
+      },
+      "task_wording_rg_top8": {
+        "tasksRun": 3,
+        "meanFilePrecision": 0.0417,
+        "meanFileRecall": 0.1667,
+        "meanNdcg8": 0.0791,
+        "meanMrr": 0.0667,
+        "meanReturnedFilesCount": 8,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 86.6667,
+        "meanTokens": 1995.6667,
+        "totalTokens": 5987,
+        "meanLatencyMs": 17.5033,
+        "emptyRelevantFilesTasks": 0
+      },
+      "oracle_rg_upper_bound": {
+        "tasksRun": 3,
+        "meanFilePrecision": 0.3167,
+        "meanFileRecall": 0.3889,
+        "meanNdcg8": null,
+        "meanMrr": null,
+        "meanReturnedFilesCount": null,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 10,
+        "meanTokens": 288.6667,
+        "totalTokens": 866,
+        "meanLatencyMs": 15.4833,
+        "emptyRelevantFilesTasks": 0
+      },
+      "oracle_rg_top8": {
+        "tasksRun": 3,
+        "meanFilePrecision": 0.3167,
+        "meanFileRecall": 0.3889,
+        "meanNdcg8": 0.4418,
+        "meanMrr": 0.8333,
+        "meanReturnedFilesCount": 3.6667,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 10,
+        "meanTokens": 288.6667,
+        "totalTokens": 866,
+        "meanLatencyMs": 15.4833,
+        "emptyRelevantFilesTasks": 0
+      }
+    }
+  },
+  "perTask": [
+    {
+      "taskId": "nmf_01_store_persistence_slices",
+      "split": "holdout",
+      "category": "redux_store_setup",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0.375,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 0.9675,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "App.tsx",
+            "app/redux/rootReducer.ts",
+            "app/navigation/Navigator/AppNavigator.tsx",
+            "app/redux/store.ts",
+            "app.config.js",
+            "app-preview.png",
+            "app-store.png",
+            "app/navigation/navigate.ts"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 3,
+          "retrievedCount": 9,
+          "expectedCount": 3,
+          "precision": 0.3333,
+          "recall": 1
+        },
+        "symbolScore": {
+          "matched": 4,
+          "retrievedCount": 11,
+          "expectedCount": 6,
+          "precision": 0.3636,
+          "recall": 0.6667
+        },
+        "returnedItems": 34,
+        "contextEstimatedTokens": 1994,
+        "tokens": 2221,
+        "latencyMs": 78.64
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 11,
+          "expectedCount": 3,
+          "precision": 0.2727,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 0.9675,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 11,
+          "returnedFiles": [
+            "App.tsx",
+            "app/redux/rootReducer.ts",
+            "app/navigation/Navigator/AppNavigator.tsx",
+            "app/redux/store.ts",
+            "app.config.js",
+            "app-preview.png",
+            "app-store.png",
+            "app/navigation/navigate.ts"
+          ]
+        },
+        "symbolScore": {
+          "matched": 5,
+          "retrievedCount": 12,
+          "expectedCount": 6,
+          "precision": 0.4167,
+          "recall": 0.8333
+        },
+        "graphCallerPrecision": 1,
+        "graphCallerRecall": 0.5,
+        "returnedItems": 46,
+        "tokens": 3133,
+        "latencyMs": 237.53
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "slices|combined|rootReducer|persisted|AsyncStorage|app",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 134,
+          "expectedCount": 3,
+          "precision": 0.0224,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 596,
+        "tokens": 25408,
+        "latencyMs": 23.24
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "slices|combined|rootReducer|persisted|AsyncStorage|app",
+        "fileScore": {
+          "matched": 0,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0,
+          "recall": 0
+        },
+        "rankScore": {
+          "ndcg8": 0,
+          "mrr": 0,
+          "firstCorrectRank": null,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "yarn.lock",
+            "LICENSE",
+            "scripts/poeditor/group-translation-files.js",
+            "scripts/generate-translation-files.js",
+            "scripts/poeditor/spread-translation-files.js",
+            "jest/mock/components/index.js",
+            "storybook/storyLoader.js",
+            "README.md"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 95,
+        "tokens": 1987,
+        "latencyMs": 23.24
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "persistConfig|persistedReducer|combineReducers\\(",
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 2,
+          "expectedCount": 3,
+          "precision": 1,
+          "recall": 0.6667
+        },
+        "symbolScore": null,
+        "returnedItems": 4,
+        "tokens": 65,
+        "latencyMs": 15.61
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "persistConfig|persistedReducer|combineReducers\\(",
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 2,
+          "expectedCount": 3,
+          "precision": 1,
+          "recall": 0.6667
+        },
+        "rankScore": {
+          "ndcg8": 0.7654,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 2,
+          "returnedFiles": [
+            "app/redux/store.ts",
+            "app/redux/rootReducer.ts"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 4,
+        "tokens": 65,
+        "latencyMs": 15.61
+      }
+    },
+    {
+      "taskId": "nmf_02_add_emission_dispatch",
+      "split": "holdout",
+      "category": "redux_dispatch_flow",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0.375,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 0.9469,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "app/ducks/recurringEmissions/recurringEmissions.slice.ts",
+            "app/screens/AddEmission/components/AddEmissionButton/AddEmissionButton.tsx",
+            "app/screens/Emissions/index.tsx",
+            "app/screens/RecurringEmissions/RecurringEmissionsScreen.tsx",
+            "app/ducks/emissions/emissions.slice.ts",
+            "app/ducks/recurringEmissions/__tests__/recurringEmissions.reducer.test.ts",
+            "app/interfaces/recurringEmission/recurringEmission.interface.ts",
+            "app/screens/EmissionItem/EmissionItemScreen.tsx"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 3,
+          "retrievedCount": 13,
+          "expectedCount": 3,
+          "precision": 0.2308,
+          "recall": 1
+        },
+        "symbolScore": {
+          "matched": 1,
+          "retrievedCount": 6,
+          "expectedCount": 4,
+          "precision": 0.1667,
+          "recall": 0.25
+        },
+        "returnedItems": 34,
+        "contextEstimatedTokens": 1987,
+        "tokens": 2333,
+        "latencyMs": 70.77
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 13,
+          "expectedCount": 3,
+          "precision": 0.2308,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 0.9469,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 13,
+          "returnedFiles": [
+            "app/ducks/recurringEmissions/recurringEmissions.slice.ts",
+            "app/screens/AddEmission/components/AddEmissionButton/AddEmissionButton.tsx",
+            "app/screens/Emissions/index.tsx",
+            "app/screens/RecurringEmissions/RecurringEmissionsScreen.tsx",
+            "app/ducks/emissions/emissions.slice.ts",
+            "app/ducks/recurringEmissions/__tests__/recurringEmissions.reducer.test.ts",
+            "app/interfaces/recurringEmission/recurringEmission.interface.ts",
+            "app/screens/EmissionItem/EmissionItemScreen.tsx"
+          ]
+        },
+        "symbolScore": {
+          "matched": 3,
+          "retrievedCount": 13,
+          "expectedCount": 4,
+          "precision": 0.2308,
+          "recall": 0.75
+        },
+        "graphCallerPrecision": 0,
+        "graphCallerRecall": 0,
+        "returnedItems": 48,
+        "tokens": 3483,
+        "latencyMs": 230.71
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "AddEmissionButton|creates|either|one-time|emission|recurring|slice|actions",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 291,
+          "expectedCount": 3,
+          "precision": 0.0103,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 3281,
+        "tokens": 94767,
+        "latencyMs": 16.77
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "AddEmissionButton|creates|either|one-time|emission|recurring|slice|actions",
+        "fileScore": {
+          "matched": 0,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0,
+          "recall": 0
+        },
+        "rankScore": {
+          "ndcg8": 0,
+          "mrr": 0,
+          "firstCorrectRank": null,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "app/screens/Budget/ducks/__tests__/BudgetScreen.selectors.test.ts",
+            "app/utils/ui/__tests__/ui.test.ts",
+            "app/ducks/emissions/__tests__/emissions.selectors.test.ts",
+            "app/utils/translations/resources.ts",
+            "app/utils/calculation/__tests__/calculation.test.ts",
+            "app/screens/AddEmission/AddEmissionScreen.tsx",
+            "scripts/poeditor/en.json",
+            "scripts/poeditor/de.json"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 73,
+        "tokens": 1984,
+        "latencyMs": 16.77
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "createEmission|createRecurringEmission|AddEmissionButton",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 12,
+          "expectedCount": 3,
+          "precision": 0.25,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 24,
+        "tokens": 691,
+        "latencyMs": 15.37
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "createEmission|createRecurringEmission|AddEmissionButton",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0.375,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 1,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "app/screens/AddEmission/components/AddEmissionButton/AddEmissionButton.tsx",
+            "app/ducks/emissions/emissions.slice.ts",
+            "app/ducks/recurringEmissions/recurringEmissions.slice.ts",
+            "app/ducks/emissions/__tests__/emissions.actions.test.ts",
+            "app/ducks/recurringEmissions/__tests__/recurringEmissions.actions.test.ts",
+            "app/screens/AddEmission/AddEmissionScreen.tsx",
+            "app/screens/AddEmission/components/index.ts",
+            "app/ducks/emissions/__tests__/__snapshots__/emissions.actions.test.ts.snap"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 20,
+        "tokens": 561,
+        "latencyMs": 15.37
+      }
+    },
+    {
+      "taskId": "nmf_03_emission_item_mitigate_delete",
+      "split": "holdout",
+      "category": "item_mutation_flow",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 8,
+          "expectedCount": 5,
+          "precision": 0.375,
+          "recall": 0.6
+        },
+        "rankScore": {
+          "ndcg8": 0.6662,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "app/screens/EmissionItem/EmissionItemScreen.tsx",
+            "app/ducks/recurringEmissions/recurringEmissions.selectors.ts",
+            "app/screens/EmissionItem/EmissionItemScreen.navigationOptions.tsx",
+            "app/interfaces/recurringEmission/recurringEmission.interface.ts",
+            "app/screens/RecurringEmissions/RecurringEmissionsScreen.tsx",
+            "app/ducks/recurringEmissions/__tests__/recurringEmissions.reducer.test.ts",
+            "app/ducks/recurringEmissions/recurringEmissions.slice.ts",
+            "app/screens/RecurringEmissions/ducks/RecurringEmissionsScreen.selectors.ts"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 4,
+          "retrievedCount": 10,
+          "expectedCount": 5,
+          "precision": 0.4,
+          "recall": 0.8
+        },
+        "symbolScore": {
+          "matched": 2,
+          "retrievedCount": 5,
+          "expectedCount": 6,
+          "precision": 0.4,
+          "recall": 0.3333
+        },
+        "returnedItems": 28,
+        "contextEstimatedTokens": 1957,
+        "tokens": 2133,
+        "latencyMs": 65.36
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 11,
+          "expectedCount": 5,
+          "precision": 0.3636,
+          "recall": 0.8
+        },
+        "rankScore": {
+          "ndcg8": 0.6662,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 11,
+          "returnedFiles": [
+            "app/screens/EmissionItem/EmissionItemScreen.tsx",
+            "app/ducks/recurringEmissions/recurringEmissions.selectors.ts",
+            "app/screens/EmissionItem/EmissionItemScreen.navigationOptions.tsx",
+            "app/interfaces/recurringEmission/recurringEmission.interface.ts",
+            "app/screens/RecurringEmissions/RecurringEmissionsScreen.tsx",
+            "app/ducks/recurringEmissions/__tests__/recurringEmissions.reducer.test.ts",
+            "app/ducks/recurringEmissions/recurringEmissions.slice.ts",
+            "app/screens/RecurringEmissions/ducks/RecurringEmissionsScreen.selectors.ts"
+          ]
+        },
+        "symbolScore": {
+          "matched": 3,
+          "retrievedCount": 20,
+          "expectedCount": 6,
+          "precision": 0.15,
+          "recall": 0.5
+        },
+        "graphCallerPrecision": 0,
+        "graphCallerRecall": 0,
+        "returnedItems": 54,
+        "tokens": 4560,
+        "latencyMs": 234.82
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "EmissionItemScreen|reads|regular|recurring|emission|toggles|mitigation|toggleIsMitigated",
+        "fileScore": {
+          "matched": 5,
+          "retrievedCount": 268,
+          "expectedCount": 5,
+          "precision": 0.0187,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 3206,
+        "tokens": 91825,
+        "latencyMs": 17.75
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "EmissionItemScreen|reads|regular|recurring|emission|toggles|mitigation|toggleIsMitigated",
+        "fileScore": {
+          "matched": 0,
+          "retrievedCount": 8,
+          "expectedCount": 5,
+          "precision": 0,
+          "recall": 0
+        },
+        "rankScore": {
+          "ndcg8": 0,
+          "mrr": 0,
+          "firstCorrectRank": null,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "app/screens/Budget/ducks/__tests__/BudgetScreen.selectors.test.ts",
+            "app/utils/ui/__tests__/ui.test.ts",
+            "app/ducks/emissions/__tests__/emissions.selectors.test.ts",
+            "app/utils/translations/resources.ts",
+            "app/utils/calculation/__tests__/calculation.test.ts",
+            "app/screens/AddEmission/AddEmissionScreen.tsx",
+            "scripts/poeditor/en.json",
+            "scripts/poeditor/de.json"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 73,
+        "tokens": 1984,
+        "latencyMs": 17.75
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "toggleIsMitigated|deleteEmission|deleteRecurringEmission|getEmissionById",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 13,
+          "expectedCount": 5,
+          "precision": 0.3077,
+          "recall": 0.8
+        },
+        "symbolScore": null,
+        "returnedItems": 37,
+        "tokens": 1081,
+        "latencyMs": 16.57
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "toggleIsMitigated|deleteEmission|deleteRecurringEmission|getEmissionById",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 8,
+          "expectedCount": 5,
+          "precision": 0.5,
+          "recall": 0.8
+        },
+        "rankScore": {
+          "ndcg8": 0.7913,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "app/screens/EmissionItem/EmissionItemScreen.tsx",
+            "app/ducks/emissions/emissions.slice.ts",
+            "app/ducks/emissions/__tests__/emissions.actions.test.ts",
+            "app/ducks/emissions/__tests__/emissions.selectors.test.ts",
+            "app/ducks/recurringEmissions/recurringEmissions.slice.ts",
+            "app/ducks/emissions/__tests__/__snapshots__/emissions.actions.test.ts.snap",
+            "app/ducks/emissions/__tests__/emissions.reducer.test.ts",
+            "app/ducks/emissions/emissions.selectors.ts"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 31,
+        "tokens": 855,
+        "latencyMs": 16.57
+      }
+    },
+    {
+      "taskId": "nmf_04_monthly_budget_consumers",
+      "split": "holdout",
+      "category": "redux_field_consumers",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 8,
+          "expectedCount": 4,
+          "precision": 0.5,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 0.9268,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "app/screens/MonthlyBudget/MonthlyBudgetScreen.tsx",
+            "app/screens/Budget/BudgetScreen.tsx",
+            "app/screens/Budget/ducks/__tests__/BudgetScreen.selectors.test.ts",
+            "app/screens/Budget/ducks/BudgetScreen.selectors.ts",
+            "app/ducks/budget/budget.selectors.ts",
+            "app/ducks/budget/budget.slice.ts",
+            "app/ducks/emissions/emissions.selectors.ts",
+            "app/screens/Budget/BudgetScreen.styles.ts"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 4,
+          "retrievedCount": 9,
+          "expectedCount": 4,
+          "precision": 0.4444,
+          "recall": 1
+        },
+        "symbolScore": {
+          "matched": 4,
+          "retrievedCount": 12,
+          "expectedCount": 6,
+          "precision": 0.3333,
+          "recall": 0.6667
+        },
+        "returnedItems": 34,
+        "contextEstimatedTokens": 1992,
+        "tokens": 2140,
+        "latencyMs": 70.78
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 13,
+          "expectedCount": 4,
+          "precision": 0.3077,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 0.9268,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 13,
+          "returnedFiles": [
+            "app/screens/MonthlyBudget/MonthlyBudgetScreen.tsx",
+            "app/screens/Budget/BudgetScreen.tsx",
+            "app/screens/Budget/ducks/__tests__/BudgetScreen.selectors.test.ts",
+            "app/screens/Budget/ducks/BudgetScreen.selectors.ts",
+            "app/ducks/budget/budget.selectors.ts",
+            "app/ducks/budget/budget.slice.ts",
+            "app/ducks/emissions/emissions.selectors.ts",
+            "app/screens/Budget/BudgetScreen.styles.ts"
+          ]
+        },
+        "symbolScore": {
+          "matched": 4,
+          "retrievedCount": 13,
+          "expectedCount": 6,
+          "precision": 0.3077,
+          "recall": 0.6667
+        },
+        "graphCallerPrecision": 0,
+        "graphCallerRecall": 0,
+        "returnedItems": 47,
+        "tokens": 3097,
+        "latencyMs": 238.33
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "monthlyCarbonBudget|defined|getMonthlyCarbonBudget|selector|BudgetScreen|updated|setMonthlyCarbonBudget|MonthlyBudgetScreen",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 93,
+          "expectedCount": 4,
+          "precision": 0.043,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 411,
+        "tokens": 12968,
+        "latencyMs": 18.28
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "monthlyCarbonBudget|defined|getMonthlyCarbonBudget|selector|BudgetScreen|updated|setMonthlyCarbonBudget|MonthlyBudgetScreen",
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 8,
+          "expectedCount": 4,
+          "precision": 0.25,
+          "recall": 0.5
+        },
+        "rankScore": {
+          "ndcg8": 0.3253,
+          "mrr": 0.3333,
+          "firstCorrectRank": 3,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "app/components/Text/__tests__/__snapshots__/Text.test.tsx.snap",
+            "app/screens/Budget/ducks/__tests__/BudgetScreen.selectors.test.ts",
+            "app/screens/Budget/BudgetScreen.tsx",
+            "app/ducks/emissions/__tests__/emissions.selectors.test.ts",
+            "app/screens/Budget/ducks/BudgetScreen.selectors.ts",
+            "app/screens/MyData/MyDataScreen.tsx",
+            "app/screens/MonthlyBudget/MonthlyBudgetScreen.tsx",
+            "app/components/Button/__tests__/__snapshots__/Button.test.tsx.snap"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 74,
+        "tokens": 1994,
+        "latencyMs": 18.28
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "monthlyCarbonBudget|setMonthlyCarbonBudget|getMonthlyCarbonBudget",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 11,
+          "expectedCount": 4,
+          "precision": 0.3636,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 35,
+        "tokens": 948,
+        "latencyMs": 14.97
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "monthlyCarbonBudget|setMonthlyCarbonBudget|getMonthlyCarbonBudget",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 8,
+          "expectedCount": 4,
+          "precision": 0.375,
+          "recall": 0.75
+        },
+        "rankScore": {
+          "ndcg8": 0.4574,
+          "mrr": 0.3333,
+          "firstCorrectRank": 3,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "app/screens/MyData/MyDataScreen.tsx",
+            "app/ducks/budget/__tests__/budget.reducer.test.ts",
+            "app/ducks/budget/budget.slice.ts",
+            "app/ducks/budget/__tests__/budget.actions.test.ts",
+            "app/ducks/budget/__tests__/budget.selectors.test.ts",
+            "app/screens/Budget/BudgetScreen.tsx",
+            "app/screens/MonthlyEmissions/MonthlyEmissionsScreen.tsx",
+            "app/ducks/budget/budget.selectors.ts"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 31,
+        "tokens": 822,
+        "latencyMs": 14.97
+      }
+    },
+    {
+      "taskId": "nmf_05_carbon_calculation_flight_streaming",
+      "split": "holdout",
+      "category": "domain_calculation",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0.125,
+          "recall": 0.3333
+        },
+        "rankScore": {
+          "ndcg8": 0.2021,
+          "mrr": 0.25,
+          "firstCorrectRank": 4,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "app/ducks/emissions/__tests__/emissions.selectors.test.ts",
+            "app/screens/AddEmission/components/Streaming/Streaming.tsx",
+            "app/screens/AddEmission/components/Electricity/Electricity.tsx",
+            "app/utils/calculation/calculation.ts",
+            "app/ducks/emissions/emissions.selectors.ts",
+            "app/screens/AddEmission/components/index.ts",
+            "app/screens/Budget/BudgetScreen.tsx",
+            "app/screens/Budget/components/ProgressChart/components/Legend/Legend.tsx"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 1,
+          "retrievedCount": 10,
+          "expectedCount": 3,
+          "precision": 0.1,
+          "recall": 0.3333
+        },
+        "symbolScore": {
+          "matched": 1,
+          "retrievedCount": 7,
+          "expectedCount": 4,
+          "precision": 0.1429,
+          "recall": 0.25
+        },
+        "returnedItems": 29,
+        "contextEstimatedTokens": 1988,
+        "tokens": 2199,
+        "latencyMs": 76.88
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 11,
+          "expectedCount": 3,
+          "precision": 0.0909,
+          "recall": 0.3333
+        },
+        "rankScore": {
+          "ndcg8": 0.2021,
+          "mrr": 0.25,
+          "firstCorrectRank": 4,
+          "returnedFilesCount": 11,
+          "returnedFiles": [
+            "app/ducks/emissions/__tests__/emissions.selectors.test.ts",
+            "app/screens/AddEmission/components/Streaming/Streaming.tsx",
+            "app/screens/AddEmission/components/Electricity/Electricity.tsx",
+            "app/utils/calculation/calculation.ts",
+            "app/ducks/emissions/emissions.selectors.ts",
+            "app/screens/AddEmission/components/index.ts",
+            "app/screens/Budget/BudgetScreen.tsx",
+            "app/screens/Budget/components/ProgressChart/components/Legend/Legend.tsx"
+          ]
+        },
+        "symbolScore": {
+          "matched": 2,
+          "retrievedCount": 10,
+          "expectedCount": 4,
+          "precision": 0.2,
+          "recall": 0.5
+        },
+        "graphCallerPrecision": 0,
+        "graphCallerRecall": 0,
+        "returnedItems": 39,
+        "tokens": 3070,
+        "latencyMs": 256.1
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "getC02ValueFromEmission|computes|carbon|emissions|flights|electricity|streaming|using",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 281,
+          "expectedCount": 3,
+          "precision": 0.0107,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 1774,
+        "tokens": 56763,
+        "latencyMs": 19.25
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "getC02ValueFromEmission|computes|carbon|emissions|flights|electricity|streaming|using",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0.125,
+          "recall": 0.3333
+        },
+        "rankScore": {
+          "ndcg8": 0.2961,
+          "mrr": 0.5,
+          "firstCorrectRank": 2,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "app/screens/Budget/ducks/__tests__/BudgetScreen.selectors.test.ts",
+            "app/screens/Budget/ducks/BudgetScreen.selectors.ts",
+            "app/ducks/emissions/__tests__/emissions.selectors.test.ts",
+            "app/utils/translations/resources.ts",
+            "app/screens/Budget/BudgetScreen.tsx",
+            "app/screens/Budget/components/ProgressChart/ProgressChart.tsx",
+            "app/utils/calculation/__tests__/calculation.test.ts",
+            "app/ducks/emissions/emissions.selectors.ts"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 61,
+        "tokens": 1993,
+        "latencyMs": 19.25
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "getC02ValueFromEmission|getFlightEmissionValue|getFlightType",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 13,
+          "expectedCount": 3,
+          "precision": 0.2308,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 131,
+        "tokens": 4475,
+        "latencyMs": 18.53
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "getC02ValueFromEmission|getFlightEmissionValue|getFlightType",
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0.25,
+          "recall": 0.6667
+        },
+        "rankScore": {
+          "ndcg8": 0.3827,
+          "mrr": 0.3333,
+          "firstCorrectRank": 3,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "app/screens/Budget/ducks/__tests__/BudgetScreen.selectors.test.ts",
+            "app/utils/calculation/__tests__/calculation.test.ts",
+            "app/utils/calculation/calculation.ts",
+            "app/screens/AddEmission/components/Transport/Transport.tsx",
+            "app/screens/AddEmission/AddEmissionScreen.tsx",
+            "app/screens/MonthlyEmissions/ducks/__tests__/MonthlyEmissionsScreen.selectors.test.ts.ts",
+            "app/screens/RecurringEmissions/ducks/__tests__/RecurringEmissionsScreen.selectors.test.ts.ts",
+            "app/screens/Budget/ducks/BudgetScreen.selectors.ts"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 57,
+        "tokens": 1996,
+        "latencyMs": 18.53
+      }
+    },
+    {
+      "taskId": "nmf_06_import_export_my_data",
+      "split": "holdout",
+      "category": "data_import_delete",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0.375,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 1,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "app/screens/MyData/MyDataScreen.tsx",
+            "app/ducks/emissions/emissions.slice.ts",
+            "app/ducks/recurringEmissions/recurringEmissions.slice.ts",
+            "app/screens/Emissions/index.tsx",
+            "app/screens/MyData/MyDataScreen.styles.ts",
+            "app/screens/MyData/__tests__/MyDataScreen.test.tsx",
+            "app/screens/MyData/MyDataScreen.navigationOptions.tsx",
+            "app/screens/MyData/__tests__/__snapshots__/MyDataScreen.test.tsx.snap"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 3,
+          "retrievedCount": 11,
+          "expectedCount": 3,
+          "precision": 0.2727,
+          "recall": 1
+        },
+        "symbolScore": {
+          "matched": 4,
+          "retrievedCount": 8,
+          "expectedCount": 7,
+          "precision": 0.5,
+          "recall": 0.5714
+        },
+        "returnedItems": 34,
+        "contextEstimatedTokens": 1998,
+        "tokens": 2179,
+        "latencyMs": 77.46
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 13,
+          "expectedCount": 3,
+          "precision": 0.2308,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 1,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 13,
+          "returnedFiles": [
+            "app/screens/MyData/MyDataScreen.tsx",
+            "app/ducks/emissions/emissions.slice.ts",
+            "app/ducks/recurringEmissions/recurringEmissions.slice.ts",
+            "app/screens/Emissions/index.tsx",
+            "app/screens/MyData/MyDataScreen.styles.ts",
+            "app/screens/MyData/__tests__/MyDataScreen.test.tsx",
+            "app/screens/MyData/MyDataScreen.navigationOptions.tsx",
+            "app/screens/MyData/__tests__/__snapshots__/MyDataScreen.test.tsx.snap"
+          ]
+        },
+        "symbolScore": {
+          "matched": 4,
+          "retrievedCount": 22,
+          "expectedCount": 7,
+          "precision": 0.1818,
+          "recall": 0.5714
+        },
+        "graphCallerPrecision": 0,
+        "graphCallerRecall": 0,
+        "returnedItems": 56,
+        "tokens": 4115,
+        "latencyMs": 255.49
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "MyDataScreen|imports|JSON|emissions|backups|using|loadEmissionsFromImport|loadRecurringEmissionsFromImport",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 263,
+          "expectedCount": 3,
+          "precision": 0.0114,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 1700,
+        "tokens": 48542,
+        "latencyMs": 18.37
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "MyDataScreen|imports|JSON|emissions|backups|using|loadEmissionsFromImport|loadRecurringEmissionsFromImport",
+        "fileScore": {
+          "matched": 0,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0,
+          "recall": 0
+        },
+        "rankScore": {
+          "ndcg8": 0,
+          "mrr": 0,
+          "firstCorrectRank": null,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "yarn.lock",
+            "app/ducks/emissions/__tests__/emissions.selectors.test.ts",
+            "app/utils/translations/resources.ts",
+            "app/components/Text/__tests__/Text.test.tsx",
+            "app/screens/Budget/BudgetScreen.tsx",
+            "scripts/poeditor/group-translation-files.js",
+            "app/screens/Budget/ducks/BudgetScreen.selectors.ts",
+            "app/screens/Budget/components/ProgressChart/ProgressChart.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 89,
+        "tokens": 1986,
+        "latencyMs": 18.37
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "loadEmissionsFromImport|loadRecurringEmissionsFromImport|deleteAllEmissions|deleteAllRecurringEmissions",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 9,
+          "expectedCount": 3,
+          "precision": 0.3333,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 32,
+        "tokens": 973,
+        "latencyMs": 16.24
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "loadEmissionsFromImport|loadRecurringEmissionsFromImport|deleteAllEmissions|deleteAllRecurringEmissions",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0.375,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 0.9469,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "app/ducks/emissions/emissions.slice.ts",
+            "app/ducks/recurringEmissions/recurringEmissions.slice.ts",
+            "app/ducks/emissions/__tests__/emissions.actions.test.ts",
+            "app/ducks/recurringEmissions/__tests__/recurringEmissions.actions.test.ts",
+            "app/screens/MyData/MyDataScreen.tsx",
+            "app/ducks/emissions/__tests__/__snapshots__/emissions.actions.test.ts.snap",
+            "app/ducks/emissions/__tests__/emissions.reducer.test.ts",
+            "app/ducks/recurringEmissions/__tests__/__snapshots__/recurringEmissions.actions.test.ts.snap"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 30,
+        "tokens": 892,
+        "latencyMs": 16.24
+      }
+    },
+    {
+      "taskId": "nmf_07_store_review_and_notifications",
+      "split": "holdout",
+      "category": "preferences_side_effects",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 8,
+          "expectedCount": 4,
+          "precision": 0.5,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 0.9047,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "app/screens/Notifications/NotificationsScreen.tsx",
+            "app/ducks/index.ts",
+            "app/components/StoreReviewChecker/StoreReviewChecker.tsx",
+            "app/ducks/userPreferences/userPreferences.slice.ts",
+            "app/ducks/userPreferences/userPreferences.selectors.ts",
+            "app/components/StoreReviewChecker/__tests__/StoreReviewChecker.test.tsx",
+            "app/screens/Notifications/translations/index.ts",
+            "app/ducks/userPreferences/__tests__/userPreferences.actions.test.ts"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 4,
+          "retrievedCount": 10,
+          "expectedCount": 4,
+          "precision": 0.4,
+          "recall": 1
+        },
+        "symbolScore": {
+          "matched": 3,
+          "retrievedCount": 5,
+          "expectedCount": 6,
+          "precision": 0.6,
+          "recall": 0.5
+        },
+        "returnedItems": 27,
+        "contextEstimatedTokens": 1991,
+        "tokens": 2123,
+        "latencyMs": 77.82
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 11,
+          "expectedCount": 4,
+          "precision": 0.3636,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 0.9047,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 11,
+          "returnedFiles": [
+            "app/screens/Notifications/NotificationsScreen.tsx",
+            "app/ducks/index.ts",
+            "app/components/StoreReviewChecker/StoreReviewChecker.tsx",
+            "app/ducks/userPreferences/userPreferences.slice.ts",
+            "app/ducks/userPreferences/userPreferences.selectors.ts",
+            "app/components/StoreReviewChecker/__tests__/StoreReviewChecker.test.tsx",
+            "app/screens/Notifications/translations/index.ts",
+            "app/ducks/userPreferences/__tests__/userPreferences.actions.test.ts"
+          ]
+        },
+        "symbolScore": {
+          "matched": 4,
+          "retrievedCount": 8,
+          "expectedCount": 6,
+          "precision": 0.5,
+          "recall": 0.6667
+        },
+        "graphCallerPrecision": 0,
+        "graphCallerRecall": 0,
+        "returnedItems": 39,
+        "tokens": 3092,
+        "latencyMs": 237.73
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "StoreReviewChecker|increments|timesStarted|NotificationsScreen|toggles|weekly|notifications|userPreferences",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 111,
+          "expectedCount": 4,
+          "precision": 0.036,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 394,
+        "tokens": 11330,
+        "latencyMs": 18.58
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "StoreReviewChecker|increments|timesStarted|NotificationsScreen|toggles|weekly|notifications|userPreferences",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 8,
+          "expectedCount": 4,
+          "precision": 0.375,
+          "recall": 0.75
+        },
+        "rankScore": {
+          "ndcg8": 0.5446,
+          "mrr": 0.5,
+          "firstCorrectRank": 2,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "app/ducks/userPreferences/__tests__/userPreferences.reducer.test.ts",
+            "app/screens/Notifications/NotificationsScreen.tsx",
+            "app/utils/translations/resources.ts",
+            "app/ducks/userPreferences/userPreferences.slice.ts",
+            "app/ducks/userPreferences/__tests__/userPreferences.actions.test.ts",
+            "app/ducks/userPreferences/__tests__/userPreferences.selectors.test.ts",
+            "app/components/StoreReviewChecker/StoreReviewChecker.tsx",
+            "scripts/poeditor/en.json"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 76,
+        "tokens": 1986,
+        "latencyMs": 18.58
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "incrementTimesStarted|getTimesStarted|toggleNotifications|getActivateNotifications",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 8,
+          "expectedCount": 4,
+          "precision": 0.5,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 24,
+        "tokens": 733,
+        "latencyMs": 15.09
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "incrementTimesStarted|getTimesStarted|toggleNotifications|getActivateNotifications",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 8,
+          "expectedCount": 4,
+          "precision": 0.5,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 0.8768,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "app/ducks/userPreferences/userPreferences.slice.ts",
+            "app/ducks/userPreferences/__tests__/userPreferences.actions.test.ts",
+            "app/ducks/userPreferences/userPreferences.selectors.ts",
+            "app/components/StoreReviewChecker/StoreReviewChecker.tsx",
+            "app/ducks/userPreferences/__tests__/__snapshots__/userPreferences.actions.test.ts.snap",
+            "app/ducks/userPreferences/__tests__/userPreferences.reducer.test.ts",
+            "app/ducks/userPreferences/__tests__/userPreferences.selectors.test.ts",
+            "app/screens/Notifications/NotificationsScreen.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 24,
+        "tokens": 733,
+        "latencyMs": 15.09
+      }
+    },
+    {
+      "taskId": "nmf_blind_01_delete_screen_doesnt_close",
+      "split": "blind",
+      "category": "blind_symptom",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 0,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0,
+          "recall": 0
+        },
+        "rankScore": {
+          "ndcg8": 0,
+          "mrr": 0,
+          "firstCorrectRank": null,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "app/components/Accordion/Accordion.tsx",
+            "app/ducks/userPreferences/userPreferences.slice.ts",
+            "app/ducks/userPreferences/__tests__/userPreferences.actions.test.ts",
+            "app/ducks/userPreferences/__tests__/userPreferences.reducer.test.ts",
+            "app/ducks/userPreferences/userPreferences.selectors.ts",
+            "app/ducks/userPreferences/__tests__/userPreferences.selectors.test.ts",
+            "app/constant/Layout.ts",
+            "app/ducks/userPreferences/__tests__/__snapshots__/userPreferences.actions.test.ts.snap"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 0,
+          "retrievedCount": 12,
+          "expectedCount": 3,
+          "precision": 0,
+          "recall": 0
+        },
+        "symbolScore": {
+          "matched": 0,
+          "retrievedCount": 12,
+          "expectedCount": 3,
+          "precision": 0,
+          "recall": 0
+        },
+        "returnedItems": 34,
+        "contextEstimatedTokens": 1999,
+        "tokens": 2370,
+        "latencyMs": 66.02
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 20,
+          "expectedCount": 3,
+          "precision": 0.15,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 0,
+          "mrr": 0,
+          "firstCorrectRank": null,
+          "returnedFilesCount": 20,
+          "returnedFiles": [
+            "app/components/Accordion/Accordion.tsx",
+            "app/ducks/userPreferences/userPreferences.slice.ts",
+            "app/ducks/userPreferences/__tests__/userPreferences.actions.test.ts",
+            "app/ducks/userPreferences/__tests__/userPreferences.reducer.test.ts",
+            "app/ducks/userPreferences/userPreferences.selectors.ts",
+            "app/ducks/userPreferences/__tests__/userPreferences.selectors.test.ts",
+            "app/constant/Layout.ts",
+            "app/ducks/userPreferences/__tests__/__snapshots__/userPreferences.actions.test.ts.snap"
+          ]
+        },
+        "symbolScore": {
+          "matched": 2,
+          "retrievedCount": 22,
+          "expectedCount": 3,
+          "precision": 0.0909,
+          "recall": 0.6667
+        },
+        "graphCallerPrecision": 0,
+        "graphCallerRecall": 0,
+        "returnedItems": 57,
+        "tokens": 4255,
+        "latencyMs": 221.62
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "Deleting|entry|leaves|stuck|item|detail|causes|error",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 221,
+          "expectedCount": 3,
+          "precision": 0.0136,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 1471,
+        "tokens": 41703,
+        "latencyMs": 17.38
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "Deleting|entry|leaves|stuck|item|detail|causes|error",
+        "fileScore": {
+          "matched": 0,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0,
+          "recall": 0
+        },
+        "rankScore": {
+          "ndcg8": 0,
+          "mrr": 0,
+          "firstCorrectRank": null,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "yarn.lock",
+            "app/components/EmissionListItem/__tests__/__snapshots__/EmissionListItem.test.tsx.snap",
+            "app/components/EmissionListItem/__tests__/EmissionListItem.test.tsx",
+            "app/screens/MyLocation/__tests__/__snapshots__/MyLocationScreen.test.tsx.snap",
+            "app/utils/translations/resources.ts",
+            "scripts/poeditor/en.json",
+            "scripts/poeditor/cs.json",
+            "scripts/poeditor/de.json"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 113,
+        "tokens": 1998,
+        "latencyMs": 17.38
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "Avoid crash right after an emission is deleted|goBack\\(",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 5,
+          "expectedCount": 3,
+          "precision": 0.2,
+          "recall": 0.3333
+        },
+        "symbolScore": null,
+        "returnedItems": 6,
+        "tokens": 153,
+        "latencyMs": 15.42
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "Avoid crash right after an emission is deleted|goBack\\(",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 5,
+          "expectedCount": 3,
+          "precision": 0.2,
+          "recall": 0.3333
+        },
+        "rankScore": {
+          "ndcg8": 0.4693,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 5,
+          "returnedFiles": [
+            "app/screens/EmissionItem/EmissionItemScreen.tsx",
+            "app/screens/ComingSoon/ComingSoonScreen.navigationOptions.tsx",
+            "app/screens/InfoModal/InfoModal.navigationOptions.tsx",
+            "app/screens/MonthlyBudget/MonthlyBudgetScreen.tsx",
+            "app/screens/Periodicity/PeriodicityModal.navigationOptions.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 6,
+        "tokens": 153,
+        "latencyMs": 15.42
+      }
+    },
+    {
+      "taskId": "nmf_blind_02_rating_popup_never_shows",
+      "split": "blind",
+      "category": "blind_symptom",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0.125,
+          "recall": 0.3333
+        },
+        "rankScore": {
+          "ndcg8": 0.4693,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "app/components/StoreReviewChecker/StoreReviewChecker.tsx",
+            "App.tsx",
+            "app/redux/store.ts",
+            "app/components/StoreReviewChecker/__tests__/StoreReviewChecker.test.tsx",
+            "app/navigation/Navigator/AppNavigator.tsx",
+            "app/screens/Periodicity/PeriodicityModalScreen.tsx",
+            "app-store.png",
+            "app/components/StoreReviewChecker/__tests__/__snapshots__/StoreReviewChecker.test.tsx.snap"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 1,
+          "retrievedCount": 11,
+          "expectedCount": 3,
+          "precision": 0.0909,
+          "recall": 0.3333
+        },
+        "symbolScore": {
+          "matched": 1,
+          "retrievedCount": 11,
+          "expectedCount": 4,
+          "precision": 0.0909,
+          "recall": 0.25
+        },
+        "returnedItems": 34,
+        "contextEstimatedTokens": 1973,
+        "tokens": 2203,
+        "latencyMs": 66.92
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 15,
+          "expectedCount": 3,
+          "precision": 0.0667,
+          "recall": 0.3333
+        },
+        "rankScore": {
+          "ndcg8": 0.4693,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 15,
+          "returnedFiles": [
+            "app/components/StoreReviewChecker/StoreReviewChecker.tsx",
+            "App.tsx",
+            "app/redux/store.ts",
+            "app/components/StoreReviewChecker/__tests__/StoreReviewChecker.test.tsx",
+            "app/navigation/Navigator/AppNavigator.tsx",
+            "app/screens/Periodicity/PeriodicityModalScreen.tsx",
+            "app-store.png",
+            "app/components/StoreReviewChecker/__tests__/__snapshots__/StoreReviewChecker.test.tsx.snap"
+          ]
+        },
+        "symbolScore": {
+          "matched": 1,
+          "retrievedCount": 14,
+          "expectedCount": 4,
+          "precision": 0.0714,
+          "recall": 0.25
+        },
+        "graphCallerPrecision": 0,
+        "graphCallerRecall": 0,
+        "returnedItems": 48,
+        "tokens": 3284,
+        "latencyMs": 219.96
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "After|opening|mobile|app|several|times|past|onboarding",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 163,
+          "expectedCount": 3,
+          "precision": 0.0184,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 705,
+        "tokens": 28110,
+        "latencyMs": 17.92
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "After|opening|mobile|app|several|times|past|onboarding",
+        "fileScore": {
+          "matched": 0,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0,
+          "recall": 0
+        },
+        "rankScore": {
+          "ndcg8": 0,
+          "mrr": 0,
+          "firstCorrectRank": null,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "yarn.lock",
+            "LICENSE",
+            "scripts/poeditor/group-translation-files.js",
+            "scripts/generate-translation-files.js",
+            "scripts/poeditor/spread-translation-files.js",
+            "jest/mock/components/index.js",
+            "storybook/storyLoader.js",
+            "README.md"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 95,
+        "tokens": 1999,
+        "latencyMs": 17.92
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "NB_OF_STARTS_BEFORE_ASK_RATING|requestReview",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 2,
+          "expectedCount": 3,
+          "precision": 0.5,
+          "recall": 0.3333
+        },
+        "symbolScore": null,
+        "returnedItems": 5,
+        "tokens": 138,
+        "latencyMs": 15.27
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "NB_OF_STARTS_BEFORE_ASK_RATING|requestReview",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 2,
+          "expectedCount": 3,
+          "precision": 0.5,
+          "recall": 0.3333
+        },
+        "rankScore": {
+          "ndcg8": 0.4693,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 2,
+          "returnedFiles": [
+            "app/components/StoreReviewChecker/StoreReviewChecker.tsx",
+            "jest/mock/node-modules/index.js"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 5,
+        "tokens": 138,
+        "latencyMs": 15.27
+      }
+    },
+    {
+      "taskId": "nmf_blind_03_flight_distance_co2_wrong",
+      "split": "blind",
+      "category": "blind_symptom",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 8,
+          "expectedCount": 2,
+          "precision": 0.125,
+          "recall": 0.5
+        },
+        "rankScore": {
+          "ndcg8": 0.6131,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "app/utils/calculation/calculation.ts",
+            "app/screens/Budget/ducks/BudgetScreen.selectors.ts",
+            "app/screens/AddEmission/components/Streaming/Streaming.tsx",
+            "app/screens/BarCodeScan/BarCodeScanScreen.tsx",
+            "app/screens/AddEmission/components/ProductScanned/ProductScanned.tsx",
+            "app/screens/MonthlyBudget/MonthlyBudgetScreen.tsx",
+            "app/ducks/budget/budget.selectors.ts",
+            "app/screens/AddEmission/AddEmissionScreen.tsx"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 1,
+          "retrievedCount": 8,
+          "expectedCount": 2,
+          "precision": 0.125,
+          "recall": 0.5
+        },
+        "symbolScore": {
+          "matched": 3,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0.375,
+          "recall": 1
+        },
+        "returnedItems": 30,
+        "contextEstimatedTokens": 1962,
+        "tokens": 2338,
+        "latencyMs": 62.63
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 11,
+          "expectedCount": 2,
+          "precision": 0.0909,
+          "recall": 0.5
+        },
+        "rankScore": {
+          "ndcg8": 0.6131,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 11,
+          "returnedFiles": [
+            "app/utils/calculation/calculation.ts",
+            "app/screens/Budget/ducks/BudgetScreen.selectors.ts",
+            "app/screens/AddEmission/components/Streaming/Streaming.tsx",
+            "app/screens/BarCodeScan/BarCodeScanScreen.tsx",
+            "app/screens/AddEmission/components/ProductScanned/ProductScanned.tsx",
+            "app/screens/MonthlyBudget/MonthlyBudgetScreen.tsx",
+            "app/ducks/budget/budget.selectors.ts",
+            "app/screens/AddEmission/AddEmissionScreen.tsx"
+          ]
+        },
+        "symbolScore": {
+          "matched": 3,
+          "retrievedCount": 11,
+          "expectedCount": 3,
+          "precision": 0.2727,
+          "recall": 1
+        },
+        "graphCallerPrecision": 0,
+        "graphCallerRecall": 0,
+        "returnedItems": 45,
+        "tokens": 3452,
+        "latencyMs": 221.39
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "Short|versus|long|airplane|trip|carbon|footprint|estimates",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 137,
+          "expectedCount": 2,
+          "precision": 0.0073,
+          "recall": 0.5
+        },
+        "symbolScore": null,
+        "returnedItems": 560,
+        "tokens": 22041,
+        "latencyMs": 17.21
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "Short|versus|long|airplane|trip|carbon|footprint|estimates",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 8,
+          "expectedCount": 2,
+          "precision": 0.125,
+          "recall": 0.5
+        },
+        "rankScore": {
+          "ndcg8": 0.2372,
+          "mrr": 0.2,
+          "firstCorrectRank": 5,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "app/screens/Budget/ducks/__tests__/BudgetScreen.selectors.test.ts",
+            "app/screens/Budget/ducks/BudgetScreen.selectors.ts",
+            "yarn.lock",
+            "app/screens/Budget/BudgetScreen.tsx",
+            "app/utils/calculation/calculation.ts",
+            "app/utils/ui/__tests__/ui.test.ts",
+            "app/screens/MonthlyBudget/MonthlyBudgetScreen.tsx",
+            "app/utils/calculation/__tests__/calculation.test.ts"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 52,
+        "tokens": 1990,
+        "latencyMs": 17.21
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "getFlightType|getFlightEmissionValue",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 4,
+          "expectedCount": 2,
+          "precision": 0.25,
+          "recall": 0.5
+        },
+        "symbolScore": null,
+        "returnedItems": 19,
+        "tokens": 575,
+        "latencyMs": 15.76
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "getFlightType|getFlightEmissionValue",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 4,
+          "expectedCount": 2,
+          "precision": 0.25,
+          "recall": 0.5
+        },
+        "rankScore": {
+          "ndcg8": 0.3869,
+          "mrr": 0.5,
+          "firstCorrectRank": 2,
+          "returnedFilesCount": 4,
+          "returnedFiles": [
+            "app/utils/calculation/__tests__/calculation.test.ts",
+            "app/utils/calculation/calculation.ts",
+            "app/screens/AddEmission/components/Transport/Transport.tsx",
+            "app/screens/AddEmission/AddEmissionScreen.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 19,
+        "tokens": 575,
+        "latencyMs": 15.76
+      }
+    }
+  ]
+}

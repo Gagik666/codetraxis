@@ -1,0 +1,4791 @@
+{
+  "generatedAtIso": "2026-11-18T15:21:38.746Z",
+  "benchmarkVersion": "phase81-halper-v3",
+  "targetWorkspace": "/Users/garik/Documents/MyFiles/Halper/updatedSdk",
+  "ripgrepBinary": "rg",
+  "ripgrepVersion": "ripgrep 15.2.0",
+  "scoringPolicy": {
+    "emptyRelevantFilesPrecisionRecall": 0,
+    "excludedFromAverages": false,
+    "top8Capping": "Files ranked by match count DESC then path ASC; top 8 files kept; matched line output capped at ~2000 tokens (8000 bytes).",
+    "oracleRegexDisclosure": "oracle_rg_upper_bound / oracle_rg_top8 patterns were manually authored using ground-truth symbols/endpoints and are separated from task_wording_rg."
+  },
+  "summary": {
+    "all": {
+      "codetraxis_context": {
+        "tasksRun": 24,
+        "meanFilePrecision": 0.2552,
+        "meanFileRecall": 0.4552,
+        "meanNdcg8": 0.4864,
+        "meanMrr": 0.7205,
+        "meanReturnedFilesCount": 8,
+        "meanSymbolPrecision": 0.1307,
+        "meanSymbolRecall": 0.3274,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 32.4167,
+        "meanTokens": 2239,
+        "totalTokens": 53736,
+        "meanLatencyMs": 97.4458,
+        "emptyRelevantFilesTasks": 0
+      },
+      "codetraxis_multi": {
+        "tasksRun": 24,
+        "meanFilePrecision": 0.1977,
+        "meanFileRecall": 0.7281,
+        "meanNdcg8": 0.4864,
+        "meanMrr": 0.7205,
+        "meanReturnedFilesCount": 18.0417,
+        "meanSymbolPrecision": 0.1644,
+        "meanSymbolRecall": 0.5149,
+        "meanGraphCallerPrecision": 0.261,
+        "meanReturnedItems": 56.8333,
+        "meanTokens": 4858.2917,
+        "totalTokens": 116599,
+        "meanLatencyMs": 257.27,
+        "emptyRelevantFilesTasks": 0
+      },
+      "task_wording_rg": {
+        "tasksRun": 24,
+        "meanFilePrecision": 0.1178,
+        "meanFileRecall": 0.9125,
+        "meanNdcg8": null,
+        "meanMrr": null,
+        "meanReturnedFilesCount": null,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 1035.75,
+        "meanTokens": 30348.25,
+        "totalTokens": 728358,
+        "meanLatencyMs": 27.4575,
+        "emptyRelevantFilesTasks": 0
+      },
+      "task_wording_rg_top8": {
+        "tasksRun": 24,
+        "meanFilePrecision": 0.2552,
+        "meanFileRecall": 0.4521,
+        "meanNdcg8": 0.4104,
+        "meanMrr": 0.5222,
+        "meanReturnedFilesCount": 8,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 62.9167,
+        "meanTokens": 1747.0417,
+        "totalTokens": 41929,
+        "meanLatencyMs": 27.4575,
+        "emptyRelevantFilesTasks": 0
+      },
+      "oracle_rg_upper_bound": {
+        "tasksRun": 24,
+        "meanFilePrecision": 0.7896,
+        "meanFileRecall": 0.7778,
+        "meanNdcg8": null,
+        "meanMrr": null,
+        "meanReturnedFilesCount": null,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 12.75,
+        "meanTokens": 371.25,
+        "totalTokens": 8910,
+        "meanLatencyMs": 20.8292,
+        "emptyRelevantFilesTasks": 0
+      },
+      "oracle_rg_top8": {
+        "tasksRun": 24,
+        "meanFilePrecision": 0.7977,
+        "meanFileRecall": 0.7319,
+        "meanNdcg8": 0.7624,
+        "meanMrr": 0.9167,
+        "meanReturnedFilesCount": 4.5833,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 10.2917,
+        "meanTokens": 294.8333,
+        "totalTokens": 7076,
+        "meanLatencyMs": 20.8292,
+        "emptyRelevantFilesTasks": 0
+      }
+    },
+    "dev": {
+      "codetraxis_context": {
+        "tasksRun": 12,
+        "meanFilePrecision": 0.2917,
+        "meanFileRecall": 0.5681,
+        "meanNdcg8": 0.6001,
+        "meanMrr": 0.8854,
+        "meanReturnedFilesCount": 8,
+        "meanSymbolPrecision": 0.1565,
+        "meanSymbolRecall": 0.4167,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 32.25,
+        "meanTokens": 2107.5,
+        "totalTokens": 25290,
+        "meanLatencyMs": 118.8392,
+        "emptyRelevantFilesTasks": 0
+      },
+      "codetraxis_multi": {
+        "tasksRun": 12,
+        "meanFilePrecision": 0.2142,
+        "meanFileRecall": 0.8028,
+        "meanNdcg8": 0.6001,
+        "meanMrr": 0.8854,
+        "meanReturnedFilesCount": 16.8333,
+        "meanSymbolPrecision": 0.213,
+        "meanSymbolRecall": 0.675,
+        "meanGraphCallerPrecision": 0.2842,
+        "meanReturnedItems": 53.0833,
+        "meanTokens": 4316.75,
+        "totalTokens": 51801,
+        "meanLatencyMs": 275.5692,
+        "emptyRelevantFilesTasks": 0
+      },
+      "task_wording_rg": {
+        "tasksRun": 12,
+        "meanFilePrecision": 0.128,
+        "meanFileRecall": 0.9583,
+        "meanNdcg8": null,
+        "meanMrr": null,
+        "meanReturnedFilesCount": null,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 915.1667,
+        "meanTokens": 24685.5833,
+        "totalTokens": 296227,
+        "meanLatencyMs": 28.9625,
+        "emptyRelevantFilesTasks": 0
+      },
+      "task_wording_rg_top8": {
+        "tasksRun": 12,
+        "meanFilePrecision": 0.2813,
+        "meanFileRecall": 0.5278,
+        "meanNdcg8": 0.4408,
+        "meanMrr": 0.475,
+        "meanReturnedFilesCount": 8,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 63.3333,
+        "meanTokens": 1775.5,
+        "totalTokens": 21306,
+        "meanLatencyMs": 28.9625,
+        "emptyRelevantFilesTasks": 0
+      },
+      "oracle_rg_upper_bound": {
+        "tasksRun": 12,
+        "meanFilePrecision": 0.7811,
+        "meanFileRecall": 0.725,
+        "meanNdcg8": null,
+        "meanMrr": null,
+        "meanReturnedFilesCount": null,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 10.4167,
+        "meanTokens": 318,
+        "totalTokens": 3816,
+        "meanLatencyMs": 20.9733,
+        "emptyRelevantFilesTasks": 0
+      },
+      "oracle_rg_top8": {
+        "tasksRun": 12,
+        "meanFilePrecision": 0.7854,
+        "meanFileRecall": 0.6917,
+        "meanNdcg8": 0.719,
+        "meanMrr": 0.875,
+        "meanReturnedFilesCount": 4.1667,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 7.6667,
+        "meanTokens": 231.25,
+        "totalTokens": 2775,
+        "meanLatencyMs": 20.9733,
+        "emptyRelevantFilesTasks": 0
+      }
+    },
+    "holdout": {
+      "codetraxis_context": {
+        "tasksRun": 6,
+        "meanFilePrecision": 0.3958,
+        "meanFileRecall": 0.618,
+        "meanNdcg8": 0.6895,
+        "meanMrr": 1,
+        "meanReturnedFilesCount": 8,
+        "meanSymbolPrecision": 0.1763,
+        "meanSymbolRecall": 0.4014,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 32.6667,
+        "meanTokens": 2346.8333,
+        "totalTokens": 14081,
+        "meanLatencyMs": 82.4733,
+        "emptyRelevantFilesTasks": 0
+      },
+      "codetraxis_multi": {
+        "tasksRun": 6,
+        "meanFilePrecision": 0.2544,
+        "meanFileRecall": 0.8625,
+        "meanNdcg8": 0.6895,
+        "meanMrr": 1,
+        "meanReturnedFilesCount": 16.6667,
+        "meanSymbolPrecision": 0.1877,
+        "meanSymbolRecall": 0.5125,
+        "meanGraphCallerPrecision": 0.2247,
+        "meanReturnedItems": 58.8333,
+        "meanTokens": 5128.6667,
+        "totalTokens": 30772,
+        "meanLatencyMs": 245.9833,
+        "emptyRelevantFilesTasks": 0
+      },
+      "task_wording_rg": {
+        "tasksRun": 6,
+        "meanFilePrecision": 0.1892,
+        "meanFileRecall": 1,
+        "meanNdcg8": null,
+        "meanMrr": null,
+        "meanReturnedFilesCount": null,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 486.6667,
+        "meanTokens": 15835,
+        "totalTokens": 95010,
+        "meanLatencyMs": 25.6983,
+        "emptyRelevantFilesTasks": 0
+      },
+      "task_wording_rg_top8": {
+        "tasksRun": 6,
+        "meanFilePrecision": 0.3958,
+        "meanFileRecall": 0.6583,
+        "meanNdcg8": 0.6329,
+        "meanMrr": 0.7778,
+        "meanReturnedFilesCount": 8,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 56.3333,
+        "meanTokens": 1524.8333,
+        "totalTokens": 9149,
+        "meanLatencyMs": 25.6983,
+        "emptyRelevantFilesTasks": 0
+      },
+      "oracle_rg_upper_bound": {
+        "tasksRun": 6,
+        "meanFilePrecision": 0.9445,
+        "meanFileRecall": 0.7944,
+        "meanNdcg8": null,
+        "meanMrr": null,
+        "meanReturnedFilesCount": null,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 8.1667,
+        "meanTokens": 241.6667,
+        "totalTokens": 1450,
+        "meanLatencyMs": 20.5967,
+        "emptyRelevantFilesTasks": 0
+      },
+      "oracle_rg_top8": {
+        "tasksRun": 6,
+        "meanFilePrecision": 0.9445,
+        "meanFileRecall": 0.7944,
+        "meanNdcg8": 0.8566,
+        "meanMrr": 1,
+        "meanReturnedFilesCount": 4.1667,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 8.1667,
+        "meanTokens": 241.6667,
+        "totalTokens": 1450,
+        "meanLatencyMs": 20.5967,
+        "emptyRelevantFilesTasks": 0
+      }
+    },
+    "blind": {
+      "codetraxis_context": {
+        "tasksRun": 6,
+        "meanFilePrecision": 0.0417,
+        "meanFileRecall": 0.0667,
+        "meanNdcg8": 0.0558,
+        "meanMrr": 0.1111,
+        "meanReturnedFilesCount": 8,
+        "meanSymbolPrecision": 0.0337,
+        "meanSymbolRecall": 0.075,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 32.5,
+        "meanTokens": 2394.1667,
+        "totalTokens": 14365,
+        "meanLatencyMs": 69.6317,
+        "emptyRelevantFilesTasks": 0
+      },
+      "codetraxis_multi": {
+        "tasksRun": 6,
+        "meanFilePrecision": 0.1079,
+        "meanFileRecall": 0.4445,
+        "meanNdcg8": 0.0558,
+        "meanMrr": 0.1111,
+        "meanReturnedFilesCount": 21.8333,
+        "meanSymbolPrecision": 0.0438,
+        "meanSymbolRecall": 0.1972,
+        "meanGraphCallerPrecision": 0.2628,
+        "meanReturnedItems": 62.3333,
+        "meanTokens": 5671,
+        "totalTokens": 34026,
+        "meanLatencyMs": 231.9583,
+        "emptyRelevantFilesTasks": 0
+      },
+      "task_wording_rg": {
+        "tasksRun": 6,
+        "meanFilePrecision": 0.026,
+        "meanFileRecall": 0.7333,
+        "meanNdcg8": null,
+        "meanMrr": null,
+        "meanReturnedFilesCount": null,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 1826,
+        "meanTokens": 56186.8333,
+        "totalTokens": 337121,
+        "meanLatencyMs": 26.2067,
+        "emptyRelevantFilesTasks": 0
+      },
+      "task_wording_rg_top8": {
+        "tasksRun": 6,
+        "meanFilePrecision": 0.0625,
+        "meanFileRecall": 0.0944,
+        "meanNdcg8": 0.1271,
+        "meanMrr": 0.3611,
+        "meanReturnedFilesCount": 8,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 68.6667,
+        "meanTokens": 1912.3333,
+        "totalTokens": 11474,
+        "meanLatencyMs": 26.2067,
+        "emptyRelevantFilesTasks": 0
+      },
+      "oracle_rg_upper_bound": {
+        "tasksRun": 6,
+        "meanFilePrecision": 0.6519,
+        "meanFileRecall": 0.8667,
+        "meanNdcg8": null,
+        "meanMrr": null,
+        "meanReturnedFilesCount": null,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 22,
+        "meanTokens": 607.3333,
+        "totalTokens": 3644,
+        "meanLatencyMs": 20.7733,
+        "emptyRelevantFilesTasks": 0
+      },
+      "oracle_rg_top8": {
+        "tasksRun": 6,
+        "meanFilePrecision": 0.6756,
+        "meanFileRecall": 0.75,
+        "meanNdcg8": 0.755,
+        "meanMrr": 0.9167,
+        "meanReturnedFilesCount": 5.8333,
+        "meanSymbolPrecision": null,
+        "meanSymbolRecall": null,
+        "meanGraphCallerPrecision": null,
+        "meanReturnedItems": 17.6667,
+        "meanTokens": 475.1667,
+        "totalTokens": 2851,
+        "meanLatencyMs": 20.7733,
+        "emptyRelevantFilesTasks": 0
+      }
+    }
+  },
+  "perTask": [
+    {
+      "taskId": "halper_01_chat_halper_send_flow",
+      "split": "dev",
+      "category": "chat_send_flow",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 8,
+          "expectedCount": 6,
+          "precision": 0.5,
+          "recall": 0.6667
+        },
+        "rankScore": {
+          "ndcg8": 0.7457,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/redux/slices/chatSlice/ChatSlice.ts",
+            "src/axios/services/chatService.ts",
+            "src/redux/slices/chatSlice/asyncthunk.ts",
+            "src/assets/icons/chat/SendIcon.js",
+            "src/axios/models/chatModel.tsx",
+            "src/screens/bottomTabScreens/chatScreen/ChatScreen.tsx",
+            "src/screens/chat/smbChat1/SmbChat1.tsx",
+            "src/components/bottomSheets/chatBottomSheet/ChatBottomSheet.tsx"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 5,
+          "retrievedCount": 10,
+          "expectedCount": 6,
+          "precision": 0.5,
+          "recall": 0.8333
+        },
+        "symbolScore": {
+          "matched": 1,
+          "retrievedCount": 9,
+          "expectedCount": 5,
+          "precision": 0.1111,
+          "recall": 0.2
+        },
+        "returnedItems": 31,
+        "contextEstimatedTokens": 2000,
+        "tokens": 2328,
+        "latencyMs": 504.7
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 5,
+          "retrievedCount": 15,
+          "expectedCount": 6,
+          "precision": 0.3333,
+          "recall": 0.8333
+        },
+        "rankScore": {
+          "ndcg8": 0.7457,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 15,
+          "returnedFiles": [
+            "src/redux/slices/chatSlice/ChatSlice.ts",
+            "src/axios/services/chatService.ts",
+            "src/redux/slices/chatSlice/asyncthunk.ts",
+            "src/assets/icons/chat/SendIcon.js",
+            "src/axios/models/chatModel.tsx",
+            "src/screens/bottomTabScreens/chatScreen/ChatScreen.tsx",
+            "src/screens/chat/smbChat1/SmbChat1.tsx",
+            "src/components/bottomSheets/chatBottomSheet/ChatBottomSheet.tsx"
+          ]
+        },
+        "symbolScore": {
+          "matched": 3,
+          "retrievedCount": 11,
+          "expectedCount": 5,
+          "precision": 0.2727,
+          "recall": 0.6
+        },
+        "graphCallerPrecision": 0.25,
+        "graphCallerRecall": 1,
+        "returnedItems": 49,
+        "tokens": 4771,
+        "latencyMs": 675.76
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "Halper|business|chat",
+        "fileScore": {
+          "matched": 6,
+          "retrievedCount": 139,
+          "expectedCount": 6,
+          "precision": 0.0432,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 1354,
+        "tokens": 35693,
+        "latencyMs": 55.59
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "Halper|business|chat",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 8,
+          "expectedCount": 6,
+          "precision": 0.125,
+          "recall": 0.1667
+        },
+        "rankScore": {
+          "ndcg8": 0.1078,
+          "mrr": 0.1667,
+          "firstCorrectRank": 6,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/screens/profileScreens/bioScreenSettings/output.json",
+            "src/screens/rentSellScreens/rentScreen/output.json",
+            "src/screens/rentSellScreens/sellScreen/output.json",
+            "src/languages/locals/en.json",
+            "src/screens/bottomTabScreens/chatScreen/ChatScreen.tsx",
+            "src/redux/slices/chatSlice/ChatSlice.ts",
+            "src/screens/finance/essentialPlanScreen/EssentialPlanScreen.tsx",
+            "src/components/bottomSheets/cityBottomSheet/output_final.json"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 82,
+        "tokens": 1995,
+        "latencyMs": 55.59
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "postMessagingHalperResponse(Thunk)?",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 4,
+          "expectedCount": 6,
+          "precision": 1,
+          "recall": 0.6667
+        },
+        "symbolScore": null,
+        "returnedItems": 9,
+        "tokens": 328,
+        "latencyMs": 20.67
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "postMessagingHalperResponse(Thunk)?",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 4,
+          "expectedCount": 6,
+          "precision": 1,
+          "recall": 0.6667
+        },
+        "rankScore": {
+          "ndcg8": 0.7751,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 4,
+          "returnedFiles": [
+            "src/redux/slices/chatSlice/asyncthunk.ts",
+            "src/axios/services/chatService.ts",
+            "src/screens/chat/smbChat1/SmbChat1.tsx",
+            "src/axios/endpints/chatEndpoints.ts"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 9,
+        "tokens": 328,
+        "latencyMs": 20.67
+      }
+    },
+    {
+      "taskId": "halper_02_origin_post_halper_response",
+      "split": "dev",
+      "category": "network_origin",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 8,
+          "expectedCount": 4,
+          "precision": 0.25,
+          "recall": 0.5
+        },
+        "rankScore": {
+          "ndcg8": 0.6367,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/axios/services/chatService.ts",
+            "src/redux/slices/chatSlice/asyncthunk.ts",
+            "src/axios/services/startServices.ts",
+            "src/screens/shared/howDidYouFindScreen/HowDidYouFindScreen.tsx",
+            "src/components/bottomSheets/toneOfVoiceBottomSheet/ToneOfVoiceBottomSheet.tsx",
+            "src/navigation/RootNavigator.tsx",
+            "src/navigation/navigations/SalonScreens.tsx",
+            "src/navigation/navigations/StartScreens.tsx"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 3,
+          "retrievedCount": 11,
+          "expectedCount": 4,
+          "precision": 0.2727,
+          "recall": 0.75
+        },
+        "symbolScore": {
+          "matched": 3,
+          "retrievedCount": 11,
+          "expectedCount": 4,
+          "precision": 0.2727,
+          "recall": 0.75
+        },
+        "returnedItems": 33,
+        "contextEstimatedTokens": 1762,
+        "tokens": 1902,
+        "latencyMs": 79.47
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 14,
+          "expectedCount": 4,
+          "precision": 0.2143,
+          "recall": 0.75
+        },
+        "rankScore": {
+          "ndcg8": 0.6367,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 14,
+          "returnedFiles": [
+            "src/axios/services/chatService.ts",
+            "src/redux/slices/chatSlice/asyncthunk.ts",
+            "src/axios/services/startServices.ts",
+            "src/screens/shared/howDidYouFindScreen/HowDidYouFindScreen.tsx",
+            "src/components/bottomSheets/toneOfVoiceBottomSheet/ToneOfVoiceBottomSheet.tsx",
+            "src/navigation/RootNavigator.tsx",
+            "src/navigation/navigations/SalonScreens.tsx",
+            "src/navigation/navigations/StartScreens.tsx"
+          ]
+        },
+        "symbolScore": {
+          "matched": 3,
+          "retrievedCount": 14,
+          "expectedCount": 4,
+          "precision": 0.2143,
+          "recall": 0.75
+        },
+        "graphCallerPrecision": 0.25,
+        "graphCallerRecall": 1,
+        "returnedItems": 51,
+        "tokens": 4358,
+        "latencyMs": 250.83
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "callers|POST|/api/messaging/halper-response/",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 150,
+          "expectedCount": 4,
+          "precision": 0.0267,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 640,
+        "tokens": 17334,
+        "latencyMs": 21.21
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "callers|POST|/api/messaging/halper-response/",
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 8,
+          "expectedCount": 4,
+          "precision": 0.25,
+          "recall": 0.5
+        },
+        "rankScore": {
+          "ndcg8": 0.2622,
+          "mrr": 0.1667,
+          "firstCorrectRank": 6,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/axios/services/autService.ts",
+            "src/axios/services/profileService.ts",
+            "src/screens/profileScreens/bioScreenSettings/output.json",
+            "src/screens/rentSellScreens/rentScreen/output.json",
+            "src/screens/rentSellScreens/sellScreen/output.json",
+            "src/axios/services/chatService.ts",
+            "src/axios/services/startServices.ts",
+            "src/redux/slices/chatSlice/asyncthunk.ts"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 80,
+        "tokens": 1990,
+        "latencyMs": 21.21
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "/api/messaging/halper-response/|postMessagingHalperResponse",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 4,
+          "expectedCount": 4,
+          "precision": 1,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 9,
+        "tokens": 328,
+        "latencyMs": 19.5
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "/api/messaging/halper-response/|postMessagingHalperResponse",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 4,
+          "expectedCount": 4,
+          "precision": 1,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 1,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 4,
+          "returnedFiles": [
+            "src/redux/slices/chatSlice/asyncthunk.ts",
+            "src/axios/services/chatService.ts",
+            "src/screens/chat/smbChat1/SmbChat1.tsx",
+            "src/axios/endpints/chatEndpoints.ts"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 9,
+        "tokens": 328,
+        "latencyMs": 19.5
+      }
+    },
+    {
+      "taskId": "halper_03_inapp_chat_send_flow",
+      "split": "dev",
+      "category": "chat_send_flow",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0.125,
+          "recall": 0.3333
+        },
+        "rankScore": {
+          "ndcg8": 0.4693,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/screens/chat/chatMessages/ChatMessages.tsx",
+            "src/hooks/analitycs/useUXCamScreen.tsx",
+            "src/hooks/analitycs/useAppsFlyerEvent.tsx",
+            "src/hooks/redux/useRedux.ts",
+            "src/assets/icons/RowBackIcon.js",
+            "src/utils/ResponsiveSize.ts",
+            "src/navigation/RootNavigator.tsx",
+            "src/screens/homeScreens/addAppointments/AddAppointments.tsx"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 1,
+          "retrievedCount": 12,
+          "expectedCount": 3,
+          "precision": 0.0833,
+          "recall": 0.3333
+        },
+        "symbolScore": {
+          "matched": 1,
+          "retrievedCount": 8,
+          "expectedCount": 4,
+          "precision": 0.125,
+          "recall": 0.25
+        },
+        "returnedItems": 34,
+        "contextEstimatedTokens": 1797,
+        "tokens": 1999,
+        "latencyMs": 84.98
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 19,
+          "expectedCount": 3,
+          "precision": 0.1579,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 0.4693,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 19,
+          "returnedFiles": [
+            "src/screens/chat/chatMessages/ChatMessages.tsx",
+            "src/hooks/analitycs/useUXCamScreen.tsx",
+            "src/hooks/analitycs/useAppsFlyerEvent.tsx",
+            "src/hooks/redux/useRedux.ts",
+            "src/assets/icons/RowBackIcon.js",
+            "src/utils/ResponsiveSize.ts",
+            "src/navigation/RootNavigator.tsx",
+            "src/screens/homeScreens/addAppointments/AddAppointments.tsx"
+          ]
+        },
+        "symbolScore": {
+          "matched": 3,
+          "retrievedCount": 11,
+          "expectedCount": 4,
+          "precision": 0.2727,
+          "recall": 0.75
+        },
+        "graphCallerPrecision": 0.25,
+        "graphCallerRecall": 1,
+        "returnedItems": 52,
+        "tokens": 4436,
+        "latencyMs": 244.08
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "text|in-app|client|conversation|chatMessages|inapp-text-message",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 715,
+          "expectedCount": 3,
+          "precision": 0.0042,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 5781,
+        "tokens": 154050,
+        "latencyMs": 24.71
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "text|in-app|client|conversation|chatMessages|inapp-text-message",
+        "fileScore": {
+          "matched": 0,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0,
+          "recall": 0
+        },
+        "rankScore": {
+          "ndcg8": 0,
+          "mrr": 0,
+          "firstCorrectRank": null,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/components/bottomSheets/clientDetailsBottomSheet/ClientDetailsBottomSheet.tsx",
+            "src/screens/profileScreens/dealerships/vehicleDetails/VehicleDetails.tsx",
+            "src/screens/homeScreens/addAppointments/AddAppointments.tsx",
+            "src/screens/profileScreens/editClientProfileScreen/EditClientProfileScreen.tsx",
+            "src/screens/finance/paymentsScreen/PaymentsScreen.tsx",
+            "src/screens/calendarScreens/homeScreens/addAppointments/AddAppointments.tsx",
+            "src/components/profile/lightServicesScreen/LightServicesScreen.tsx",
+            "src/components/calendar/weekCalendarItem/WeekCalendarItem.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 61,
+        "tokens": 1989,
+        "latencyMs": 24.71
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "postSendChatMessage|inapp-text-message",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 3,
+          "expectedCount": 3,
+          "precision": 1,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 5,
+        "tokens": 115,
+        "latencyMs": 19.23
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "postSendChatMessage|inapp-text-message",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 3,
+          "expectedCount": 3,
+          "precision": 1,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 1,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 3,
+          "returnedFiles": [
+            "src/axios/services/chatService.ts",
+            "src/screens/chat/chatMessages/ChatMessages.tsx",
+            "src/axios/endpints/chatEndpoints.ts"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 5,
+        "tokens": 115,
+        "latencyMs": 19.23
+      }
+    },
+    {
+      "taskId": "halper_04_community_chat_post_flow",
+      "split": "holdout",
+      "category": "chat_send_flow",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 8,
+          "expectedCount": 4,
+          "precision": 0.375,
+          "recall": 0.75
+        },
+        "rankScore": {
+          "ndcg8": 0.7877,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/axios/services/chatService.ts",
+            "src/screens/communityChatMessagesScreen/CommunityChatMessagesScreen.tsx",
+            "src/screens/chat/chatMessages/ChatMessages.tsx",
+            "src/components/skeletons/communityMessagesSkeleton/CommunityMessagesSkeleton.tsx",
+            "src/redux/slices/chatSlice/asyncthunk.ts",
+            "src/axios/models/chatModel.tsx",
+            "src/redux/slices/chatSlice/ChatSlice.ts",
+            "src/hooks/analitycs/useUXCamScreen.tsx"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 3,
+          "retrievedCount": 14,
+          "expectedCount": 4,
+          "precision": 0.2143,
+          "recall": 0.75
+        },
+        "symbolScore": {
+          "matched": 1,
+          "retrievedCount": 11,
+          "expectedCount": 4,
+          "precision": 0.0909,
+          "recall": 0.25
+        },
+        "returnedItems": 31,
+        "contextEstimatedTokens": 1981,
+        "tokens": 2333,
+        "latencyMs": 82.38
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 20,
+          "expectedCount": 4,
+          "precision": 0.15,
+          "recall": 0.75
+        },
+        "rankScore": {
+          "ndcg8": 0.7877,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 20,
+          "returnedFiles": [
+            "src/axios/services/chatService.ts",
+            "src/screens/communityChatMessagesScreen/CommunityChatMessagesScreen.tsx",
+            "src/screens/chat/chatMessages/ChatMessages.tsx",
+            "src/components/skeletons/communityMessagesSkeleton/CommunityMessagesSkeleton.tsx",
+            "src/redux/slices/chatSlice/asyncthunk.ts",
+            "src/axios/models/chatModel.tsx",
+            "src/redux/slices/chatSlice/ChatSlice.ts",
+            "src/hooks/analitycs/useUXCamScreen.tsx"
+          ]
+        },
+        "symbolScore": {
+          "matched": 3,
+          "retrievedCount": 13,
+          "expectedCount": 4,
+          "precision": 0.2308,
+          "recall": 0.75
+        },
+        "graphCallerPrecision": 0,
+        "graphCallerRecall": 0,
+        "returnedItems": 57,
+        "tokens": 5109,
+        "latencyMs": 244.18
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "posting|community|chat|chatService",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 97,
+          "expectedCount": 4,
+          "precision": 0.0412,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 1055,
+        "tokens": 26500,
+        "latencyMs": 25.07
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "posting|community|chat|chatService",
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 8,
+          "expectedCount": 4,
+          "precision": 0.25,
+          "recall": 0.5
+        },
+        "rankScore": {
+          "ndcg8": 0.2622,
+          "mrr": 0.1667,
+          "firstCorrectRank": 6,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/screens/profileScreens/bioScreenSettings/output.json",
+            "src/screens/rentSellScreens/rentScreen/output.json",
+            "src/screens/rentSellScreens/sellScreen/output.json",
+            "src/redux/slices/chatSlice/ChatSlice.ts",
+            "src/components/bottomSheets/cityBottomSheet/output_final.json",
+            "src/axios/services/chatService.ts",
+            "src/screens/bottomTabScreens/chatScreen/ChatScreen.tsx",
+            "src/screens/communityChatMessagesScreen/CommunityChatMessagesScreen.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 82,
+        "tokens": 1995,
+        "latencyMs": 25.07
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "postMessagingCommunityPost(Thunk)?",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 4,
+          "expectedCount": 4,
+          "precision": 1,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 9,
+        "tokens": 341,
+        "latencyMs": 19.36
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "postMessagingCommunityPost(Thunk)?",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 4,
+          "expectedCount": 4,
+          "precision": 1,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 1,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 4,
+          "returnedFiles": [
+            "src/redux/slices/chatSlice/asyncthunk.ts",
+            "src/axios/services/chatService.ts",
+            "src/screens/communityChatMessagesScreen/CommunityChatMessagesScreen.tsx",
+            "src/axios/endpints/chatEndpoints.ts"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 9,
+        "tokens": 341,
+        "latencyMs": 19.36
+      }
+    },
+    {
+      "taskId": "halper_05_login_auth_flow",
+      "split": "dev",
+      "category": "auth_flow",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 8,
+          "expectedCount": 5,
+          "precision": 0.25,
+          "recall": 0.4
+        },
+        "rankScore": {
+          "ndcg8": 0.5531,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/screens/authScreens/loginScreen/LoginScreen.tsx",
+            "src/axios/services/autService.ts",
+            "src/hooks/analitycs/useUXCamScreen.tsx",
+            "src/hooks/analitycs/useAppsFlyerEvent.tsx",
+            "src/components/headers/primaryHeader/PrimaryHeader.tsx",
+            "src/components/inputs/primaryInput/PrimaryInput.tsx",
+            "src/utils/password/RemovePassword.ts",
+            "src/assets/icons/profile/EmailIcon.js"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 3,
+          "retrievedCount": 12,
+          "expectedCount": 5,
+          "precision": 0.25,
+          "recall": 0.6
+        },
+        "symbolScore": {
+          "matched": 3,
+          "retrievedCount": 12,
+          "expectedCount": 6,
+          "precision": 0.25,
+          "recall": 0.5
+        },
+        "returnedItems": 34,
+        "contextEstimatedTokens": 1995,
+        "tokens": 2473,
+        "latencyMs": 72.9
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 21,
+          "expectedCount": 5,
+          "precision": 0.1429,
+          "recall": 0.6
+        },
+        "rankScore": {
+          "ndcg8": 0.5531,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 21,
+          "returnedFiles": [
+            "src/screens/authScreens/loginScreen/LoginScreen.tsx",
+            "src/axios/services/autService.ts",
+            "src/hooks/analitycs/useUXCamScreen.tsx",
+            "src/hooks/analitycs/useAppsFlyerEvent.tsx",
+            "src/components/headers/primaryHeader/PrimaryHeader.tsx",
+            "src/components/inputs/primaryInput/PrimaryInput.tsx",
+            "src/utils/password/RemovePassword.ts",
+            "src/assets/icons/profile/EmailIcon.js"
+          ]
+        },
+        "symbolScore": {
+          "matched": 4,
+          "retrievedCount": 22,
+          "expectedCount": 6,
+          "precision": 0.1818,
+          "recall": 0.6667
+        },
+        "graphCallerPrecision": 0.1667,
+        "graphCallerRecall": 1,
+        "returnedItems": 70,
+        "tokens": 5979,
+        "latencyMs": 236.32
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "email|password|login|LoginScreen|postLogin|tokenStore|AsyncStorage|profileStatus",
+        "fileScore": {
+          "matched": 5,
+          "retrievedCount": 158,
+          "expectedCount": 5,
+          "precision": 0.0316,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 1266,
+        "tokens": 35460,
+        "latencyMs": 26.34
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "email|password|login|LoginScreen|postLogin|tokenStore|AsyncStorage|profileStatus",
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 8,
+          "expectedCount": 5,
+          "precision": 0.25,
+          "recall": 0.4
+        },
+        "rankScore": {
+          "ndcg8": 0.3008,
+          "mrr": 0.3333,
+          "firstCorrectRank": 3,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/screens/authScreens/registrationPasswordScreen/RegistrationPasswordScreen.tsx",
+            "src/screens/salonScreens/addEmailScreen/AddEmailScreen.tsx",
+            "src/screens/authScreens/loginScreen/LoginScreen.tsx",
+            "src/screens/authScreens/recoveryPasswordScreen/RecoveryPasswordScreen.tsx",
+            "src/axios/services/autService.ts",
+            "src/screens/profileScreens/settingsScreen/SettingsScreen.tsx",
+            "src/components/settings/worker/Worker.tsx",
+            "src/components/bottomSheets/userEmailsBottomSheet/UserEmailsBottomSheet.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 60,
+        "tokens": 1990,
+        "latencyMs": 26.34
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "postLogin\\(|onLogin",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 3,
+          "expectedCount": 5,
+          "precision": 0.3333,
+          "recall": 0.2
+        },
+        "symbolScore": null,
+        "returnedItems": 6,
+        "tokens": 167,
+        "latencyMs": 21.46
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "postLogin\\(|onLogin",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 3,
+          "expectedCount": 5,
+          "precision": 0.3333,
+          "recall": 0.2
+        },
+        "rankScore": {
+          "ndcg8": 0.3392,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 3,
+          "returnedFiles": [
+            "src/screens/authScreens/loginScreen/LoginScreen.tsx",
+            "src/screens/authScreens/registrationEmailScreen/RegistrationEmailScreen.tsx",
+            "src/screens/authScreens/registrationPasswordScreen/RegistrationPasswordScreen.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 6,
+        "tokens": 167,
+        "latencyMs": 21.46
+      }
+    },
+    {
+      "taskId": "halper_06_registration_autologin_flow",
+      "split": "dev",
+      "category": "auth_flow",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 8,
+          "expectedCount": 4,
+          "precision": 0.25,
+          "recall": 0.5
+        },
+        "rankScore": {
+          "ndcg8": 0.6367,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/axios/services/autService.ts",
+            "src/screens/authScreens/registrationPasswordScreen/RegistrationPasswordScreen.tsx",
+            "src/components/bottomSheets/aILanguageSheet/AILanguageSheet.tsx",
+            "src/components/bottomSheets/languageSheet/LanguageSheet.tsx",
+            "src/screens/authScreens/forgotPasswordScreen/ForgotPasswordScreen.tsx",
+            "src/screens/authScreens/loginScreen/LoginScreen.tsx",
+            "src/screens/authScreens/recoveryPasswordScreen/RecoveryPasswordScreen.tsx",
+            "src/screens/authScreens/recoveryVerifyScreen/RecoveryVerifyScreen.tsx"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 2,
+          "retrievedCount": 12,
+          "expectedCount": 4,
+          "precision": 0.1667,
+          "recall": 0.5
+        },
+        "symbolScore": {
+          "matched": 2,
+          "retrievedCount": 7,
+          "expectedCount": 5,
+          "precision": 0.2857,
+          "recall": 0.4
+        },
+        "returnedItems": 27,
+        "contextEstimatedTokens": 1625,
+        "tokens": 1928,
+        "latencyMs": 105.94
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 12,
+          "expectedCount": 4,
+          "precision": 0.1667,
+          "recall": 0.5
+        },
+        "rankScore": {
+          "ndcg8": 0.6367,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 12,
+          "returnedFiles": [
+            "src/axios/services/autService.ts",
+            "src/screens/authScreens/registrationPasswordScreen/RegistrationPasswordScreen.tsx",
+            "src/components/bottomSheets/aILanguageSheet/AILanguageSheet.tsx",
+            "src/components/bottomSheets/languageSheet/LanguageSheet.tsx",
+            "src/screens/authScreens/forgotPasswordScreen/ForgotPasswordScreen.tsx",
+            "src/screens/authScreens/loginScreen/LoginScreen.tsx",
+            "src/screens/authScreens/recoveryPasswordScreen/RecoveryPasswordScreen.tsx",
+            "src/screens/authScreens/recoveryVerifyScreen/RecoveryVerifyScreen.tsx"
+          ]
+        },
+        "symbolScore": {
+          "matched": 3,
+          "retrievedCount": 8,
+          "expectedCount": 5,
+          "precision": 0.375,
+          "recall": 0.6
+        },
+        "graphCallerPrecision": 0.0833,
+        "graphCallerRecall": 1,
+        "returnedItems": 52,
+        "tokens": 4460,
+        "latencyMs": 261.25
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "password|registration|automatic|postLogin|token|persistence",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 74,
+          "expectedCount": 4,
+          "precision": 0.0541,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 543,
+        "tokens": 14437,
+        "latencyMs": 21.55
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "password|registration|automatic|postLogin|token|persistence",
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 8,
+          "expectedCount": 4,
+          "precision": 0.25,
+          "recall": 0.5
+        },
+        "rankScore": {
+          "ndcg8": 0.5856,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/screens/authScreens/registrationPasswordScreen/RegistrationPasswordScreen.tsx",
+            "src/screens/authScreens/recoveryPasswordScreen/RecoveryPasswordScreen.tsx",
+            "src/axios/services/autService.ts",
+            "src/screens/authScreens/loginScreen/LoginScreen.tsx",
+            "src/axios/axios.ts",
+            "src/languages/locals/en.json",
+            "src/screens/authScreens/roleScreen/RoleScreen.tsx",
+            "src/screens/bottomTabScreens/homeScreen/HomeScreen.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 57,
+        "tokens": 1993,
+        "latencyMs": 21.55
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "postSetPassword",
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 2,
+          "expectedCount": 4,
+          "precision": 1,
+          "recall": 0.5
+        },
+        "symbolScore": null,
+        "returnedItems": 3,
+        "tokens": 95,
+        "latencyMs": 21.94
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "postSetPassword",
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 2,
+          "expectedCount": 4,
+          "precision": 1,
+          "recall": 0.5
+        },
+        "rankScore": {
+          "ndcg8": 0.6367,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 2,
+          "returnedFiles": [
+            "src/screens/authScreens/registrationPasswordScreen/RegistrationPasswordScreen.tsx",
+            "src/axios/services/autService.ts"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 3,
+        "tokens": 95,
+        "latencyMs": 21.94
+      }
+    },
+    {
+      "taskId": "halper_07_401_token_refresh_flow",
+      "split": "holdout",
+      "category": "auth_flow",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 8,
+          "expectedCount": 4,
+          "precision": 0.375,
+          "recall": 0.75
+        },
+        "rankScore": {
+          "ndcg8": 0.8319,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/axios/services/autService.ts",
+            "src/axios/axios.ts",
+            "src/axios/tokenStore.ts",
+            "src/axios/ConfigService.ts",
+            "src/utils/errorLogger.ts",
+            "src/screens/startScreens/startScreen/StartScreen.tsx",
+            "src/components/bottomSheets/aILanguageSheet/AILanguageSheet.tsx",
+            "src/components/bottomSheets/languageSheet/LanguageSheet.tsx"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 3,
+          "retrievedCount": 10,
+          "expectedCount": 4,
+          "precision": 0.3,
+          "recall": 0.75
+        },
+        "symbolScore": {
+          "matched": 4,
+          "retrievedCount": 10,
+          "expectedCount": 4,
+          "precision": 0.4,
+          "recall": 1
+        },
+        "returnedItems": 32,
+        "contextEstimatedTokens": 1999,
+        "tokens": 2362,
+        "latencyMs": 71.78
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 15,
+          "expectedCount": 4,
+          "precision": 0.2,
+          "recall": 0.75
+        },
+        "rankScore": {
+          "ndcg8": 0.8319,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 15,
+          "returnedFiles": [
+            "src/axios/services/autService.ts",
+            "src/axios/axios.ts",
+            "src/axios/tokenStore.ts",
+            "src/axios/ConfigService.ts",
+            "src/utils/errorLogger.ts",
+            "src/screens/startScreens/startScreen/StartScreen.tsx",
+            "src/components/bottomSheets/aILanguageSheet/AILanguageSheet.tsx",
+            "src/components/bottomSheets/languageSheet/LanguageSheet.tsx"
+          ]
+        },
+        "symbolScore": {
+          "matched": 4,
+          "retrievedCount": 11,
+          "expectedCount": 4,
+          "precision": 0.3636,
+          "recall": 1
+        },
+        "graphCallerPrecision": 0.0833,
+        "graphCallerRecall": 1,
+        "returnedItems": 57,
+        "tokens": 4867,
+        "latencyMs": 236.95
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "smartAxios|401|unauthorized|refresh|access|tokens|postRefreshToken|queue",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 61,
+          "expectedCount": 4,
+          "precision": 0.0656,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 394,
+        "tokens": 26852,
+        "latencyMs": 31.05
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "smartAxios|401|unauthorized|refresh|access|tokens|postRefreshToken|queue",
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 8,
+          "expectedCount": 4,
+          "precision": 0.25,
+          "recall": 0.5
+        },
+        "rankScore": {
+          "ndcg8": 0.4415,
+          "mrr": 0.5,
+          "firstCorrectRank": 2,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/axios/services/profileService.ts",
+            "src/axios/axios.ts",
+            "src/axios/services/autService.ts",
+            "src/axios/services/chatService.ts",
+            "src/axios/services/startServices.ts",
+            "src/navigation/RootNavigator.tsx",
+            "src/axios/services/invoiceService.ts",
+            "src/axios/services/paymentService.ts"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 82,
+        "tokens": 1997,
+        "latencyMs": 31.05
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "postRefreshToken|isRefreshing",
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 3,
+          "expectedCount": 4,
+          "precision": 0.6667,
+          "recall": 0.5
+        },
+        "symbolScore": null,
+        "returnedItems": 9,
+        "tokens": 185,
+        "latencyMs": 21.67
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "postRefreshToken|isRefreshing",
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 3,
+          "expectedCount": 4,
+          "precision": 0.6667,
+          "recall": 0.5
+        },
+        "rankScore": {
+          "ndcg8": 0.6367,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 3,
+          "returnedFiles": [
+            "src/axios/axios.ts",
+            "src/axios/services/autService.ts",
+            "src/screens/authScreens/registrationPasswordScreen/RegistrationPasswordScreen.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 9,
+        "tokens": 185,
+        "latencyMs": 21.67
+      }
+    },
+    {
+      "taskId": "halper_08_oauth_redirect_start_screen",
+      "split": "dev",
+      "category": "auth_flow",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 8,
+          "expectedCount": 2,
+          "precision": 0.25,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 0.8772,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/screens/startScreens/startScreen/StartScreen.tsx",
+            "src/axios/services/autService.ts",
+            "src/axios/tokenStore.ts",
+            "src/redux/slices/profileSlice/ProfileSlice.ts",
+            "src/redux/slices/startSlice/asyncthunk.ts",
+            "src/hooks/analitycs/useUXCamScreen.tsx",
+            "src/hooks/analitycs/useAppsFlyerEvent.tsx",
+            "src/axios/services/startServices.ts"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 2,
+          "retrievedCount": 11,
+          "expectedCount": 2,
+          "precision": 0.1818,
+          "recall": 1
+        },
+        "symbolScore": {
+          "matched": 2,
+          "retrievedCount": 12,
+          "expectedCount": 2,
+          "precision": 0.1667,
+          "recall": 1
+        },
+        "returnedItems": 34,
+        "contextEstimatedTokens": 1999,
+        "tokens": 2373,
+        "latencyMs": 68.55
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 23,
+          "expectedCount": 2,
+          "precision": 0.087,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 0.8772,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 23,
+          "returnedFiles": [
+            "src/screens/startScreens/startScreen/StartScreen.tsx",
+            "src/axios/services/autService.ts",
+            "src/axios/tokenStore.ts",
+            "src/redux/slices/profileSlice/ProfileSlice.ts",
+            "src/redux/slices/startSlice/asyncthunk.ts",
+            "src/hooks/analitycs/useUXCamScreen.tsx",
+            "src/hooks/analitycs/useAppsFlyerEvent.tsx",
+            "src/axios/services/startServices.ts"
+          ]
+        },
+        "symbolScore": {
+          "matched": 2,
+          "retrievedCount": 23,
+          "expectedCount": 2,
+          "precision": 0.087,
+          "recall": 1
+        },
+        "graphCallerPrecision": null,
+        "graphCallerRecall": null,
+        "returnedItems": 59,
+        "tokens": 4354,
+        "latencyMs": 183.66
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "OAuth|redirectUri|params|access|refresh|tokens|dispatched|StartScreen",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 107,
+          "expectedCount": 2,
+          "precision": 0.0093,
+          "recall": 0.5
+        },
+        "symbolScore": null,
+        "returnedItems": 451,
+        "tokens": 12701,
+        "latencyMs": 33.8
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "OAuth|redirectUri|params|access|refresh|tokens|dispatched|StartScreen",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 8,
+          "expectedCount": 2,
+          "precision": 0.125,
+          "recall": 0.5
+        },
+        "rankScore": {
+          "ndcg8": 0.3066,
+          "mrr": 0.3333,
+          "firstCorrectRank": 3,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/navigation/RootNavigator.tsx",
+            "src/axios/axios.ts",
+            "src/screens/startScreens/startScreen/StartScreen.tsx",
+            "src/screens/authScreens/connectLinksScreen/ConnectLinksScreen.tsx",
+            "src/axios/services/autService.ts",
+            "src/navigation/navigations/StartScreens.tsx",
+            "src/components/headers/startHeader/StartHeader.tsx",
+            "src/screens/startScreens/updateScreen/UpdateScreen.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 79,
+        "tokens": 1982,
+        "latencyMs": 33.8
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "redirectUri|queryParams\\[\"refresh\"\\]",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 6,
+          "expectedCount": 2,
+          "precision": 0.1667,
+          "recall": 0.5
+        },
+        "symbolScore": null,
+        "returnedItems": 15,
+        "tokens": 470,
+        "latencyMs": 21.65
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "redirectUri|queryParams\\[\"refresh\"\\]",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 6,
+          "expectedCount": 2,
+          "precision": 0.1667,
+          "recall": 0.5
+        },
+        "rankScore": {
+          "ndcg8": 0.3869,
+          "mrr": 0.5,
+          "firstCorrectRank": 2,
+          "returnedFilesCount": 6,
+          "returnedFiles": [
+            "src/screens/authScreens/connectLinksScreen/ConnectLinksScreen.tsx",
+            "src/screens/startScreens/startScreen/StartScreen.tsx",
+            "src/components/madals/storyModal/StoryModal.tsx",
+            "src/screens/calendarScreens/connectGoogleScreen/ConnectGoogleScreen.tsx",
+            "src/screens/finance/paymentsScreen/PaymentsScreen.tsx",
+            "src/screens/profileScreens/settingsScreen/SettingsScreen.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 15,
+        "tokens": 470,
+        "latencyMs": 21.65
+      }
+    },
+    {
+      "taskId": "halper_09_consumers_messaging_halper_messages",
+      "split": "dev",
+      "category": "redux_consumers",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0.375,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 0.6197,
+          "mrr": 0.5,
+          "firstCorrectRank": 2,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/axios/services/profileService.ts",
+            "src/redux/slices/chatSlice/ChatSlice.ts",
+            "src/redux/slices/bottomSheetSlice/BottomSheetSlice.ts",
+            "src/redux/slices/homeSlice/HomeSlice.ts",
+            "src/screens/bottomTabScreens/homeScreen/HomeScreen.tsx",
+            "src/screens/bottomTabScreens/chatScreen/ChatScreen.tsx",
+            "src/screens/chat/smbChat1/SmbChat1.tsx",
+            "src/redux/slices/calendarSlice/CalendarSlice.ts"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 3,
+          "retrievedCount": 13,
+          "expectedCount": 3,
+          "precision": 0.2308,
+          "recall": 1
+        },
+        "symbolScore": {
+          "matched": 0,
+          "retrievedCount": 10,
+          "expectedCount": 3,
+          "precision": 0,
+          "recall": 0
+        },
+        "returnedItems": 34,
+        "contextEstimatedTokens": 1999,
+        "tokens": 1776,
+        "latencyMs": 96.81
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 18,
+          "expectedCount": 3,
+          "precision": 0.1667,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 0.6197,
+          "mrr": 0.5,
+          "firstCorrectRank": 2,
+          "returnedFilesCount": 18,
+          "returnedFiles": [
+            "src/axios/services/profileService.ts",
+            "src/redux/slices/chatSlice/ChatSlice.ts",
+            "src/redux/slices/bottomSheetSlice/BottomSheetSlice.ts",
+            "src/redux/slices/homeSlice/HomeSlice.ts",
+            "src/screens/bottomTabScreens/homeScreen/HomeScreen.tsx",
+            "src/screens/bottomTabScreens/chatScreen/ChatScreen.tsx",
+            "src/screens/chat/smbChat1/SmbChat1.tsx",
+            "src/redux/slices/calendarSlice/CalendarSlice.ts"
+          ]
+        },
+        "symbolScore": {
+          "matched": 1,
+          "retrievedCount": 15,
+          "expectedCount": 3,
+          "precision": 0.0667,
+          "recall": 0.3333
+        },
+        "graphCallerPrecision": 0.0769,
+        "graphCallerRecall": 0.5,
+        "returnedItems": 60,
+        "tokens": 4620,
+        "latencyMs": 273.4
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "chatReducer|messagingHalperMessages",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 10,
+          "expectedCount": 3,
+          "precision": 0.3,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 70,
+        "tokens": 1775,
+        "latencyMs": 21.42
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "chatReducer|messagingHalperMessages",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0.375,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 0.9675,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/redux/slices/chatSlice/ChatSlice.ts",
+            "src/screens/chat/smbChat1/SmbChat1.tsx",
+            "src/redux/slices/chatSlice/reducers.ts",
+            "src/screens/bottomTabScreens/chatScreen/ChatScreen.tsx",
+            "src/redux/slices/chatSlice/asyncthunk.ts",
+            "src/axios/services/chatService.ts",
+            "src/navigation/navigations/DrawerChatScreens.tsx",
+            "src/redux/slices/chatSlice/types.ts"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 68,
+        "tokens": 1735,
+        "latencyMs": 21.42
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "selectMessagingHalperMessages",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 3,
+          "expectedCount": 3,
+          "precision": 1,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 5,
+        "tokens": 134,
+        "latencyMs": 19.86
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "selectMessagingHalperMessages",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 3,
+          "expectedCount": 3,
+          "precision": 1,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 1,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 3,
+          "returnedFiles": [
+            "src/screens/bottomTabScreens/chatScreen/ChatScreen.tsx",
+            "src/screens/chat/smbChat1/SmbChat1.tsx",
+            "src/redux/slices/chatSlice/ChatSlice.ts"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 5,
+        "tokens": 134,
+        "latencyMs": 19.86
+      }
+    },
+    {
+      "taskId": "halper_10_consumers_check_payment",
+      "split": "holdout",
+      "category": "redux_consumers",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 7,
+          "retrievedCount": 8,
+          "expectedCount": 8,
+          "precision": 0.875,
+          "recall": 0.875
+        },
+        "rankScore": {
+          "ndcg8": 0.8404,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/redux/slices/paymentSlice/PaymentSlice.ts",
+            "src/redux/slices/bottomSheetSlice/BottomSheetSlice.ts",
+            "src/components/madals/storyModal/StoryModal.tsx",
+            "src/components/profile/darkDashboardScreen/DarkDashboardScreen.tsx",
+            "src/components/settings/settingsAccountItem/SettingsAccountItem.tsx",
+            "src/screens/bottomTabScreens/homeScreen/HomeScreen.tsx",
+            "src/screens/chat/smbChat1/SmbChat1.tsx",
+            "src/screens/finance/essentialPlanScreen/EssentialPlanScreen.tsx"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 7,
+          "retrievedCount": 13,
+          "expectedCount": 8,
+          "precision": 0.5385,
+          "recall": 0.875
+        },
+        "symbolScore": {
+          "matched": 1,
+          "retrievedCount": 11,
+          "expectedCount": 8,
+          "precision": 0.0909,
+          "recall": 0.125
+        },
+        "returnedItems": 34,
+        "contextEstimatedTokens": 1870,
+        "tokens": 2309,
+        "latencyMs": 100.83
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 7,
+          "retrievedCount": 16,
+          "expectedCount": 8,
+          "precision": 0.4375,
+          "recall": 0.875
+        },
+        "rankScore": {
+          "ndcg8": 0.8404,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 16,
+          "returnedFiles": [
+            "src/redux/slices/paymentSlice/PaymentSlice.ts",
+            "src/redux/slices/bottomSheetSlice/BottomSheetSlice.ts",
+            "src/components/madals/storyModal/StoryModal.tsx",
+            "src/components/profile/darkDashboardScreen/DarkDashboardScreen.tsx",
+            "src/components/settings/settingsAccountItem/SettingsAccountItem.tsx",
+            "src/screens/bottomTabScreens/homeScreen/HomeScreen.tsx",
+            "src/screens/chat/smbChat1/SmbChat1.tsx",
+            "src/screens/finance/essentialPlanScreen/EssentialPlanScreen.tsx"
+          ]
+        },
+        "symbolScore": {
+          "matched": 1,
+          "retrievedCount": 11,
+          "expectedCount": 8,
+          "precision": 0.0909,
+          "recall": 0.125
+        },
+        "graphCallerPrecision": 0.6364,
+        "graphCallerRecall": 1,
+        "returnedItems": 58,
+        "tokens": 5015,
+        "latencyMs": 282.72
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "paymentReducer|checkPayment|selectCheckPayment",
+        "fileScore": {
+          "matched": 8,
+          "retrievedCount": 12,
+          "expectedCount": 8,
+          "precision": 0.6667,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 31,
+        "tokens": 922,
+        "latencyMs": 22.03
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "paymentReducer|checkPayment|selectCheckPayment",
+        "fileScore": {
+          "matched": 6,
+          "retrievedCount": 8,
+          "expectedCount": 8,
+          "precision": 0.75,
+          "recall": 0.75
+        },
+        "rankScore": {
+          "ndcg8": 0.812,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/redux/slices/paymentSlice/PaymentSlice.ts",
+            "src/components/madals/storyModal/StoryModal.tsx",
+            "src/components/profile/darkDashboardScreen/DarkDashboardScreen.tsx",
+            "src/components/settings/settingsAccountItem/SettingsAccountItem.tsx",
+            "src/navigation/RootNavigator.tsx",
+            "src/redux/slices/paymentSlice/types.ts",
+            "src/screens/bottomTabScreens/homeScreen/HomeScreen.tsx",
+            "src/screens/chat/smbChat1/SmbChat1.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 24,
+        "tokens": 741,
+        "latencyMs": 22.03
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "selectCheckPayment",
+        "fileScore": {
+          "matched": 8,
+          "retrievedCount": 8,
+          "expectedCount": 8,
+          "precision": 1,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 15,
+        "tokens": 485,
+        "latencyMs": 21.65
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "selectCheckPayment",
+        "fileScore": {
+          "matched": 8,
+          "retrievedCount": 8,
+          "expectedCount": 8,
+          "precision": 1,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 1,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/components/madals/storyModal/StoryModal.tsx",
+            "src/components/profile/darkDashboardScreen/DarkDashboardScreen.tsx",
+            "src/components/settings/settingsAccountItem/SettingsAccountItem.tsx",
+            "src/screens/bottomTabScreens/homeScreen/HomeScreen.tsx",
+            "src/screens/chat/smbChat1/SmbChat1.tsx",
+            "src/screens/finance/essentialPlanScreen/EssentialPlanScreen.tsx",
+            "src/screens/profileScreens/settingsScreen/SettingsScreen.tsx",
+            "src/redux/slices/paymentSlice/PaymentSlice.ts"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 15,
+        "tokens": 485,
+        "latencyMs": 21.65
+      }
+    },
+    {
+      "taskId": "halper_11_consumers_halper_unread_count",
+      "split": "dev",
+      "category": "redux_consumers",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 8,
+          "expectedCount": 4,
+          "precision": 0.375,
+          "recall": 0.75
+        },
+        "rankScore": {
+          "ndcg8": 0.7095,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/redux/slices/chatSlice/ChatSlice.ts",
+            "src/redux/slices/bottomSheetSlice/BottomSheetSlice.ts",
+            "src/screens/bottomTabScreens/homeScreen/HomeScreen.tsx",
+            "src/components/navigation/customBottomTabBar/CustomBottomTabBar.tsx",
+            "src/screens/bottomTabScreens/chatScreen/ChatScreen.tsx",
+            "src/redux/slices/calendarSlice/CalendarSlice.ts",
+            "src/redux/slices/chatSlice/types.ts",
+            "src/redux/slices/invoiceSlice/InvoiceSlice.ts"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 3,
+          "retrievedCount": 10,
+          "expectedCount": 4,
+          "precision": 0.3,
+          "recall": 0.75
+        },
+        "symbolScore": {
+          "matched": 0,
+          "retrievedCount": 3,
+          "expectedCount": 4,
+          "precision": 0,
+          "recall": 0
+        },
+        "returnedItems": 24,
+        "contextEstimatedTokens": 1137,
+        "tokens": 1302,
+        "latencyMs": 99.06
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 15,
+          "expectedCount": 4,
+          "precision": 0.2,
+          "recall": 0.75
+        },
+        "rankScore": {
+          "ndcg8": 0.7095,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 15,
+          "returnedFiles": [
+            "src/redux/slices/chatSlice/ChatSlice.ts",
+            "src/redux/slices/bottomSheetSlice/BottomSheetSlice.ts",
+            "src/screens/bottomTabScreens/homeScreen/HomeScreen.tsx",
+            "src/components/navigation/customBottomTabBar/CustomBottomTabBar.tsx",
+            "src/screens/bottomTabScreens/chatScreen/ChatScreen.tsx",
+            "src/redux/slices/calendarSlice/CalendarSlice.ts",
+            "src/redux/slices/chatSlice/types.ts",
+            "src/redux/slices/invoiceSlice/InvoiceSlice.ts"
+          ]
+        },
+        "symbolScore": {
+          "matched": 1,
+          "retrievedCount": 8,
+          "expectedCount": 4,
+          "precision": 0.125,
+          "recall": 0.25
+        },
+        "graphCallerPrecision": 0.2308,
+        "graphCallerRecall": 1,
+        "returnedItems": 50,
+        "tokens": 4143,
+        "latencyMs": 274.37
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "halperChatUnreadCount",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 10,
+          "expectedCount": 4,
+          "precision": 0.4,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 32,
+        "tokens": 933,
+        "latencyMs": 20.24
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "halperChatUnreadCount",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 8,
+          "expectedCount": 4,
+          "precision": 0.5,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 0.9178,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/redux/slices/chatSlice/ChatSlice.ts",
+            "src/screens/bottomTabScreens/chatScreen/ChatScreen.tsx",
+            "src/redux/slices/chatSlice/asyncthunk.ts",
+            "src/redux/slices/chatSlice/reducers.ts",
+            "src/components/navigation/customBottomTabBar/CustomBottomTabBar.tsx",
+            "src/axios/services/chatService.ts",
+            "src/components/chat/chatItemHalper/ChatItemHalper.tsx",
+            "src/redux/slices/chatSlice/types.ts"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 29,
+        "tokens": 840,
+        "latencyMs": 20.24
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "selectHalperChatUnreadCount",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 4,
+          "expectedCount": 4,
+          "precision": 1,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 7,
+        "tokens": 231,
+        "latencyMs": 21.18
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "selectHalperChatUnreadCount",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 4,
+          "expectedCount": 4,
+          "precision": 1,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 1,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 4,
+          "returnedFiles": [
+            "src/components/chat/chatItemHalper/ChatItemHalper.tsx",
+            "src/components/navigation/customBottomTabBar/CustomBottomTabBar.tsx",
+            "src/screens/bottomTabScreens/chatScreen/ChatScreen.tsx",
+            "src/redux/slices/chatSlice/ChatSlice.ts"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 7,
+        "tokens": 231,
+        "latencyMs": 21.18
+      }
+    },
+    {
+      "taskId": "halper_12_consumers_calendar_state",
+      "split": "holdout",
+      "category": "redux_consumers",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 8,
+          "expectedCount": 5,
+          "precision": 0.125,
+          "recall": 0.2
+        },
+        "rankScore": {
+          "ndcg8": 0.3392,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/redux/slices/calendarSlice/CalendarSlice.ts",
+            "src/redux/slices/calendarSlice/asyncthunk.ts",
+            "src/redux/slices/bottomSheetSlice/BottomSheetSlice.ts",
+            "src/components/bottomSheets/cancelAppointmentBottomSheet/CancelAppointmentBottomSheet.tsx",
+            "src/components/bottomSheets/clientDetailsBottomSheet/ClientDetailsBottomSheet.tsx",
+            "src/components/calendar/customCal;endar/CustomCalendar.tsx",
+            "src/components/calendar/weekTp/WeekTp.tsx",
+            "src/utils/date/getToDay.ts"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 4,
+          "retrievedCount": 12,
+          "expectedCount": 5,
+          "precision": 0.3333,
+          "recall": 0.8
+        },
+        "symbolScore": {
+          "matched": 1,
+          "retrievedCount": 7,
+          "expectedCount": 5,
+          "precision": 0.1429,
+          "recall": 0.2
+        },
+        "returnedItems": 31,
+        "contextEstimatedTokens": 1949,
+        "tokens": 2392,
+        "latencyMs": 72.46
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 5,
+          "retrievedCount": 16,
+          "expectedCount": 5,
+          "precision": 0.3125,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 0.3392,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 16,
+          "returnedFiles": [
+            "src/redux/slices/calendarSlice/CalendarSlice.ts",
+            "src/redux/slices/calendarSlice/asyncthunk.ts",
+            "src/redux/slices/bottomSheetSlice/BottomSheetSlice.ts",
+            "src/components/bottomSheets/cancelAppointmentBottomSheet/CancelAppointmentBottomSheet.tsx",
+            "src/components/bottomSheets/clientDetailsBottomSheet/ClientDetailsBottomSheet.tsx",
+            "src/components/calendar/customCal;endar/CustomCalendar.tsx",
+            "src/components/calendar/weekTp/WeekTp.tsx",
+            "src/utils/date/getToDay.ts"
+          ]
+        },
+        "symbolScore": {
+          "matched": 1,
+          "retrievedCount": 11,
+          "expectedCount": 5,
+          "precision": 0.0909,
+          "recall": 0.2
+        },
+        "graphCallerPrecision": 0.3077,
+        "graphCallerRecall": 1,
+        "returnedItems": 61,
+        "tokens": 5671,
+        "latencyMs": 231.09
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "calendar|selectCalendar|postAppointmentsCalendarThunk",
+        "fileScore": {
+          "matched": 5,
+          "retrievedCount": 62,
+          "expectedCount": 5,
+          "precision": 0.0806,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 393,
+        "tokens": 11548,
+        "latencyMs": 21.1
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "calendar|selectCalendar|postAppointmentsCalendarThunk",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 8,
+          "expectedCount": 5,
+          "precision": 0.375,
+          "recall": 0.6
+        },
+        "rankScore": {
+          "ndcg8": 0.7227,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/screens/calendarScreens/monthScreen/MonthScreen.tsx",
+            "src/screens/profileScreens/calendarMonthScreen/CalendarMonthScreen.tsx",
+            "src/redux/slices/calendarSlice/CalendarSlice.ts",
+            "src/screens/calendarScreens/weekScreen/WeekScreen.tsx",
+            "src/components/calendar/customCal;endar/CustomCalendar.tsx",
+            "src/components/bottomSheets/clientDetailsBottomSheet/ClientDetailsBottomSheet.tsx",
+            "src/screens/profileScreens/settingsScreen/SettingsScreen.tsx",
+            "src/components/bottomSheets/cancelAppointmentBottomSheet/CancelAppointmentBottomSheet.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 66,
+        "tokens": 1996,
+        "latencyMs": 21.1
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "selectCalendar\\)",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 4,
+          "expectedCount": 5,
+          "precision": 1,
+          "recall": 0.8
+        },
+        "symbolScore": null,
+        "returnedItems": 4,
+        "tokens": 115,
+        "latencyMs": 19.77
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "selectCalendar\\)",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 4,
+          "expectedCount": 5,
+          "precision": 1,
+          "recall": 0.8
+        },
+        "rankScore": {
+          "ndcg8": 0.8688,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 4,
+          "returnedFiles": [
+            "src/components/calendar/weekCalendarItem/WeekCalendarItem.tsx",
+            "src/components/calendar/workersList/WorkersList.tsx",
+            "src/screens/calendarScreens/monthScreen/MonthScreen.tsx",
+            "src/screens/profileScreens/calendarMonthScreen/CalendarMonthScreen.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 4,
+        "tokens": 115,
+        "latencyMs": 19.77
+      }
+    },
+    {
+      "taskId": "halper_13_profile_status_gating",
+      "split": "dev",
+      "category": "redux_consumers",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 8,
+          "expectedCount": 5,
+          "precision": 0.25,
+          "recall": 0.4
+        },
+        "rankScore": {
+          "ndcg8": 0.5531,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/navigation/RootNavigator.tsx",
+            "src/redux/slices/profileSlice/ProfileSlice.ts",
+            "src/screens/shared/registrationSuccessScreen/RegistrationSuccessScreen.tsx",
+            "src/screens/startScreens/splashScreen/SplashScreen.tsx",
+            "src/utils/analytics/posthog.ts",
+            "src/screens/shared/howDidYouFindScreen/HowDidYouFindScreen.tsx",
+            "src/screens/authScreens/roleScreen/RoleScreen.tsx",
+            "App.tsx"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 2,
+          "retrievedCount": 12,
+          "expectedCount": 5,
+          "precision": 0.1667,
+          "recall": 0.4
+        },
+        "symbolScore": {
+          "matched": 2,
+          "retrievedCount": 12,
+          "expectedCount": 5,
+          "precision": 0.1667,
+          "recall": 0.4
+        },
+        "returnedItems": 34,
+        "contextEstimatedTokens": 1999,
+        "tokens": 2425,
+        "latencyMs": 78.95
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 18,
+          "expectedCount": 5,
+          "precision": 0.1111,
+          "recall": 0.4
+        },
+        "rankScore": {
+          "ndcg8": 0.5531,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 18,
+          "returnedFiles": [
+            "src/navigation/RootNavigator.tsx",
+            "src/redux/slices/profileSlice/ProfileSlice.ts",
+            "src/screens/shared/registrationSuccessScreen/RegistrationSuccessScreen.tsx",
+            "src/screens/startScreens/splashScreen/SplashScreen.tsx",
+            "src/utils/analytics/posthog.ts",
+            "src/screens/shared/howDidYouFindScreen/HowDidYouFindScreen.tsx",
+            "src/screens/authScreens/roleScreen/RoleScreen.tsx",
+            "App.tsx"
+          ]
+        },
+        "symbolScore": {
+          "matched": 3,
+          "retrievedCount": 13,
+          "expectedCount": 5,
+          "precision": 0.2308,
+          "recall": 0.6
+        },
+        "graphCallerPrecision": null,
+        "graphCallerRecall": null,
+        "returnedItems": 45,
+        "tokens": 3106,
+        "latencyMs": 194.34
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "profileStatus|setProfileStatus|RootNavigator",
+        "fileScore": {
+          "matched": 5,
+          "retrievedCount": 47,
+          "expectedCount": 5,
+          "precision": 0.1064,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 226,
+        "tokens": 6847,
+        "latencyMs": 22.68
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "profileStatus|setProfileStatus|RootNavigator",
+        "fileScore": {
+          "matched": 0,
+          "retrievedCount": 8,
+          "expectedCount": 5,
+          "precision": 0,
+          "recall": 0
+        },
+        "rankScore": {
+          "ndcg8": 0,
+          "mrr": 0,
+          "firstCorrectRank": null,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/screens/profileScreens/bioScreenSettings/BioScreenSettings.tsx",
+            "src/screens/profileScreens/settingsScreen/SettingsScreen.tsx",
+            "src/screens/profileScreens/serviceDescriptionProfile/ServiceDescriptionProfile.tsx",
+            "src/screens/finance/essentialPlanScreen/EssentialPlanScreen.tsx",
+            "src/components/headers/startHeader/StartHeader.tsx",
+            "src/screens/homeScreens/addAppointments/AddAppointments.tsx",
+            "src/screens/profileScreens/servicesAdvancedSettingsScreen/ServicesAdvancedSettingsScreen.tsx",
+            "src/components/bottomSheets/clientDetailsBottomSheet/ClientDetailsBottomSheet.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 63,
+        "tokens": 2000,
+        "latencyMs": 22.68
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "setProfileStatus\\(|selectProfileStatus\\)",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 41,
+          "expectedCount": 5,
+          "precision": 0.0732,
+          "recall": 0.6
+        },
+        "symbolScore": null,
+        "returnedItems": 43,
+        "tokens": 1344,
+        "latencyMs": 20
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "setProfileStatus\\(|selectProfileStatus\\)",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 8,
+          "expectedCount": 5,
+          "precision": 0.125,
+          "recall": 0.2
+        },
+        "rankScore": {
+          "ndcg8": 0.214,
+          "mrr": 0.5,
+          "firstCorrectRank": 2,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/components/headers/startHeader/StartHeader.tsx",
+            "src/screens/startScreens/startScreen/StartScreen.tsx",
+            "src/components/bottomSheets/bottomMenuSheet/BottomMenuSheet.tsx",
+            "src/components/bottomSheets/clientDetailsBottomSheet/ClientDetailsBottomSheet.tsx",
+            "src/components/buttons/numberPicker/NumberPicker.tsx",
+            "src/components/calendar/monthCalendarItem/MonthCalendarItem.tsx",
+            "src/components/calendar/weekCalendarItem/WeekCalendarItem.tsx",
+            "src/components/finance/invoiceSearchBar/InvoiceSearchBar.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 10,
+        "tokens": 303,
+        "latencyMs": 20
+      }
+    },
+    {
+      "taskId": "halper_14_stripe_connect_flow",
+      "split": "holdout",
+      "category": "payment_flow",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 8,
+          "expectedCount": 5,
+          "precision": 0.5,
+          "recall": 0.8
+        },
+        "rankScore": {
+          "ndcg8": 0.8688,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/screens/finance/paymentsScreen/PaymentsScreen.tsx",
+            "src/redux/slices/paymentSlice/PaymentSlice.ts",
+            "src/axios/services/paymentService.ts",
+            "src/redux/slices/paymentSlice/asyncthunk.ts",
+            "src/hooks/analitycs/useAppsFlyerEvent.tsx",
+            "src/assets/icons/RowBackIcon.js",
+            "src/components/madals/customAlertModal/CustomAlertModal.tsx",
+            "src/navigation/navigations/DrawerFinanceScreens.tsx"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 4,
+          "retrievedCount": 9,
+          "expectedCount": 5,
+          "precision": 0.4444,
+          "recall": 0.8
+        },
+        "symbolScore": {
+          "matched": 3,
+          "retrievedCount": 12,
+          "expectedCount": 6,
+          "precision": 0.25,
+          "recall": 0.5
+        },
+        "returnedItems": 34,
+        "contextEstimatedTokens": 1997,
+        "tokens": 2571,
+        "latencyMs": 68.66
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 16,
+          "expectedCount": 5,
+          "precision": 0.25,
+          "recall": 0.8
+        },
+        "rankScore": {
+          "ndcg8": 0.8688,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 16,
+          "returnedFiles": [
+            "src/screens/finance/paymentsScreen/PaymentsScreen.tsx",
+            "src/redux/slices/paymentSlice/PaymentSlice.ts",
+            "src/axios/services/paymentService.ts",
+            "src/redux/slices/paymentSlice/asyncthunk.ts",
+            "src/hooks/analitycs/useAppsFlyerEvent.tsx",
+            "src/assets/icons/RowBackIcon.js",
+            "src/components/madals/customAlertModal/CustomAlertModal.tsx",
+            "src/navigation/navigations/DrawerFinanceScreens.tsx"
+          ]
+        },
+        "symbolScore": {
+          "matched": 4,
+          "retrievedCount": 15,
+          "expectedCount": 6,
+          "precision": 0.2667,
+          "recall": 0.6667
+        },
+        "graphCallerPrecision": 0.1538,
+        "graphCallerRecall": 1,
+        "returnedItems": 60,
+        "tokens": 5391,
+        "latencyMs": 222.76
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "Stripe|Connect|onboarding|checking|PaymentsScreen|paymentSlice|paymentService|stripe_connect",
+        "fileScore": {
+          "matched": 5,
+          "retrievedCount": 100,
+          "expectedCount": 5,
+          "precision": 0.05,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 1029,
+        "tokens": 28593,
+        "latencyMs": 32.38
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "Stripe|Connect|onboarding|checking|PaymentsScreen|paymentSlice|paymentService|stripe_connect",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 8,
+          "expectedCount": 5,
+          "precision": 0.375,
+          "recall": 0.6
+        },
+        "rankScore": {
+          "ndcg8": 0.5592,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/screens/finance/paymentsScreen/PaymentsScreen.tsx",
+            "src/languages/locals/en.json",
+            "src/languages/locals/es.json",
+            "src/screens/bottomTabScreens/homeScreen/HomeScreen.tsx",
+            "src/screens/profileScreens/settingsScreen/SettingsScreen.tsx",
+            "src/components/bottomSheets/connectWhatsAppSheet/ConnectWhatsAppSheet.tsx",
+            "src/redux/slices/paymentSlice/PaymentSlice.ts",
+            "src/redux/slices/paymentSlice/asyncthunk.ts"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 71,
+        "tokens": 1995,
+        "latencyMs": 32.38
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "startStripeConnectThunk|stripe_connect",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 4,
+          "expectedCount": 5,
+          "precision": 1,
+          "recall": 0.8
+        },
+        "symbolScore": null,
+        "returnedItems": 10,
+        "tokens": 257,
+        "latencyMs": 20.62
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "startStripeConnectThunk|stripe_connect",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 4,
+          "expectedCount": 5,
+          "precision": 1,
+          "recall": 0.8
+        },
+        "rankScore": {
+          "ndcg8": 0.8688,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 4,
+          "returnedFiles": [
+            "src/redux/slices/paymentSlice/PaymentSlice.ts",
+            "src/axios/endpints/payment.ts",
+            "src/screens/finance/paymentsScreen/PaymentsScreen.tsx",
+            "src/redux/slices/paymentSlice/asyncthunk.ts"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 10,
+        "tokens": 257,
+        "latencyMs": 20.62
+      }
+    },
+    {
+      "taskId": "halper_15_notification_list_flow",
+      "split": "dev",
+      "category": "notification_flow",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 8,
+          "expectedCount": 6,
+          "precision": 0.5,
+          "recall": 0.6667
+        },
+        "rankScore": {
+          "ndcg8": 0.7403,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/screens/bottomTabScreens/notificationScreen/NotificationScreen.tsx",
+            "src/redux/slices/notificationSlice/asyncthunk.ts",
+            "src/redux/slices/notificationSlice/NotificationSlice.ts",
+            "src/redux/slices/bottomSheetSlice/BottomSheetSlice.ts",
+            "src/redux/slices/navigationSlice/NavigationSlice.ts",
+            "src/hooks/analitycs/useUXCamScreen.tsx",
+            "src/navigation/RootNavigator.tsx",
+            "src/screens/bottomTabScreens/homeScreen/HomeScreen.tsx"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 6,
+          "retrievedCount": 10,
+          "expectedCount": 6,
+          "precision": 0.6,
+          "recall": 1
+        },
+        "symbolScore": {
+          "matched": 3,
+          "retrievedCount": 12,
+          "expectedCount": 4,
+          "precision": 0.25,
+          "recall": 0.75
+        },
+        "returnedItems": 34,
+        "contextEstimatedTokens": 1981,
+        "tokens": 2557,
+        "latencyMs": 66.96
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 6,
+          "retrievedCount": 13,
+          "expectedCount": 6,
+          "precision": 0.4615,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 0.7403,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 13,
+          "returnedFiles": [
+            "src/screens/bottomTabScreens/notificationScreen/NotificationScreen.tsx",
+            "src/redux/slices/notificationSlice/asyncthunk.ts",
+            "src/redux/slices/notificationSlice/NotificationSlice.ts",
+            "src/redux/slices/bottomSheetSlice/BottomSheetSlice.ts",
+            "src/redux/slices/navigationSlice/NavigationSlice.ts",
+            "src/hooks/analitycs/useUXCamScreen.tsx",
+            "src/navigation/RootNavigator.tsx",
+            "src/screens/bottomTabScreens/homeScreen/HomeScreen.tsx"
+          ]
+        },
+        "symbolScore": {
+          "matched": 3,
+          "retrievedCount": 15,
+          "expectedCount": 4,
+          "precision": 0.2,
+          "recall": 0.75
+        },
+        "graphCallerPrecision": 1,
+        "graphCallerRecall": 1,
+        "returnedItems": 50,
+        "tokens": 4030,
+        "latencyMs": 230.47
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "notifications|getNotificationListThunk|NotificationScreen|HomeScreen|NotificationSlice|notificationEndpoints",
+        "fileScore": {
+          "matched": 6,
+          "retrievedCount": 33,
+          "expectedCount": 6,
+          "precision": 0.1818,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 109,
+        "tokens": 3027,
+        "latencyMs": 53.48
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "notifications|getNotificationListThunk|NotificationScreen|HomeScreen|NotificationSlice|notificationEndpoints",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 8,
+          "expectedCount": 6,
+          "precision": 0.5,
+          "recall": 0.6667
+        },
+        "rankScore": {
+          "ndcg8": 0.5392,
+          "mrr": 0.5,
+          "firstCorrectRank": 2,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/hooks/notification/usePushNotifications.ts",
+            "src/screens/bottomTabScreens/notificationScreen/NotificationScreen.tsx",
+            "src/navigation/RootNavigator.tsx",
+            "src/screens/bottomTabScreens/homeScreen/HomeScreen.tsx",
+            "src/redux/slices/notificationSlice/NotificationSlice.ts",
+            "src/navigation/navigations/HomeScreens.tsx",
+            "src/axios/endpints/notificationService.ts",
+            "src/components/profile/lightServicesScreen/LightServicesScreen.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 64,
+        "tokens": 1834,
+        "latencyMs": 53.48
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "getNotificationListThunk|notifications-list",
+        "fileScore": {
+          "matched": 5,
+          "retrievedCount": 5,
+          "expectedCount": 6,
+          "precision": 1,
+          "recall": 0.8333
+        },
+        "symbolScore": null,
+        "returnedItems": 11,
+        "tokens": 322,
+        "latencyMs": 21.39
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "getNotificationListThunk|notifications-list",
+        "fileScore": {
+          "matched": 5,
+          "retrievedCount": 5,
+          "expectedCount": 6,
+          "precision": 1,
+          "recall": 0.8333
+        },
+        "rankScore": {
+          "ndcg8": 0.8922,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 5,
+          "returnedFiles": [
+            "src/redux/slices/notificationSlice/NotificationSlice.ts",
+            "src/screens/bottomTabScreens/notificationScreen/NotificationScreen.tsx",
+            "src/screens/bottomTabScreens/homeScreen/HomeScreen.tsx",
+            "src/axios/endpints/notificationEndpoints.ts",
+            "src/redux/slices/notificationSlice/asyncthunk.ts"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 11,
+        "tokens": 322,
+        "latencyMs": 21.39
+      }
+    },
+    {
+      "taskId": "halper_16_halper_chat_mark_read",
+      "split": "dev",
+      "category": "chat_read_flow",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 8,
+          "expectedCount": 5,
+          "precision": 0.25,
+          "recall": 0.4
+        },
+        "rankScore": {
+          "ndcg8": 0.5531,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/axios/services/chatService.ts",
+            "src/screens/bottomTabScreens/chatScreen/ChatScreen.tsx",
+            "src/redux/slices/chatSlice/asyncthunk.ts",
+            "src/redux/slices/navigationSlice/NavigationSlice.ts",
+            "src/redux/slices/bottomSheetSlice/BottomSheetSlice.ts",
+            "src/hooks/analitycs/useUXCamScreen.tsx",
+            "src/hooks/analitycs/useAppsFlyerEvent.tsx",
+            "src/components/skeletons/personalChatSkeleton/PersonalChatSkeleton.tsx"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 4,
+          "retrievedCount": 13,
+          "expectedCount": 5,
+          "precision": 0.3077,
+          "recall": 0.8
+        },
+        "symbolScore": {
+          "matched": 3,
+          "retrievedCount": 12,
+          "expectedCount": 4,
+          "precision": 0.25,
+          "recall": 0.75
+        },
+        "returnedItems": 34,
+        "contextEstimatedTokens": 1988,
+        "tokens": 2354,
+        "latencyMs": 95.51
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 17,
+          "expectedCount": 5,
+          "precision": 0.2353,
+          "recall": 0.8
+        },
+        "rankScore": {
+          "ndcg8": 0.5531,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 17,
+          "returnedFiles": [
+            "src/axios/services/chatService.ts",
+            "src/screens/bottomTabScreens/chatScreen/ChatScreen.tsx",
+            "src/redux/slices/chatSlice/asyncthunk.ts",
+            "src/redux/slices/navigationSlice/NavigationSlice.ts",
+            "src/redux/slices/bottomSheetSlice/BottomSheetSlice.ts",
+            "src/hooks/analitycs/useUXCamScreen.tsx",
+            "src/hooks/analitycs/useAppsFlyerEvent.tsx",
+            "src/components/skeletons/personalChatSkeleton/PersonalChatSkeleton.tsx"
+          ]
+        },
+        "symbolScore": {
+          "matched": 4,
+          "retrievedCount": 13,
+          "expectedCount": 4,
+          "precision": 0.3077,
+          "recall": 1
+        },
+        "graphCallerPrecision": 0.25,
+        "graphCallerRecall": 1,
+        "returnedItems": 51,
+        "tokens": 4702,
+        "latencyMs": 299.85
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "Halper|ChatScreen|postHalperMarkAsRead|unread|badge|reset",
+        "fileScore": {
+          "matched": 5,
+          "retrievedCount": 110,
+          "expectedCount": 5,
+          "precision": 0.0455,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 459,
+        "tokens": 12753,
+        "latencyMs": 24.54
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "Halper|ChatScreen|postHalperMarkAsRead|unread|badge|reset",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 8,
+          "expectedCount": 5,
+          "precision": 0.375,
+          "recall": 0.6
+        },
+        "rankScore": {
+          "ndcg8": 0.3651,
+          "mrr": 0.2,
+          "firstCorrectRank": 5,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/screens/finance/essentialPlanScreen/EssentialPlanScreen.tsx",
+            "src/screens/chat/smbChat1/SmbChat1.tsx",
+            "src/languages/locals/en.json",
+            "src/languages/locals/es.json",
+            "src/screens/bottomTabScreens/chatScreen/ChatScreen.tsx",
+            "src/redux/slices/chatSlice/ChatSlice.ts",
+            "src/redux/slices/chatSlice/reducers.ts",
+            "src/navigation/navigations/DrawerChatScreens.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 76,
+        "tokens": 1997,
+        "latencyMs": 24.54
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "postHalperMarkAsRead|halper-messages-mark-as-read",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 3,
+          "expectedCount": 5,
+          "precision": 1,
+          "recall": 0.6
+        },
+        "symbolScore": null,
+        "returnedItems": 5,
+        "tokens": 119,
+        "latencyMs": 25.32
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "postHalperMarkAsRead|halper-messages-mark-as-read",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 3,
+          "expectedCount": 5,
+          "precision": 1,
+          "recall": 0.6
+        },
+        "rankScore": {
+          "ndcg8": 0.7227,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 3,
+          "returnedFiles": [
+            "src/axios/services/chatService.ts",
+            "src/screens/bottomTabScreens/chatScreen/ChatScreen.tsx",
+            "src/axios/endpints/chatEndpoints.ts"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 5,
+        "tokens": 119,
+        "latencyMs": 25.32
+      }
+    },
+    {
+      "taskId": "halper_17_impact_post_login",
+      "split": "holdout",
+      "category": "impact_analysis",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0.125,
+          "recall": 0.3333
+        },
+        "rankScore": {
+          "ndcg8": 0.4693,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/axios/services/autService.ts",
+            "src/axios/tokenStore.ts",
+            "src/components/registrationSuccess/howDidYouFind/HowDidYouFind.tsx",
+            "src/axios/axios.ts",
+            "src/components/bottomSheets/aILanguageSheet/AILanguageSheet.tsx",
+            "src/components/bottomSheets/languageSheet/LanguageSheet.tsx",
+            "src/redux/slices/profileSlice/asyncthunk.ts",
+            "src/screens/authScreens/forgotPasswordScreen/ForgotPasswordScreen.tsx"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 1,
+          "retrievedCount": 13,
+          "expectedCount": 3,
+          "precision": 0.0769,
+          "recall": 0.3333
+        },
+        "symbolScore": {
+          "matched": 1,
+          "retrievedCount": 12,
+          "expectedCount": 3,
+          "precision": 0.0833,
+          "recall": 0.3333
+        },
+        "returnedItems": 34,
+        "contextEstimatedTokens": 1989,
+        "tokens": 2114,
+        "latencyMs": 98.73
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 17,
+          "expectedCount": 3,
+          "precision": 0.1765,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 0.4693,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 17,
+          "returnedFiles": [
+            "src/axios/services/autService.ts",
+            "src/axios/tokenStore.ts",
+            "src/components/registrationSuccess/howDidYouFind/HowDidYouFind.tsx",
+            "src/axios/axios.ts",
+            "src/components/bottomSheets/aILanguageSheet/AILanguageSheet.tsx",
+            "src/components/bottomSheets/languageSheet/LanguageSheet.tsx",
+            "src/redux/slices/profileSlice/asyncthunk.ts",
+            "src/screens/authScreens/forgotPasswordScreen/ForgotPasswordScreen.tsx"
+          ]
+        },
+        "symbolScore": {
+          "matched": 1,
+          "retrievedCount": 12,
+          "expectedCount": 3,
+          "precision": 0.0833,
+          "recall": 0.3333
+        },
+        "graphCallerPrecision": 0.1667,
+        "graphCallerRecall": 1,
+        "returnedItems": 60,
+        "tokens": 4719,
+        "latencyMs": 258.2
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "callers|postLogin|autService|importers",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 13,
+          "expectedCount": 3,
+          "precision": 0.2308,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 18,
+        "tokens": 595,
+        "latencyMs": 22.56
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "callers|postLogin|autService|importers",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0.375,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 1,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/screens/authScreens/loginScreen/LoginScreen.tsx",
+            "src/screens/authScreens/registrationPasswordScreen/RegistrationPasswordScreen.tsx",
+            "src/axios/services/autService.ts",
+            "src/axios/axios.ts",
+            "src/components/bottomSheets/aILanguageSheet/AILanguageSheet.tsx",
+            "src/components/bottomSheets/languageSheet/LanguageSheet.tsx",
+            "src/redux/slices/profileSlice/asyncthunk.ts",
+            "src/screens/authScreens/forgotPasswordScreen/ForgotPasswordScreen.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 13,
+        "tokens": 425,
+        "latencyMs": 22.56
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "postLogin\\(",
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 2,
+          "expectedCount": 3,
+          "precision": 1,
+          "recall": 0.6667
+        },
+        "symbolScore": null,
+        "returnedItems": 2,
+        "tokens": 67,
+        "latencyMs": 20.51
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "postLogin\\(",
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 2,
+          "expectedCount": 3,
+          "precision": 1,
+          "recall": 0.6667
+        },
+        "rankScore": {
+          "ndcg8": 0.7654,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 2,
+          "returnedFiles": [
+            "src/screens/authScreens/loginScreen/LoginScreen.tsx",
+            "src/screens/authScreens/registrationPasswordScreen/RegistrationPasswordScreen.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 2,
+        "tokens": 67,
+        "latencyMs": 20.51
+      }
+    },
+    {
+      "taskId": "halper_18_navigation_chat_routing",
+      "split": "dev",
+      "category": "navigation_flow",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 8,
+          "expectedCount": 5,
+          "precision": 0.125,
+          "recall": 0.2
+        },
+        "rankScore": {
+          "ndcg8": 0.107,
+          "mrr": 0.125,
+          "firstCorrectRank": 8,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/screens/bottomTabScreens/chatScreen/ChatScreen.tsx",
+            "src/screens/chat/smbChat1/SmbChat1.tsx",
+            "src/redux/slices/chatSlice/ChatSlice.ts",
+            "src/redux/slices/bottomSheetSlice/BottomSheetSlice.ts",
+            "src/redux/slices/chatSlice/asyncthunk.ts",
+            "src/redux/slices/paymentSlice/asyncthunk.ts",
+            "src/redux/slices/navigationSlice/NavigationSlice.ts",
+            "src/navigation/RootNavigator.tsx"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 1,
+          "retrievedCount": 11,
+          "expectedCount": 5,
+          "precision": 0.0909,
+          "recall": 0.2
+        },
+        "symbolScore": {
+          "matched": 0,
+          "retrievedCount": 12,
+          "expectedCount": 5,
+          "precision": 0,
+          "recall": 0
+        },
+        "returnedItems": 34,
+        "contextEstimatedTokens": 1988,
+        "tokens": 1873,
+        "latencyMs": 72.24
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 5,
+          "retrievedCount": 17,
+          "expectedCount": 5,
+          "precision": 0.2941,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 0.107,
+          "mrr": 0.125,
+          "firstCorrectRank": 8,
+          "returnedFilesCount": 17,
+          "returnedFiles": [
+            "src/screens/bottomTabScreens/chatScreen/ChatScreen.tsx",
+            "src/screens/chat/smbChat1/SmbChat1.tsx",
+            "src/redux/slices/chatSlice/ChatSlice.ts",
+            "src/redux/slices/bottomSheetSlice/BottomSheetSlice.ts",
+            "src/redux/slices/chatSlice/asyncthunk.ts",
+            "src/redux/slices/paymentSlice/asyncthunk.ts",
+            "src/redux/slices/navigationSlice/NavigationSlice.ts",
+            "src/navigation/RootNavigator.tsx"
+          ]
+        },
+        "symbolScore": {
+          "matched": 4,
+          "retrievedCount": 18,
+          "expectedCount": 5,
+          "precision": 0.2222,
+          "recall": 0.8
+        },
+        "graphCallerPrecision": null,
+        "graphCallerRecall": null,
+        "returnedItems": 48,
+        "tokens": 2842,
+        "latencyMs": 182.5
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "ChatScreen|SmbChat1|CommunityChatScreen",
+        "fileScore": {
+          "matched": 5,
+          "retrievedCount": 15,
+          "expectedCount": 5,
+          "precision": 0.3333,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 51,
+        "tokens": 1217,
+        "latencyMs": 21.99
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "ChatScreen|SmbChat1|CommunityChatScreen",
+        "fileScore": {
+          "matched": 5,
+          "retrievedCount": 8,
+          "expectedCount": 5,
+          "precision": 0.625,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 0.9374,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/navigation/navigations/DrawerChatScreens.tsx",
+            "src/navigation/navigations/TopChatScreens.tsx",
+            "src/navigation/types.ts",
+            "src/navigation/navigations/ChatScreens.tsx",
+            "src/navigation/RootNavigator.tsx",
+            "src/screens/bottomTabScreens/chatScreen/ChatScreen.tsx",
+            "src/components/madals/leaveOutModal/LeaveOutModal.tsx",
+            "src/navigation/navigations/ChatNavigatorScreens.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 41,
+        "tokens": 961,
+        "latencyMs": 21.99
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "TopChatScreens|DrawerChatScreens|ChatNavigatorScreens",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 5,
+          "expectedCount": 5,
+          "precision": 0.8,
+          "recall": 0.8
+        },
+        "symbolScore": null,
+        "returnedItems": 7,
+        "tokens": 163,
+        "latencyMs": 19.48
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "TopChatScreens|DrawerChatScreens|ChatNavigatorScreens",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 5,
+          "expectedCount": 5,
+          "precision": 0.8,
+          "recall": 0.8
+        },
+        "rankScore": {
+          "ndcg8": 0.6608,
+          "mrr": 0.5,
+          "firstCorrectRank": 2,
+          "returnedFilesCount": 5,
+          "returnedFiles": [
+            "src/navigation/navigations/BottomTabScreens.tsx",
+            "src/navigation/navigations/ChatScreens.tsx",
+            "src/navigation/navigations/ChatNavigatorScreens.tsx",
+            "src/navigation/navigations/DrawerChatScreens.tsx",
+            "src/navigation/navigations/TopChatScreens.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 7,
+        "tokens": 163,
+        "latencyMs": 19.48
+      }
+    },
+    {
+      "taskId": "halper_blind_01_ai_chat_feedback_reaction",
+      "split": "blind",
+      "category": "symptom_blind",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 0,
+          "retrievedCount": 8,
+          "expectedCount": 5,
+          "precision": 0,
+          "recall": 0
+        },
+        "rankScore": {
+          "ndcg8": 0,
+          "mrr": 0,
+          "firstCorrectRank": null,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/screens/startScreens/updateScreen/UpdateScreen.tsx",
+            "src/screens/profileScreens/clientUploadFileScreen/ClientUploadFileScreen.tsx",
+            "src/components/bottomSheets/aILanguageSheet/AILanguageSheet.tsx",
+            "src/assets/images/updateImage.png",
+            "src/redux/slices/startSlice/asyncthunk.ts",
+            "src/components/bottomSheets/upSellingServicesBottomSheet/UpSellingServicesBottomSheet.tsx",
+            "src/axios/services/profileService.ts",
+            "src/redux/slices/bottomSheetSlice/BottomSheetSlice.ts"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 0,
+          "retrievedCount": 13,
+          "expectedCount": 5,
+          "precision": 0,
+          "recall": 0
+        },
+        "symbolScore": {
+          "matched": 0,
+          "retrievedCount": 12,
+          "expectedCount": 3,
+          "precision": 0,
+          "recall": 0
+        },
+        "returnedItems": 33,
+        "contextEstimatedTokens": 1972,
+        "tokens": 2564,
+        "latencyMs": 63.29
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 23,
+          "expectedCount": 5,
+          "precision": 0.087,
+          "recall": 0.4
+        },
+        "rankScore": {
+          "ndcg8": 0,
+          "mrr": 0,
+          "firstCorrectRank": null,
+          "returnedFilesCount": 23,
+          "returnedFiles": [
+            "src/screens/startScreens/updateScreen/UpdateScreen.tsx",
+            "src/screens/profileScreens/clientUploadFileScreen/ClientUploadFileScreen.tsx",
+            "src/components/bottomSheets/aILanguageSheet/AILanguageSheet.tsx",
+            "src/assets/images/updateImage.png",
+            "src/redux/slices/startSlice/asyncthunk.ts",
+            "src/components/bottomSheets/upSellingServicesBottomSheet/UpSellingServicesBottomSheet.tsx",
+            "src/axios/services/profileService.ts",
+            "src/redux/slices/bottomSheetSlice/BottomSheetSlice.ts"
+          ]
+        },
+        "symbolScore": {
+          "matched": 1,
+          "retrievedCount": 19,
+          "expectedCount": 3,
+          "precision": 0.0526,
+          "recall": 0.3333
+        },
+        "graphCallerPrecision": 0.25,
+        "graphCallerRecall": 1,
+        "returnedItems": 55,
+        "tokens": 5326,
+        "latencyMs": 220.7
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "thumbs|down|assistant|reply|reaction|highlight",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 109,
+          "expectedCount": 5,
+          "precision": 0.0275,
+          "recall": 0.6
+        },
+        "symbolScore": null,
+        "returnedItems": 344,
+        "tokens": 9196,
+        "latencyMs": 22.53
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "thumbs|down|assistant|reply|reaction|highlight",
+        "fileScore": {
+          "matched": 0,
+          "retrievedCount": 8,
+          "expectedCount": 5,
+          "precision": 0,
+          "recall": 0
+        },
+        "rankScore": {
+          "ndcg8": 0,
+          "mrr": 0,
+          "firstCorrectRank": null,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/screens/profileScreens/clientUploadFileScreen/ClientUploadFileScreen.tsx",
+            "src/screens/profileScreens/bioScreenSettings/output.json",
+            "src/screens/rentSellScreens/rentScreen/output.json",
+            "src/screens/rentSellScreens/sellScreen/output.json",
+            "src/screens/profileScreens/dealerships/vehicleDetails/VehicleDetails.tsx",
+            "src/components/bottomSheets/cityBottomSheet/output_final.json",
+            "src/screens/rentSellScreens/sellScreen/SellScreen.tsx",
+            "src/components/bottomSheets/mainBottomSheet/MainBottomSheet.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 78,
+        "tokens": 1996,
+        "latencyMs": 22.53
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "postMessagingHalperMessageReact|setUpdatedHalperChatLIke",
+        "fileScore": {
+          "matched": 5,
+          "retrievedCount": 5,
+          "expectedCount": 5,
+          "precision": 1,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 11,
+        "tokens": 292,
+        "latencyMs": 21.24
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "postMessagingHalperMessageReact|setUpdatedHalperChatLIke",
+        "fileScore": {
+          "matched": 5,
+          "retrievedCount": 5,
+          "expectedCount": 5,
+          "precision": 1,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 1,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 5,
+          "returnedFiles": [
+            "src/screens/chat/smbChat1/SmbChat1.tsx",
+            "src/axios/services/chatService.ts",
+            "src/axios/endpints/chatEndpoints.ts",
+            "src/redux/slices/chatSlice/ChatSlice.ts",
+            "src/redux/slices/chatSlice/reducers.ts"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 11,
+        "tokens": 292,
+        "latencyMs": 21.24
+      }
+    },
+    {
+      "taskId": "halper_blind_02_paywall_blocks_ai_reply",
+      "split": "blind",
+      "category": "symptom_blind",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 0,
+          "retrievedCount": 8,
+          "expectedCount": 6,
+          "precision": 0,
+          "recall": 0
+        },
+        "rankScore": {
+          "ndcg8": 0,
+          "mrr": 0,
+          "firstCorrectRank": null,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/assets/icons/finance/SubscriptionIcon.tsx",
+            "src/components/notification/notificationItem/NotificationItem.tsx",
+            "src/utils/auth/hasSpecialCharacter.ts",
+            "src/utils/auth/hasUpperCase.ts",
+            "src/components/notification/notificationItemHalper/NotificationItemHalper.tsx",
+            "src/components/home/noReviews/NoReviews.tsx",
+            "src/components/skeletons/notificationSkeleton/NotificationSkeleton.tsx",
+            "src/screens/bottomTabScreens/notificationScreen/NotificationScreen.tsx"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 0,
+          "retrievedCount": 8,
+          "expectedCount": 6,
+          "precision": 0,
+          "recall": 0
+        },
+        "symbolScore": {
+          "matched": 0,
+          "retrievedCount": 9,
+          "expectedCount": 5,
+          "precision": 0,
+          "recall": 0
+        },
+        "returnedItems": 28,
+        "contextEstimatedTokens": 1997,
+        "tokens": 2314,
+        "latencyMs": 63.05
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 27,
+          "expectedCount": 6,
+          "precision": 0.1481,
+          "recall": 0.6667
+        },
+        "rankScore": {
+          "ndcg8": 0,
+          "mrr": 0,
+          "firstCorrectRank": null,
+          "returnedFilesCount": 27,
+          "returnedFiles": [
+            "src/assets/icons/finance/SubscriptionIcon.tsx",
+            "src/components/notification/notificationItem/NotificationItem.tsx",
+            "src/utils/auth/hasSpecialCharacter.ts",
+            "src/utils/auth/hasUpperCase.ts",
+            "src/components/notification/notificationItemHalper/NotificationItemHalper.tsx",
+            "src/components/home/noReviews/NoReviews.tsx",
+            "src/components/skeletons/notificationSkeleton/NotificationSkeleton.tsx",
+            "src/screens/bottomTabScreens/notificationScreen/NotificationScreen.tsx"
+          ]
+        },
+        "symbolScore": {
+          "matched": 0,
+          "retrievedCount": 22,
+          "expectedCount": 5,
+          "precision": 0,
+          "recall": 0
+        },
+        "graphCallerPrecision": 0.2308,
+        "graphCallerRecall": 1,
+        "returnedItems": 68,
+        "tokens": 6423,
+        "latencyMs": 222.21
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "prompt|business|assistant|subscription|paywall|submission|trial|plan",
+        "fileScore": {
+          "matched": 6,
+          "retrievedCount": 89,
+          "expectedCount": 6,
+          "precision": 0.0674,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 818,
+        "tokens": 22078,
+        "latencyMs": 25.3
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "prompt|business|assistant|subscription|paywall|submission|trial|plan",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 8,
+          "expectedCount": 6,
+          "precision": 0.125,
+          "recall": 0.1667
+        },
+        "rankScore": {
+          "ndcg8": 0.3026,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/screens/finance/essentialPlanScreen/EssentialPlanScreen.tsx",
+            "src/screens/profileScreens/bioScreenSettings/output.json",
+            "src/screens/rentSellScreens/rentScreen/output.json",
+            "src/screens/rentSellScreens/sellScreen/output.json",
+            "src/languages/locals/en.json",
+            "src/languages/locals/es.json",
+            "src/screens/rentSellScreens/sellScreen/SellScreen.tsx",
+            "src/screens/profileScreens/settingsScreen/SettingsScreen.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 65,
+        "tokens": 1997,
+        "latencyMs": 25.3
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "has_active_subscription|getPaymentCheck",
+        "fileScore": {
+          "matched": 6,
+          "retrievedCount": 19,
+          "expectedCount": 6,
+          "precision": 0.3158,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 52,
+        "tokens": 1479,
+        "latencyMs": 22.24
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "has_active_subscription|getPaymentCheck",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 8,
+          "expectedCount": 6,
+          "precision": 0.375,
+          "recall": 0.5
+        },
+        "rankScore": {
+          "ndcg8": 0.429,
+          "mrr": 0.5,
+          "firstCorrectRank": 2,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/screens/profileScreens/settingsScreen/SettingsScreen.tsx",
+            "src/redux/slices/paymentSlice/asyncthunk.ts",
+            "src/screens/authScreens/connectLinksScreen/ConnectLinksScreen.tsx",
+            "src/screens/finance/essentialPlanScreen/EssentialPlanScreen.tsx",
+            "src/screens/bottomTabScreens/homeScreen/HomeScreen.tsx",
+            "src/axios/services/paymentService.ts",
+            "src/components/madals/storyModal/StoryModal.tsx",
+            "src/navigation/RootNavigator.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 33,
+        "tokens": 913,
+        "latencyMs": 22.24
+      }
+    },
+    {
+      "taskId": "halper_blind_03_voice_recording_upload_fail",
+      "split": "blind",
+      "category": "symptom_blind",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 0,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0,
+          "recall": 0
+        },
+        "rankScore": {
+          "ndcg8": 0,
+          "mrr": 0,
+          "firstCorrectRank": null,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/components/audio/audioRecording/AudioRecording.tsx",
+            "src/screens/profileScreens/clientUploadFileScreen/ClientUploadFileScreen.tsx",
+            "src/screens/profileScreens/voiceCloningScreen/VoiceCloningScreen.tsx",
+            "src/components/chat/smartChatSend/SmartChatSend.tsx",
+            "src/hooks/redux/useRedux.ts",
+            "src/utils/ResponsiveSize.ts",
+            "src/components/buttons/primaryButton/PrimaryButton.tsx",
+            "src/axios/services/settingsService.ts"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 0,
+          "retrievedCount": 10,
+          "expectedCount": 3,
+          "precision": 0,
+          "recall": 0
+        },
+        "symbolScore": {
+          "matched": 0,
+          "retrievedCount": 12,
+          "expectedCount": 4,
+          "precision": 0,
+          "recall": 0
+        },
+        "returnedItems": 34,
+        "contextEstimatedTokens": 1995,
+        "tokens": 2725,
+        "latencyMs": 64.59
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 0,
+          "retrievedCount": 20,
+          "expectedCount": 3,
+          "precision": 0,
+          "recall": 0
+        },
+        "rankScore": {
+          "ndcg8": 0,
+          "mrr": 0,
+          "firstCorrectRank": null,
+          "returnedFilesCount": 20,
+          "returnedFiles": [
+            "src/components/audio/audioRecording/AudioRecording.tsx",
+            "src/screens/profileScreens/clientUploadFileScreen/ClientUploadFileScreen.tsx",
+            "src/screens/profileScreens/voiceCloningScreen/VoiceCloningScreen.tsx",
+            "src/components/chat/smartChatSend/SmartChatSend.tsx",
+            "src/hooks/redux/useRedux.ts",
+            "src/utils/ResponsiveSize.ts",
+            "src/components/buttons/primaryButton/PrimaryButton.tsx",
+            "src/axios/services/settingsService.ts"
+          ]
+        },
+        "symbolScore": {
+          "matched": 0,
+          "retrievedCount": 21,
+          "expectedCount": 4,
+          "precision": 0,
+          "recall": 0
+        },
+        "graphCallerPrecision": 0.25,
+        "graphCallerRecall": 1,
+        "returnedItems": 65,
+        "tokens": 6359,
+        "latencyMs": 228.29
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "Recording|voice|client|conversation|upload|audio|media",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 209,
+          "expectedCount": 3,
+          "precision": 0.0144,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 2166,
+        "tokens": 58469,
+        "latencyMs": 25.32
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "Recording|voice|client|conversation|upload|audio|media",
+        "fileScore": {
+          "matched": 0,
+          "retrievedCount": 8,
+          "expectedCount": 3,
+          "precision": 0,
+          "recall": 0
+        },
+        "rankScore": {
+          "ndcg8": 0,
+          "mrr": 0,
+          "firstCorrectRank": null,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/languages/locals/es.json",
+            "src/languages/locals/en.json",
+            "src/components/bottomSheets/clientDetailsBottomSheet/ClientDetailsBottomSheet.tsx",
+            "src/screens/finance/createInvoiceScreen/CreateInvoiceScreen.tsx",
+            "src/components/audio/audioRecording/AudioRecording.tsx",
+            "src/components/chat/smartChatSend/SmartChatSend.tsx",
+            "src/redux/slices/profileSlice/ProfileSlice.ts",
+            "src/screens/profileScreens/myClients/MyClients.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 81,
+        "tokens": 1999,
+        "latencyMs": 25.32
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "onSendAudio|postSendChatImageAudionMessage",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 4,
+          "expectedCount": 3,
+          "precision": 0.75,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 12,
+        "tokens": 291,
+        "latencyMs": 19.79
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "onSendAudio|postSendChatImageAudionMessage",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 4,
+          "expectedCount": 3,
+          "precision": 0.75,
+          "recall": 1
+        },
+        "rankScore": {
+          "ndcg8": 0.906,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 4,
+          "returnedFiles": [
+            "src/screens/chat/chatMessages/ChatMessages.tsx",
+            "src/components/chat/smartChatSend/SmartChatSend.tsx",
+            "src/axios/services/chatService.ts",
+            "src/axios/endpints/chatEndpoints.ts"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 12,
+        "tokens": 291,
+        "latencyMs": 19.79
+      }
+    },
+    {
+      "taskId": "halper_blind_04_expired_session_concurrent_logout",
+      "split": "blind",
+      "category": "symptom_blind",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 8,
+          "expectedCount": 5,
+          "precision": 0.125,
+          "recall": 0.2
+        },
+        "rankScore": {
+          "ndcg8": 0.1208,
+          "mrr": 0.1667,
+          "firstCorrectRank": 6,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/screens/finance/marketPlace/useBusinessForm.ts",
+            "src/components/registrationSuccess/successScreenLike/SuccessScreenLike.tsx",
+            "src/components/finance/businessForm/BusinessForm.tsx",
+            "src/screens/profileScreens/bioScreenSettings/BioScreenSettings.tsx",
+            "src/screens/salonScreens/bioScreenSalon/BioScreenSalon.tsx",
+            "src/axios/axios.ts",
+            "src/screens/finance/marketPlace/AddBusinessPage.tsx",
+            "src/screens/finance/marketPlace/BusinessDetailPage.tsx"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 3,
+          "retrievedCount": 13,
+          "expectedCount": 5,
+          "precision": 0.2308,
+          "recall": 0.6
+        },
+        "symbolScore": {
+          "matched": 1,
+          "retrievedCount": 9,
+          "expectedCount": 4,
+          "precision": 0.1111,
+          "recall": 0.25
+        },
+        "returnedItems": 34,
+        "contextEstimatedTokens": 1996,
+        "tokens": 1828,
+        "latencyMs": 71.55
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 16,
+          "expectedCount": 5,
+          "precision": 0.1875,
+          "recall": 0.6
+        },
+        "rankScore": {
+          "ndcg8": 0.1208,
+          "mrr": 0.1667,
+          "firstCorrectRank": 6,
+          "returnedFilesCount": 16,
+          "returnedFiles": [
+            "src/screens/finance/marketPlace/useBusinessForm.ts",
+            "src/components/registrationSuccess/successScreenLike/SuccessScreenLike.tsx",
+            "src/components/finance/businessForm/BusinessForm.tsx",
+            "src/screens/profileScreens/bioScreenSettings/BioScreenSettings.tsx",
+            "src/screens/salonScreens/bioScreenSalon/BioScreenSalon.tsx",
+            "src/axios/axios.ts",
+            "src/screens/finance/marketPlace/AddBusinessPage.tsx",
+            "src/screens/finance/marketPlace/BusinessDetailPage.tsx"
+          ]
+        },
+        "symbolScore": {
+          "matched": 1,
+          "retrievedCount": 17,
+          "expectedCount": 4,
+          "precision": 0.0588,
+          "recall": 0.25
+        },
+        "graphCallerPrecision": 0.0833,
+        "graphCallerRecall": 1,
+        "returnedItems": 61,
+        "tokens": 4840,
+        "latencyMs": 234.16
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "network|fail|unauthorized|wipe|stored|credentials|expired|session",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 36,
+          "expectedCount": 5,
+          "precision": 0.0278,
+          "recall": 0.2
+        },
+        "symbolScore": null,
+        "returnedItems": 94,
+        "tokens": 17772,
+        "latencyMs": 26.64
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "network|fail|unauthorized|wipe|stored|credentials|expired|session",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 8,
+          "expectedCount": 5,
+          "precision": 0.125,
+          "recall": 0.2
+        },
+        "rankScore": {
+          "ndcg8": 0.1208,
+          "mrr": 0.1667,
+          "firstCorrectRank": 6,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/languages/locals/en.json",
+            "src/screens/authScreens/connectLinksScreen/ConnectLinksScreen.tsx",
+            "src/screens/profileScreens/bioScreenSettings/output.json",
+            "src/screens/rentSellScreens/rentScreen/output.json",
+            "src/screens/rentSellScreens/sellScreen/output.json",
+            "src/axios/axios.ts",
+            "src/components/registrationSuccess/successScreenLike/SuccessScreenLike.tsx",
+            "src/languages/locals/es.json"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 48,
+        "tokens": 1505,
+        "latencyMs": 26.64
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "isRefreshing|postRefreshToken|clearAsyncStorage",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 7,
+          "expectedCount": 5,
+          "precision": 0.4286,
+          "recall": 0.6
+        },
+        "symbolScore": null,
+        "returnedItems": 18,
+        "tokens": 410,
+        "latencyMs": 20.28
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "isRefreshing|postRefreshToken|clearAsyncStorage",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 7,
+          "expectedCount": 5,
+          "precision": 0.4286,
+          "recall": 0.6
+        },
+        "rankScore": {
+          "ndcg8": 0.6662,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 7,
+          "returnedFiles": [
+            "src/axios/axios.ts",
+            "src/axios/services/autService.ts",
+            "src/components/madals/deleteAccountModal/DeleteAccountModal.tsx",
+            "src/components/madals/signOutModal/SignOutModal.tsx",
+            "src/screens/authScreens/registrationEmailScreen/RegistrationEmailScreen.tsx",
+            "src/screens/authScreens/registrationPasswordScreen/RegistrationPasswordScreen.tsx",
+            "src/utils/asyncStorage/index.ts"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 18,
+        "tokens": 410,
+        "latencyMs": 20.28
+      }
+    },
+    {
+      "taskId": "halper_blind_05_calendar_month_appointments_empty",
+      "split": "blind",
+      "category": "symptom_blind",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 8,
+          "expectedCount": 5,
+          "precision": 0.125,
+          "recall": 0.2
+        },
+        "rankScore": {
+          "ndcg8": 0.214,
+          "mrr": 0.5,
+          "firstCorrectRank": 2,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/components/profile/filterListing/FilterListing.tsx",
+            "src/components/calendar/workersList/WorkersList.tsx",
+            "src/components/profile/emptyService/EmptyService.tsx",
+            "src/components/serviceDescription/emptyAdvancedSettings/EmptyAdvancedSettings.tsx",
+            "src/screens/profileScreens/myListings/MyListings.tsx",
+            "src/hooks/redux/useRedux.ts",
+            "src/components/settings/worker/Worker.tsx",
+            "src/components/calendar/weekWorkerItem/WeekWorkerItem.tsx"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 2,
+          "retrievedCount": 12,
+          "expectedCount": 5,
+          "precision": 0.1667,
+          "recall": 0.4
+        },
+        "symbolScore": {
+          "matched": 1,
+          "retrievedCount": 11,
+          "expectedCount": 5,
+          "precision": 0.0909,
+          "recall": 0.2
+        },
+        "returnedItems": 33,
+        "contextEstimatedTokens": 1944,
+        "tokens": 2419,
+        "latencyMs": 73.58
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 28,
+          "expectedCount": 5,
+          "precision": 0.1071,
+          "recall": 0.6
+        },
+        "rankScore": {
+          "ndcg8": 0.214,
+          "mrr": 0.5,
+          "firstCorrectRank": 2,
+          "returnedFilesCount": 28,
+          "returnedFiles": [
+            "src/components/profile/filterListing/FilterListing.tsx",
+            "src/components/calendar/workersList/WorkersList.tsx",
+            "src/components/profile/emptyService/EmptyService.tsx",
+            "src/components/serviceDescription/emptyAdvancedSettings/EmptyAdvancedSettings.tsx",
+            "src/screens/profileScreens/myListings/MyListings.tsx",
+            "src/hooks/redux/useRedux.ts",
+            "src/components/settings/worker/Worker.tsx",
+            "src/components/calendar/weekWorkerItem/WeekWorkerItem.tsx"
+          ]
+        },
+        "symbolScore": {
+          "matched": 1,
+          "retrievedCount": 25,
+          "expectedCount": 5,
+          "precision": 0.04,
+          "recall": 0.2
+        },
+        "graphCallerPrecision": null,
+        "graphCallerRecall": null,
+        "returnedItems": 73,
+        "tokens": 6656,
+        "latencyMs": 240.67
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "Opening|monthly|schedule|bookings|stale|worker|list|filter",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 293,
+          "expectedCount": 5,
+          "precision": 0.0102,
+          "recall": 0.6
+        },
+        "symbolScore": null,
+        "returnedItems": 2824,
+        "tokens": 81144,
+        "latencyMs": 32.83
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "Opening|monthly|schedule|bookings|stale|worker|list|filter",
+        "fileScore": {
+          "matched": 0,
+          "retrievedCount": 8,
+          "expectedCount": 5,
+          "precision": 0,
+          "recall": 0
+        },
+        "rankScore": {
+          "ndcg8": 0,
+          "mrr": 0,
+          "firstCorrectRank": null,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/components/profile/lightServicesScreen/LightServicesScreen.tsx",
+            "src/languages/locals/en.json",
+            "src/screens/profileScreens/bioScreenSettings/output.json",
+            "src/screens/rentSellScreens/rentScreen/output.json",
+            "src/screens/rentSellScreens/sellScreen/output.json",
+            "src/languages/locals/es.json",
+            "src/screens/profileScreens/myListings/MyListings.tsx",
+            "src/screens/rentSellScreens/rentScreen/RentScreen.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 71,
+        "tokens": 1997,
+        "latencyMs": 32.83
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "postAppointmentsCalendar(Thunk)?|WorkersList",
+        "fileScore": {
+          "matched": 5,
+          "retrievedCount": 12,
+          "expectedCount": 5,
+          "precision": 0.4167,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 29,
+        "tokens": 925,
+        "latencyMs": 20.06
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "postAppointmentsCalendar(Thunk)?|WorkersList",
+        "fileScore": {
+          "matched": 4,
+          "retrievedCount": 8,
+          "expectedCount": 5,
+          "precision": 0.5,
+          "recall": 0.8
+        },
+        "rankScore": {
+          "ndcg8": 0.8062,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/redux/slices/calendarSlice/asyncthunk.ts",
+            "src/redux/slices/calendarSlice/CalendarSlice.ts",
+            "src/screens/calendarScreens/weekScreen/WeekScreen.tsx",
+            "src/axios/services/calendarService.ts",
+            "src/components/bottomSheets/successfullyAppointmentBottomSheet/SuccessfullyAppointmentBottomSheet.tsx",
+            "src/components/calendar/customCal;endar/CustomCalendar.tsx",
+            "src/components/calendar/weekTp/WeekTp.tsx",
+            "src/components/calendar/workersList/WorkersList.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 22,
+        "tokens": 698,
+        "latencyMs": 20.06
+      }
+    },
+    {
+      "taskId": "halper_blind_06_receipt_purchase_verification",
+      "split": "blind",
+      "category": "symptom_blind",
+      "codetraxis_context": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "relevantFilesCount": 8,
+        "fileScore": {
+          "matched": 0,
+          "retrievedCount": 8,
+          "expectedCount": 5,
+          "precision": 0,
+          "recall": 0
+        },
+        "rankScore": {
+          "ndcg8": 0,
+          "mrr": 0,
+          "firstCorrectRank": null,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/components/notification/notificationItem/NotificationItem.tsx",
+            "src/redux/Store.ts",
+            "src/redux/slices/notificationSlice/asyncthunk.ts",
+            "src/components/chat/audioMessageItem/constants/StaticData.ts",
+            "src/assets/icons/chat/PlayIcon.tsx",
+            "src/assets/icons/start/GoogleIcon.js",
+            "src/assets/icons/calendar/GoogleMeetIcon.tsx",
+            "src/assets/icons/settings/GoogleCalendarIcon.tsx"
+          ]
+        },
+        "fileScoreIncludingSymbolPaths": {
+          "matched": 0,
+          "retrievedCount": 11,
+          "expectedCount": 5,
+          "precision": 0,
+          "recall": 0
+        },
+        "symbolScore": {
+          "matched": 0,
+          "retrievedCount": 11,
+          "expectedCount": 5,
+          "precision": 0,
+          "recall": 0
+        },
+        "returnedItems": 33,
+        "contextEstimatedTokens": 1964,
+        "tokens": 2515,
+        "latencyMs": 81.73
+      },
+      "codetraxis_multi": {
+        "ok": true,
+        "emptyRelevantFiles": false,
+        "fileScore": {
+          "matched": 2,
+          "retrievedCount": 17,
+          "expectedCount": 5,
+          "precision": 0.1176,
+          "recall": 0.4
+        },
+        "rankScore": {
+          "ndcg8": 0,
+          "mrr": 0,
+          "firstCorrectRank": null,
+          "returnedFilesCount": 17,
+          "returnedFiles": [
+            "src/components/notification/notificationItem/NotificationItem.tsx",
+            "src/redux/Store.ts",
+            "src/redux/slices/notificationSlice/asyncthunk.ts",
+            "src/components/chat/audioMessageItem/constants/StaticData.ts",
+            "src/assets/icons/chat/PlayIcon.tsx",
+            "src/assets/icons/start/GoogleIcon.js",
+            "src/assets/icons/calendar/GoogleMeetIcon.tsx",
+            "src/assets/icons/settings/GoogleCalendarIcon.tsx"
+          ]
+        },
+        "symbolScore": {
+          "matched": 2,
+          "retrievedCount": 18,
+          "expectedCount": 5,
+          "precision": 0.1111,
+          "recall": 0.4
+        },
+        "graphCallerPrecision": 0.5,
+        "graphCallerRecall": 1,
+        "returnedItems": 52,
+        "tokens": 4422,
+        "latencyMs": 245.72
+      },
+      "task_wording_rg": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "Completing|mobile|store|Google|Play|plan|purchase|pro",
+        "fileScore": {
+          "matched": 5,
+          "retrievedCount": 563,
+          "expectedCount": 5,
+          "precision": 0.0089,
+          "recall": 1
+        },
+        "symbolScore": null,
+        "returnedItems": 4710,
+        "tokens": 148462,
+        "latencyMs": 24.62
+      },
+      "task_wording_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "Completing|mobile|store|Google|Play|plan|purchase|pro",
+        "fileScore": {
+          "matched": 1,
+          "retrievedCount": 8,
+          "expectedCount": 5,
+          "precision": 0.125,
+          "recall": 0.2
+        },
+        "rankScore": {
+          "ndcg8": 0.3392,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 8,
+          "returnedFiles": [
+            "src/screens/finance/essentialPlanScreen/EssentialPlanScreen.tsx",
+            "src/screens/profileScreens/bioScreenSettings/output.json",
+            "src/screens/rentSellScreens/rentScreen/output.json",
+            "src/screens/rentSellScreens/sellScreen/output.json",
+            "src/screens/rentSellScreens/sellScreen/SellScreen.tsx",
+            "src/screens/rentSellScreens/rentScreen/RentScreen.tsx",
+            "src/components/bottomSheets/cityBottomSheet/output_final.json",
+            "src/screens/profileScreens/dealerships/vehicleDetails/VehicleDetails.tsx"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 69,
+        "tokens": 1980,
+        "latencyMs": 24.62
+      },
+      "oracle_rg_upper_bound": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "postValidateReceipt|postGoogleReceipt",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 3,
+          "expectedCount": 5,
+          "precision": 1,
+          "recall": 0.6
+        },
+        "symbolScore": null,
+        "returnedItems": 10,
+        "tokens": 247,
+        "latencyMs": 21.03
+      },
+      "oracle_rg_top8": {
+        "ok": true,
+        "toolUsed": "ripgrep",
+        "pattern": "postValidateReceipt|postGoogleReceipt",
+        "fileScore": {
+          "matched": 3,
+          "retrievedCount": 3,
+          "expectedCount": 5,
+          "precision": 1,
+          "recall": 0.6
+        },
+        "rankScore": {
+          "ndcg8": 0.7227,
+          "mrr": 1,
+          "firstCorrectRank": 1,
+          "returnedFilesCount": 3,
+          "returnedFiles": [
+            "src/axios/services/paymentService.ts",
+            "src/screens/finance/essentialPlanScreen/EssentialPlanScreen.tsx",
+            "src/axios/endpints/payment.ts"
+          ]
+        },
+        "symbolScore": null,
+        "returnedItems": 10,
+        "tokens": 247,
+        "latencyMs": 21.03
+      }
+    }
+  ]
+}
