@@ -227,6 +227,7 @@ export interface ContextPack {
     isExact: boolean;
   };
   budgetUsed: ResolvedContextBudget;
+  relevantFiles?: import("./relevantFiles").DerivedRelevantFile[];
   units: ContextUnitEntry[];
   relationships: ContextRelationshipEntry[];
   excerpts: SourceExcerptEntry[];

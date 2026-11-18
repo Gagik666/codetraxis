@@ -55,6 +55,7 @@ import {
   type TokenCounter,
 } from "./knowledgeTypes";
 import { readVerifiedRedactedExcerpt } from "./sourceExcerptReader";
+import { deriveRelevantFiles, MAX_RELEVANT_FILES } from "./relevantFiles";
 import { ApproxCharTokenCounter, normalizeSearchQuery } from "./tokenizer";
 import { isSensitivePath } from "../../security/secretRedactor";
 
@@ -1135,6 +1136,36 @@ export class ProjectKnowledgeService {
     const maxUnitBudget = Math.max(120, Math.floor(budget.maxTokens * 0.45));
     const maxRelBudget = Math.max(160, Math.floor(budget.maxTokens * 0.65));
 
+    // Derive relevantFiles from the full ranked non-sensitive candidate set BEFORE token-budget
+    // trimming so budget limits excerpts/unit summaries without dropping ranked files (Class 2b).
+    const nonSensitiveCandidates = candidates.filter((cand) => {
+      const meta = safeJsonParse(cand.unit.metadataJson);
+      return !isSensitivePath(
+        cand.unit.relativePath ?? "",
+        typeof meta.artifactKind === "string" ? meta.artifactKind : null
+      );
+    });
+    const preBudgetRelevantFiles = deriveRelevantFiles(
+      nonSensitiveCandidates.map((c) => ({
+        unitType: c.unit.unitType,
+        fileId: c.unit.fileId,
+        relativePath: c.unit.relativePath,
+        relevanceScore: c.relevanceScore,
+        relevanceReasons: c.relevanceReasons,
+        summaryText: c.unit.summaryText,
+      })),
+      nonSensitiveCandidates
+        .filter((c) => c.unit.unitType === "symbol")
+        .map((c) => ({
+          unitType: c.unit.unitType,
+          fileId: c.unit.fileId,
+          relativePath: c.unit.relativePath,
+          relevanceScore: c.relevanceScore,
+        })),
+      [],
+      MAX_RELEVANT_FILES
+    );
+
     // Step 1: Select prioritized Knowledge Units within count & reserved unit budget limits
     for (const cand of candidates) {
       if (signal?.aborted) break;
@@ -1463,6 +1494,7 @@ export class ProjectKnowledgeService {
         isExact: counter.isExact,
       },
       budgetUsed: budget,
+      relevantFiles: preBudgetRelevantFiles,
       units,
       relationships,
       excerpts,
