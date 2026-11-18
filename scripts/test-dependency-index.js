@@ -517,12 +517,245 @@ async function testRecoveryCancellationAndLifecycle(dataDir) {
   console.log("OK");
 }
 
+async function testCompoundExtensionSpecifierResolution(dataDir) {
+  process.stdout.write("4. Testing recognized-extension resolution for compound stems (.slice, .selectors, .styles, v2.client)... ");
+  const projectRoot = makeTempDir("compound-exts");
+  try {
+    writeFileSyncEnsure(
+      path.join(projectRoot, "tsconfig.json"),
+      JSON.stringify({ compilerOptions: { target: "ES2020", module: "ESNext", jsx: "react-jsx" } })
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/feature/domain.slice.ts"),
+      `export const sliceValue = 1;\n`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/feature/domain.selectors.ts"),
+      `export const selectDomainValue = () => 1;\n`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/feature/panel.styles.tsx"),
+      `export const panelStyles = {};\n`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/v2.client/index.ts"),
+      `export const clientReady = true;\n`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/feature/meta.json"),
+      `{"ok":true}\n`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/feature/theme.css"),
+      `.box { color: red; }\n`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/feature/literal.custom"),
+      `raw custom content\n`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/feature/entry.ts"),
+      `import { sliceValue } from "./domain.slice";
+import { selectDomainValue } from "./domain.selectors";
+import { panelStyles } from "./panel.styles";
+import { clientReady } from "../v2.client";
+import meta from "./meta.json";
+import "./theme.css";
+import "./literal.custom";
+import "./missing.slice";
+export const combined = { sliceValue, selectDomainValue, panelStyles, clientReady, meta };
+`
+    );
+
+    const mgr = new IndexPipelineManager({ dataDir });
+    mgr.registerStages(makeAllStages());
+    await mgr.startProjectIndexing(projectRoot, { revision: 1 });
+    await mgr.waitForProjectIdle(projectRoot);
+
+    const entryFile = await core.getFileByPath(projectRoot, "src/feature/entry.ts");
+    const deps = await core.getFileDependencies(projectRoot, entryFile.fileId, {
+      includeTypeOnly: true,
+      limit: 50,
+    });
+    const bySpec = new Map(deps.map((d) => [d.sourceSpecifier, d]));
+
+    const expectResolved = async (spec, expectedRel) => {
+      const d = bySpec.get(spec);
+      assert.ok(d, `Expected dep for ${spec}`);
+      assert.equal(d.resolutionStatus, "resolved_internal", `Expected ${spec} to be resolved_internal, got ${d.resolutionStatus} (${d.diagnostic})`);
+      const target = await core.getFileByPath(projectRoot, expectedRel);
+      assert.equal(d.targetFileId, target?.fileId);
+    };
+
+    await expectResolved("./domain.slice", "src/feature/domain.slice.ts");
+    await expectResolved("./domain.selectors", "src/feature/domain.selectors.ts");
+    await expectResolved("./panel.styles", "src/feature/panel.styles.tsx");
+    await expectResolved("../v2.client", "src/v2.client/index.ts");
+    await expectResolved("./meta.json", "src/feature/meta.json");
+    await expectResolved("./theme.css", "src/feature/theme.css");
+    await expectResolved("./literal.custom", "src/feature/literal.custom");
+
+    const missing = bySpec.get("./missing.slice");
+    assert.equal(missing?.resolutionStatus, "unresolved");
+
+    await mgr.shutdownPipeline();
+  } finally {
+    rmSafe(projectRoot);
+  }
+  console.log("OK");
+}
+
+async function testResolverV2UpgradeSafety() {
+  process.stdout.write(
+    "5. Testing Module Resolver v2 upgrade safety on copied v1 SQLite database (stale detection, compound re-resolution, zero upstream re-index)... "
+  );
+  const projectRoot = makeTempDir("v2-upgrade-proj");
+  const dataDirV1 = makeTempDir("v2-upgrade-db-v1");
+  const dataDirV2 = makeTempDir("v2-upgrade-db-v2");
+  rmSafe(dataDirV2);
+
+  try {
+    writeFileSyncEnsure(
+      path.join(projectRoot, "tsconfig.json"),
+      JSON.stringify({ compilerOptions: { target: "ES2020", module: "ESNext" } })
+    );
+    writeFileSyncEnsure(path.join(projectRoot, "README.md"), "# Sample\n");
+    writeFileSyncEnsure(path.join(projectRoot, "src/feature/alpha.ts"), `export const alpha = 1;\n`);
+    writeFileSyncEnsure(path.join(projectRoot, "src/feature/beta.ts"), `import { alpha } from "./alpha";\nexport const beta = alpha + 1;\n`);
+    writeFileSyncEnsure(path.join(projectRoot, "src/feature/domain.slice.ts"), `export const sliceVal = 1;\n`);
+    writeFileSyncEnsure(path.join(projectRoot, "src/feature/domain.selectors.ts"), `export const selectVal = () => 2;\n`);
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/feature/entry.ts"),
+      `import { alpha } from "./alpha";\nimport { sliceVal } from "./domain.slice";\nimport { selectVal } from "./domain.selectors";\nexport const out = alpha + sliceVal + selectVal();\n`
+    );
+
+    // 1. Index project in DB v1 under resolverVersion = 1
+    const mgrV1 = new IndexPipelineManager({ dataDir: dataDirV1 });
+    mgrV1.registerStages(makeAllStages({ depStage: createDependencyIndexStage({ resolverVersion: 1 }) }));
+    await mgrV1.startProjectIndexing(projectRoot, { revision: 1 });
+    await mgrV1.waitForProjectIdle(projectRoot);
+
+    // Simulate v1 unresolved compound-extension rows saved under resolverVersion = 1
+    const candsV1 = await core.listDependencyCandidatesCursor(projectRoot, { afterFileId: 0, limit: 100 });
+    const entryRec = await core.getFileByPath(projectRoot, "src/feature/entry.ts");
+    const entryCand = candsV1.find((c) => c.fileId === entryRec.fileId);
+    const oldEntryDeps = await core.getFileDependencies(projectRoot, entryRec.fileId, { includeTypeOnly: true, limit: 50 });
+    const simulatedV1Deps = oldEntryDeps.map((d) => {
+      const isCompound = d.sourceSpecifier.includes(".slice") || d.sourceSpecifier.includes(".selectors");
+      return {
+        dependencyId: d.dependencyId,
+        dependencyKind: d.dependencyKind,
+        sourceSpecifier: d.sourceSpecifier,
+        targetFileId: isCompound ? undefined : d.targetFileId ?? undefined,
+        importedName: d.importedName ?? undefined,
+        localName: d.localName ?? undefined,
+        sourceExportName: d.sourceExportName ?? undefined,
+        isTypeOnly: d.isTypeOnly,
+        resolutionMode: d.resolutionMode,
+        resolutionStatus: isCompound ? "unresolved" : d.resolutionStatus,
+        diagnostic: isCompound ? "simulated_v1_unresolved_compound_stem" : d.diagnostic ?? undefined,
+        startOffset: d.startOffset ?? 0,
+        endOffset: d.endOffset ?? 0,
+        startLine: d.startLine ?? 1,
+        startColumn: d.startColumn ?? 0,
+        endLine: d.endLine ?? 1,
+        endColumn: d.endColumn ?? 0,
+        candidatePaths: d.candidatePaths ?? [],
+      };
+    });
+    await core.replaceFileDependenciesBatch(projectRoot, [
+      {
+        fileId: entryRec.fileId,
+        symbolInputFingerprint: entryCand.symbolInputFingerprint,
+        configFingerprint: entryCand.indexedConfigFingerprint,
+        resolverVersion: 1,
+        inputFingerprint: "v1-simulated-fp",
+        dependencies: simulatedV1Deps,
+      },
+    ]);
+    await mgrV1.shutdownPipeline();
+    await core.closeAllProjectStorages();
+
+    // 2. Copy the v1 SQLite database directory cleanly to dataDirV2 and open with updated resolver v2
+    fs.cpSync(dataDirV1, dataDirV2, { recursive: true });
+
+    let parseResV2 = null;
+    let symResV2 = null;
+    let depResV2 = null;
+    const rawParse = createSourceParsingStage();
+    const rawSym = createSymbolIndexStage();
+    const rawDep = createDependencyIndexStage();
+    const mgrV2 = new IndexPipelineManager({ dataDir: dataDirV2 });
+    mgrV2.registerStages(
+      makeAllStages({
+        parseStage: { ...rawParse, execute: async (c) => { parseResV2 = await rawParse.execute(c); return parseResV2; } },
+        symStage: { ...rawSym, execute: async (c) => { symResV2 = await rawSym.execute(c); return symResV2; } },
+        depStage: { ...rawDep, execute: async (c) => { depResV2 = await rawDep.execute(c); return depResV2; } },
+      })
+    );
+    await core.openProjectStorage(projectRoot, { dataDir: dataDirV2 });
+    const preUpgradeCands = await core.listDependencyCandidatesCursor(projectRoot, { afterFileId: 0, limit: 100 });
+    assert.equal(preUpgradeCands.find((c) => c.fileId === entryRec.fileId)?.indexedResolverVersion, 1);
+    const preUpgradeDeps = await core.getFileDependencies(projectRoot, entryRec.fileId, { includeTypeOnly: true, limit: 50 });
+    assert.equal(
+      preUpgradeDeps.filter((d) => d.resolutionStatus === "unresolved").length,
+      2,
+      "Copied v1 database must contain stale unresolved compound dependencies before upgrade"
+    );
+    await mgrV2.startProjectIndexing(projectRoot, { revision: 1 });
+    await mgrV2.waitForProjectIdle(projectRoot);
+
+    // Verify zero unnecessary upstream re-indexing (source-parsing & symbol-index reuse all files without re-parsing!)
+    assert.equal(parseResV2?.metrics?.reusedCached >= 5, true, `Expected all source files reused on v2 upgrade, got ${JSON.stringify(parseResV2?.metrics)}`);
+    assert.equal(parseResV2?.metrics?.parsedOk ?? 0, 0);
+    assert.equal(symResV2?.metrics?.filesExtracted ?? -1, 0, `Expected 0 files re-extracted on v2 upgrade, got ${JSON.stringify(symResV2?.metrics)}`);
+    assert.equal(symResV2?.metrics?.filesReused >= 5, true);
+    assert.ok((depResV2?.metrics?.filesResolved ?? 0) >= 5, `Expected stale v1 dependency records to re-resolve, got ${JSON.stringify(depResV2?.metrics)}`);
+    assert.equal(JSON.parse(mgrV2.getStageStatus(projectRoot, DEPENDENCY_INDEX_STAGE_ID).checkpointMeta).resolverVersion, 2);
+
+    // Verify all candidates upgraded cleanly to resolverVersion === 2
+    const candsV2 = await core.listDependencyCandidatesCursor(projectRoot, { afterFileId: 0, limit: 100 });
+    for (const c of candsV2) {
+      if (c.parseStatus === "completed" && c.symbolInputFingerprint) {
+        assert.equal(c.indexedResolverVersion, 2, `Expected ${c.relativePath} indexedResolverVersion === 2`);
+      }
+    }
+
+    // Verify compound extension specifiers re-resolved accurately and beta/README stayed intact
+    const entryDepsV2 = await core.getFileDependencies(projectRoot, entryRec.fileId, { includeTypeOnly: true, limit: 50 });
+    const bySpec = new Map(entryDepsV2.map((d) => [d.sourceSpecifier, d]));
+    const sliceRec = await core.getFileByPath(projectRoot, "src/feature/domain.slice.ts");
+    const selRec = await core.getFileByPath(projectRoot, "src/feature/domain.selectors.ts");
+    assert.equal(bySpec.get("./domain.slice")?.resolutionStatus, "resolved_internal");
+    assert.equal(bySpec.get("./domain.slice")?.targetFileId, sliceRec.fileId);
+    assert.equal(bySpec.get("./domain.selectors")?.resolutionStatus, "resolved_internal");
+    assert.equal(bySpec.get("./domain.selectors")?.targetFileId, selRec.fileId);
+    assert.equal(entryDepsV2.length, 3);
+    assert.equal(entryDepsV2.every((d) => d.resolutionStatus === "resolved_internal"), true);
+
+    const betaRec = await core.getFileByPath(projectRoot, "src/feature/beta.ts");
+    const betaDepsV2 = await core.getFileDependencies(projectRoot, betaRec.fileId, { includeTypeOnly: true, limit: 50 });
+    assert.equal(betaDepsV2.length, 1);
+    assert.equal(betaDepsV2[0].resolutionStatus, "resolved_internal");
+
+    await mgrV2.shutdownPipeline();
+  } finally {
+    await core.closeAllProjectStorages().catch(() => {});
+    rmSafe(projectRoot);
+    rmSafe(dataDirV1);
+    rmSafe(dataDirV2);
+  }
+  console.log("OK");
+}
+
 async function main() {
   const dataDir = makeTempDir("appdata");
   try {
     await testInternalResolutionConfigAndDynamic(dataDir);
     await testIncrementalCandidateResolutionAndConfigUpdates(dataDir);
     await testRecoveryCancellationAndLifecycle(dataDir);
+    await testCompoundExtensionSpecifierResolution(dataDir);
+    await testResolverV2UpgradeSafety();
     console.log("\nALL PHASE 5.7 DEPENDENCY INDEX TESTS PASSED!");
   } finally {
     await core.closeAllProjectStorages().catch(() => {});

@@ -17,7 +17,7 @@ import type {
   TsPathMapping,
 } from "./configLoader";
 
-export const MODULE_RESOLVER_VERSION = 1;
+export const MODULE_RESOLVER_VERSION = 2;
 const MAX_CACHE_ENTRIES = 50_000;
 const MAX_PKG_MANIFEST_CACHE = 2_000;
 
@@ -25,6 +25,37 @@ const BUILTIN_MODULE_SET = new Set<string>(builtinModules);
 
 const TS_EXTENSIONS = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".d.ts", ".json"];
 const JS_EXTENSIONS = [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".json"];
+const RECOGNIZED_SPECIFIER_EXTENSIONS = new Set<string>([
+  ".ts",
+  ".tsx",
+  ".mts",
+  ".cts",
+  ".d.ts",
+  ".d.mts",
+  ".d.cts",
+  ".js",
+  ".jsx",
+  ".mjs",
+  ".cjs",
+  ".json",
+  ".json5",
+  ".wasm",
+  ".node",
+  ".css",
+  ".scss",
+  ".sass",
+  ".less",
+  ".svg",
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".gif",
+  ".webp",
+  ".ttf",
+  ".otf",
+  ".woff",
+  ".woff2",
+]);
 
 export interface FileInventoryIndex {
   byRelPath: Map<string, StoredFileRecord>;
@@ -807,7 +838,7 @@ export class ProjectModuleResolver {
     const ext = path.posix.extname(baseRelPath).toLowerCase();
     const exts = mode === "js_esm" || mode === "js_cjs" ? JS_EXTENSIONS : TS_EXTENSIONS;
 
-    if (ext) {
+    if (ext && RECOGNIZED_SPECIFIER_EXTENSIONS.has(ext)) {
       candidates.push(baseRelPath);
       // TS ESM / Bundler allows `./foo.js` -> `./foo.ts` / `./foo.tsx`, `.mjs` -> `.mts`, `.cjs` -> `.cts`
       if (mode === "ts_nodenext" || mode === "ts_bundler") {
@@ -823,6 +854,12 @@ export class ProjectModuleResolver {
         }
       }
       return candidates;
+    }
+
+    // Compound non-terminal suffixes (e.g. `./domain.slice`, `./view.styles`) may match verbatim
+    // if a literal file exists, or probe standard code extensions and directory index files.
+    if (ext) {
+      candidates.push(baseRelPath);
     }
 
     for (const e of exts) {
