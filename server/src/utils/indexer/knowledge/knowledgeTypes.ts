@@ -39,7 +39,10 @@ export type RelevanceReason =
   | "related_directory"
   | "related_documentation"
   | "unresolved_dependency"
-  | "project_overview";
+  | "project_overview"
+  | "focus_path_anchor"
+  | "focus_symbol_anchor"
+  | "ambiguous";
 
 export interface TokenCounter {
   readonly name: string;
@@ -99,6 +102,7 @@ export interface KnowledgeSearchCandidate {
   relevanceScore: number;
   relevanceReasons: RelevanceReason[];
   scoreBreakdown: KnowledgeScoreBreakdown;
+  isAnchor?: boolean;
 }
 
 export interface KnowledgeSearchResult {
@@ -113,6 +117,8 @@ export interface KnowledgeSearchResult {
 }
 
 export interface ContextBudgetOptions {
+  focusPaths?: string[];
+  focusSymbols?: string[];
   maxTokens?: number;
   maxFiles?: number;
   maxSymbols?: number;

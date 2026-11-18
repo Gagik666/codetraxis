@@ -823,11 +823,143 @@ async function testExpiredServerCredential() {
   }
 }
 
+async function testFocusAnchorsBehavior() {
+  const tmp = makeTempDir("b2-anchors");
+  const dataDir = path.join(tmp, "data");
+  const runtimeDir = path.join(tmp, "runtime");
+  const projectRoot = path.join(tmp, "project");
+
+  writeFileSyncEnsure(
+    path.join(projectRoot, "src/core/engine.ts"),
+    "export function startEngine(mode: string): string {\n  return `engine:${mode}`;\n}\n"
+  );
+  writeFileSyncEnsure(
+    path.join(projectRoot, "src/routes/router.ts"),
+    "export function registerRoutes(): number {\n  return 42;\n}\n"
+  );
+  writeFileSyncEnsure(
+    path.join(projectRoot, "src/handlers/alpha.ts"),
+    "export function dispatchAction(id: string): string {\n  return `alpha:${id}`;\n}\n"
+  );
+  writeFileSyncEnsure(
+    path.join(projectRoot, "src/handlers/beta.ts"),
+    "export function dispatchAction(id: string): string {\n  return `beta:${id}`;\n}\n"
+  );
+  writeFileSyncEnsure(
+    path.join(projectRoot, "src/handlers/gamma.ts"),
+    "export function dispatchAction(id: string): string {\n  return `gamma:${id}`;\n}\n"
+  );
+
+  const lifecycle = new ProjectLifecycleController();
+  const managed = await lifecycle.openProject(projectRoot, undefined, { dataDir });
+  await managed.startupPromise;
+  const status = await waitForProjectIndexed(lifecycle, projectRoot);
+  const projectId = status.projectId;
+
+  const app = express();
+  const httpServer = http.createServer(app);
+  await new Promise((resolve) => httpServer.listen(0, "127.0.0.1", resolve));
+  const port = httpServer.address().port;
+
+  const securityConfig = initializeLocalApiSecurity({
+    port,
+    writeRuntimeFile: true,
+    runtimeDir,
+    projectIds: [projectId],
+    rateLimitWindowMs: 10_000,
+    rateLimitMaxRequests: 100,
+  });
+  const skillsHandle = createSkillsHttpRouter({ lifecycle, securityConfig });
+  app.use(LOCAL_API_PREFIX, skillsHandle.router);
+  const baseUrl = `http://127.0.0.1:${port}${LOCAL_API_PREFIX}`;
+  const headers = {
+    Authorization: `Bearer ${securityConfig.token}`,
+    "Content-Type": "application/json",
+  };
+
+  try {
+    // 1. Unrelated lexical query + focusPaths + ambiguous focusSymbol + missing targets
+    const res1 = await fetch(`${baseUrl}/context`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        projectId,
+        query: "completely_unrelated_zz_token",
+        focusPaths: ["src/core/engine.ts", "src/does/not/exist.ts"],
+        focusSymbols: ["dispatchAction", "MissingSym"],
+        maxTokens: 4000,
+      }),
+    });
+    assert.equal(res1.status, 200);
+    const body1 = await res1.json();
+    const pack1 = body1.contextPack;
+
+    // Pinned focusPath must appear in units and excerpts even when lexical query fails to match
+    assert.ok(
+      pack1.units.some((u) => u.relativePath === "src/core/engine.ts" && u.relevanceReasons.includes("focus_path_anchor")),
+      "focusPath must resolve as hard anchor in units"
+    );
+    assert.ok(
+      pack1.excerpts.some((e) => e.relativePath === "src/core/engine.ts"),
+      "focusPath must appear in excerpts"
+    );
+
+    // Ambiguous focusSymbol must be capped at 2 and marked "ambiguous"
+    const anchoredDispatch = pack1.units.filter(
+      (u) => u.unitType === "symbol" && u.title === "dispatchAction"
+    );
+    assert.equal(anchoredDispatch.length, 2, "Ambiguous focusSymbol must pin at most 2 matches");
+    assert.ok(
+      anchoredDispatch.every(
+        (u) => u.relevanceReasons.includes("focus_symbol_anchor") && u.relevanceReasons.includes("ambiguous")
+      ),
+      "Pinned ambiguous focusSymbol must carry focus_symbol_anchor and ambiguous reasons"
+    );
+    assert.ok(
+      pack1.warnings.includes("focus_symbol_ambiguous:dispatchAction:3"),
+      "Ambiguous focusSymbol must emit explicit count warning"
+    );
+    assert.ok(pack1.warnings.includes("focus_path_not_found:src/does/not/exist.ts"));
+    assert.ok(pack1.warnings.includes("focus_symbol_not_found:MissingSym"));
+
+    // 2. Anchor budget share cap (maxFiles=3 -> floor(3*0.5)=1 file anchor) & strict maxTokens ceiling (400)
+    const res2 = await fetch(`${baseUrl}/context`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        projectId,
+        query: "engine",
+        focusPaths: ["src/core/engine.ts", "src/routes/router.ts"],
+        focusSymbols: ["startEngine", "registerRoutes"],
+        maxFiles: 3,
+        maxTokens: 400,
+      }),
+    });
+    assert.equal(res2.status, 200);
+    const body2 = await res2.json();
+    const pack2 = body2.contextPack;
+    assert.ok(pack2.estimatedTokenCount <= pack2.tokenBudget, "Anchors must never exceed tokenBudget");
+    assert.ok(
+      pack2.warnings.some((w) => w.startsWith("focus_anchor_limit_reached:")),
+      "Exceeding 50% anchor budget share must emit focus_anchor_limit_reached warning"
+    );
+
+    console.log("[PASS] Hard focusPath/focusSymbol anchors, ambiguity cap, warnings & budget enforcement");
+  } finally {
+    await skillsHandle.close();
+    await managed.close().catch(() => {});
+    await lifecycle.shutdown().catch(() => {});
+    await new Promise((resolve) => httpServer.close(resolve));
+    rmSafe(tmp);
+  }
+}
+
 async function main() {
   console.log("=== Phase 8R CodeTraxis Agent Skills & Local API Test Suite ===");
   await testSkillFormatGenerationAndInstallation();
   await testLocalApiSecurityCliAndIntegration();
   await testExpiredServerCredential();
+  await testFocusAnchorsBehavior();
   console.log("=== ALL PHASE 8R SKILLS & LOCAL API TESTS PASSED ===");
 }
 

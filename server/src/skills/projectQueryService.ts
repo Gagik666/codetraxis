@@ -732,17 +732,14 @@ export class ProjectQueryService {
     for (const fp of options.focusPaths ?? []) {
       validatedFocusPaths.push(normalizeAndValidateRelativePath(resolved.canonicalRoot, fp));
     }
-
-    const queryParts = [options.query.trim()];
-    if (validatedFocusPaths.length > 0) {
-      queryParts.push(...validatedFocusPaths);
-    }
-    if (options.focusSymbols && options.focusSymbols.length > 0) {
-      queryParts.push(...options.focusSymbols.map((s) => s.trim()).filter(Boolean));
-    }
+    const cleanFocusSymbols = (options.focusSymbols ?? [])
+      .map((s) => s.trim())
+      .filter(Boolean);
 
     const svc = this.lifecycle.getKnowledgeService(resolved.canonicalRoot);
-    const pack = await svc.buildProjectContext(queryParts.join(" "), {
+    const pack = await svc.buildProjectContext(options.query.trim(), {
+      focusPaths: validatedFocusPaths,
+      focusSymbols: cleanFocusSymbols,
       maxTokens: options.maxTokens ?? 4000,
       maxFiles: options.maxFiles,
       maxSymbols: options.maxSymbols,
@@ -756,7 +753,7 @@ export class ProjectQueryService {
     return {
       project: resolved.summary,
       focusPaths: validatedFocusPaths,
-      focusSymbols: options.focusSymbols ?? [],
+      focusSymbols: cleanFocusSymbols,
       contextPack: sanitizeContextPack(pack as unknown as Record<string, unknown>),
     };
   }

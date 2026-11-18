@@ -1,4 +1,5 @@
 import {
+  findSymbolsByName,
   getGraphEdges,
   getGraphNeighborhood,
   getGraphNode,
@@ -55,6 +56,18 @@ import {
 import { readVerifiedRedactedExcerpt } from "./sourceExcerptReader";
 import { ApproxCharTokenCounter, normalizeSearchQuery } from "./tokenizer";
 import { isSensitivePath } from "../../security/secretRedactor";
+
+// Fixed anchor limits for Commit b2 (locked prior to eval):
+// - Anchors can claim at most 50% of maxFiles / maxSymbols slots (>=1) so general
+//   query results always retain half the structural budget.
+// - Ambiguous focusSymbol names pin at most 2 highest-ranked matches and carry "ambiguous".
+const MAX_ANCHOR_FILE_SHARE = 0.5;
+const MAX_ANCHOR_SYMBOL_SHARE = 0.5;
+const MAX_AMBIGUOUS_PER_FOCUS_SYMBOL = 2;
+const ANCHOR_FILE_SCORE = 300;
+const ANCHOR_SYMBOL_SCORE = 310;
+const ANCHOR_AMBIGUOUS_SYMBOL_SCORE = 260;
+const ANCHOR_DECLARING_FILE_SCORE = 240;
 
 function clamp(n: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, Math.trunc(n)));
@@ -500,6 +513,182 @@ export class ProjectKnowledgeService {
     return result;
   }
 
+  private async resolveFocusAnchors(
+    focusPaths: string[],
+    focusSymbols: string[],
+    budget: ResolvedContextBudget,
+    unitTypes?: ContextBudgetOptions["unitTypes"],
+    signal?: AbortSignal
+  ): Promise<{ anchors: KnowledgeSearchCandidate[]; warnings: string[] }> {
+    const anchors: KnowledgeSearchCandidate[] = [];
+    const warnings: string[] = [];
+    const seenEntities = new Set<string>();
+
+    const maxFileAnchors = Math.max(1, Math.floor(budget.maxFiles * MAX_ANCHOR_FILE_SHARE));
+    const maxSymbolAnchors = Math.max(1, Math.floor(budget.maxSymbols * MAX_ANCHOR_SYMBOL_SHARE));
+    let pinnedFiles = 0;
+    let pinnedSymbols = 0;
+
+    const unitTypeAllowed = (unitType: StoredKnowledgeUnitRecord["unitType"]) =>
+      !unitTypes || unitTypes.length === 0 || unitTypes.includes(unitType);
+
+    const pushAnchor = (
+      unit: StoredKnowledgeUnitRecord,
+      relevanceScore: number,
+      reasons: RelevanceReason[],
+      structuralScore: number
+    ): boolean => {
+      if (isSensitivePath(unit.relativePath ?? "")) return false;
+      if (!unitTypeAllowed(unit.unitType)) return false;
+      const key = `${unit.entityType}:${unit.entityId}`;
+      if (seenEntities.has(key)) return false;
+      seenEntities.add(key);
+      anchors.push({
+        unit,
+        relevanceScore,
+        relevanceReasons: reasons,
+        scoreBreakdown: {
+          exactScore: relevanceScore,
+          lexicalScore: 0,
+          structuralScore,
+          kindWeight: 20,
+        },
+        isAnchor: true,
+      });
+      return true;
+    };
+
+    const uniqueFocusPaths = Array.from(
+      new Set(focusPaths.map((p) => p.trim()).filter(Boolean))
+    );
+    for (const fp of uniqueFocusPaths) {
+      if (signal?.aborted) break;
+      if (isSensitivePath(fp)) {
+        warnings.push(`excluded_sensitive_file:${fp}`);
+        continue;
+      }
+      const fileRec = await getFileByPath(this.projectRoot, fp);
+      if (!fileRec) {
+        warnings.push(`focus_path_not_found:${fp}`);
+        continue;
+      }
+      if (pinnedFiles >= maxFileAnchors) {
+        warnings.push(`focus_anchor_limit_reached:file:${fp}`);
+        continue;
+      }
+      const fileUnits = await getKnowledgeUnitsByEntity(
+        this.projectRoot,
+        "file",
+        String(fileRec.fileId)
+      );
+      const primary = fileUnits.find((u) => u.unitType === "file") ?? fileUnits[0];
+      if (!primary) {
+        warnings.push(`focus_path_not_found:${fp}`);
+        continue;
+      }
+      if (
+        pushAnchor(
+          primary,
+          ANCHOR_FILE_SCORE,
+          ["focus_path_anchor", "exact_relative_path"],
+          100
+        )
+      ) {
+        pinnedFiles++;
+      }
+    }
+
+    const uniqueFocusSymbols = Array.from(
+      new Set(focusSymbols.map((s) => s.trim()).filter(Boolean))
+    );
+    for (const fsym of uniqueFocusSymbols) {
+      if (signal?.aborted) break;
+      let matches = await findSymbolsByName(this.projectRoot, {
+        name: fsym,
+        exact: true,
+        limit: 10,
+      });
+      if (matches.length === 0) {
+        matches = await findSymbolsByName(this.projectRoot, {
+          name: fsym,
+          exact: false,
+          limit: 10,
+        });
+      }
+
+      const resolvedUnits: Array<{
+        symbolId: string;
+        fileId: number;
+        unit: StoredKnowledgeUnitRecord;
+      }> = [];
+      for (const m of matches) {
+        const symUnits = await getKnowledgeUnitsByEntity(
+          this.projectRoot,
+          "symbol",
+          m.symbolId
+        );
+        const symUnit = symUnits.find((u) => u.unitType === "symbol") ?? symUnits[0];
+        if (!symUnit || isSensitivePath(symUnit.relativePath ?? "")) continue;
+        resolvedUnits.push({
+          symbolId: m.symbolId,
+          fileId: m.fileId,
+          unit: symUnit,
+        });
+      }
+
+      if (resolvedUnits.length === 0) {
+        warnings.push(`focus_symbol_not_found:${fsym}`);
+        continue;
+      }
+
+      const isAmbiguous = resolvedUnits.length > 1;
+      if (isAmbiguous) {
+        warnings.push(`focus_symbol_ambiguous:${fsym}:${resolvedUnits.length}`);
+      }
+
+      const selected = resolvedUnits.slice(
+        0,
+        isAmbiguous ? MAX_AMBIGUOUS_PER_FOCUS_SYMBOL : 1
+      );
+      for (const item of selected) {
+        if (pinnedSymbols >= maxSymbolAnchors) {
+          warnings.push(`focus_anchor_limit_reached:symbol:${fsym}`);
+          break;
+        }
+        const reasons: RelevanceReason[] = isAmbiguous
+          ? ["focus_symbol_anchor", "ambiguous"]
+          : ["focus_symbol_anchor", "exact_symbol_name"];
+        const score = isAmbiguous ? ANCHOR_AMBIGUOUS_SYMBOL_SCORE : ANCHOR_SYMBOL_SCORE;
+        if (pushAnchor(item.unit, score, reasons, 90)) {
+          pinnedSymbols++;
+        }
+
+        if (pinnedFiles < maxFileAnchors) {
+          const declUnits = await getKnowledgeUnitsByEntity(
+            this.projectRoot,
+            "file",
+            String(item.fileId)
+          );
+          const declFileUnit =
+            declUnits.find((u) => u.unitType === "file") ?? declUnits[0];
+          if (
+            declFileUnit &&
+            pushAnchor(
+              declFileUnit,
+              ANCHOR_DECLARING_FILE_SCORE,
+              ["focus_symbol_anchor", "declaring_file"],
+              80
+            )
+          ) {
+            pinnedFiles++;
+          }
+        }
+      }
+    }
+
+    return { anchors, warnings };
+  }
+
   public async buildProjectContext(
     query: string,
     options: ContextBudgetOptions = {}
@@ -507,6 +696,8 @@ export class ProjectKnowledgeService {
     const started = performance.now();
     const norm = normalizeSearchQuery(query);
     const budget = resolveBudget(options);
+    const focusPaths = (options.focusPaths ?? []).map((p) => p.trim()).filter(Boolean);
+    const focusSymbols = (options.focusSymbols ?? []).map((s) => s.trim()).filter(Boolean);
     const counter: TokenCounter = options.tokenCounter ?? new ApproxCharTokenCounter();
     const { projectId, revisionKey, projectIndexRevision, graphRevision, storage } =
       await this.getStorageFacade();
@@ -516,6 +707,8 @@ export class ProjectKnowledgeService {
       revisionKey,
       v: CONTEXT_PACK_SCHEMA_VERSION,
       q: norm.normalizedText,
+      focusPaths,
+      focusSymbols,
       budget,
       unitTypes: options.unitTypes ?? null,
       counterName: counter.name,
@@ -527,14 +720,41 @@ export class ProjectKnowledgeService {
       }
     }
 
-    const searchRes = await this.searchProjectKnowledge(query, {
-      unitTypes: options.unitTypes,
-      limit: Math.min(80, budget.maxSymbols + budget.maxFiles + budget.maxDocExcerpts),
-      maxGraphDepth: Math.min(2, budget.maxGraphDepth),
-      includeGraphExpansion: budget.maxGraphDepth > 0,
-      includeDocumentation: budget.maxDocExcerpts > 0,
-      signal: options.signal,
-    });
+    const [anchorRes, searchRes] = await Promise.all([
+      focusPaths.length > 0 || focusSymbols.length > 0
+        ? this.resolveFocusAnchors(
+            focusPaths,
+            focusSymbols,
+            budget,
+            options.unitTypes,
+            options.signal
+          )
+        : Promise.resolve({ anchors: [], warnings: [] }),
+      this.searchProjectKnowledge(query, {
+        unitTypes: options.unitTypes,
+        limit: Math.min(80, budget.maxSymbols + budget.maxFiles + budget.maxDocExcerpts),
+        maxGraphDepth: Math.min(2, budget.maxGraphDepth),
+        includeGraphExpansion: budget.maxGraphDepth > 0,
+        includeDocumentation: budget.maxDocExcerpts > 0,
+        signal: options.signal,
+      }),
+    ]);
+
+    const mergedByEntity = new Map<string, KnowledgeSearchCandidate>();
+    for (const anchor of anchorRes.anchors) {
+      mergedByEntity.set(`${anchor.unit.entityType}:${anchor.unit.entityId}`, anchor);
+    }
+    for (const cand of searchRes.candidates) {
+      const key = `${cand.unit.entityType}:${cand.unit.entityId}`;
+      const existing = mergedByEntity.get(key);
+      if (!existing) {
+        mergedByEntity.set(key, cand);
+      } else {
+        existing.relevanceReasons = Array.from(
+          new Set([...existing.relevanceReasons, ...cand.relevanceReasons])
+        );
+      }
+    }
 
     return this.assembleContextPack({
       started,
@@ -546,7 +766,8 @@ export class ProjectKnowledgeService {
       budget,
       counter,
       storage,
-      candidates: searchRes.candidates,
+      candidates: Array.from(mergedByEntity.values()),
+      initialWarnings: anchorRes.warnings,
       cacheKey: options.tokenCounter ? null : cacheKey,
       signal: options.signal,
     });
@@ -740,6 +961,7 @@ export class ProjectKnowledgeService {
     counter: TokenCounter;
     storage: StageStorageFacade;
     candidates: KnowledgeSearchCandidate[];
+    initialWarnings?: string[];
     cacheKey: string | null;
     signal?: AbortSignal;
   }): Promise<ContextPack> {
@@ -754,6 +976,7 @@ export class ProjectKnowledgeService {
       counter,
       storage,
       candidates,
+      initialWarnings,
       cacheKey,
       signal,
     } = params;
@@ -763,7 +986,7 @@ export class ProjectKnowledgeService {
     const excerpts: SourceExcerptEntry[] = [];
     const citations: ContextCitation[] = [];
     const omittedItems: OmittedContextItem[] = [];
-    const warnings: string[] = [];
+    const warnings: string[] = [...(initialWarnings ?? [])];
     const seenEdgeIds = new Set<string>();
     const seenLineRangesByFile = new Map<number, Array<{ start: number; end: number }>>();
     const includedFileIds = new Set<number>();
@@ -816,7 +1039,19 @@ export class ProjectKnowledgeService {
       }
 
       const unitTokens = counter.countTokens(`${u.title}\n${u.summaryText}\n${u.relativePath ?? ""}`);
-      if (estimatedTokenCount + unitTokens > maxUnitBudget && units.length >= 1) {
+      if (cand.isAnchor) {
+        if (estimatedTokenCount + unitTokens > budget.maxTokens) {
+          warnings.push(`token_budget_exceeded_for_anchor:${u.relativePath ?? u.title}`);
+          omittedItems.push({
+            entityType: u.entityType,
+            entityId: u.entityId,
+            title: u.title,
+            relativePath: u.relativePath,
+            reason: "token_budget_exceeded_for_anchor",
+          });
+          continue;
+        }
+      } else if (estimatedTokenCount + unitTokens > maxUnitBudget && units.length >= 1) {
         omittedItems.push({
           entityType: u.entityType,
           entityId: u.entityId,
