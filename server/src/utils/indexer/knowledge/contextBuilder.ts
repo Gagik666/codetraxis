@@ -77,8 +77,7 @@ const ANCHOR_DECLARING_FILE_SCORE = 240;
 //   * non-exported symbol: 0.72
 //   * low-value structural kinds (parameter, property, enum_member): 0.55
 //   * type-only declarations (interface, type_alias): 0.85
-//   * value variables/constants (non-component/hook): 0.90
-//   * semanticRole component/custom_hook boost: 1.10
+//   * value variables/constants: 0.90
 const MAX_SYMBOL_DF_QUERY_NAMES = 200;
 const IDF_UNSCALED_DF_THRESHOLD = 2;
 const IDF_FLOOR = 0.25;
@@ -87,9 +86,8 @@ const NON_EXPORTED_MULTIPLIER = 0.72;
 const LOW_VALUE_KIND_MULTIPLIER = 0.55;
 const TYPE_DECL_KIND_MULTIPLIER = 0.85;
 const VARIABLE_KIND_MULTIPLIER = 0.9;
-const SEMANTIC_ROLE_BOOST_MULTIPLIER = 1.1;
 const MIN_COMBINED_SPECIFICITY_FACTOR = 0.15;
-const MAX_COMBINED_SPECIFICITY_FACTOR = 1.1;
+const MAX_COMBINED_SPECIFICITY_FACTOR = 1.0;
 
 function clampFloat(n: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, n));
@@ -116,14 +114,10 @@ function applySymbolSpecificityWeighting(
   const isExported = Boolean(meta.isExported);
   const exportMultiplier = isExported ? 1.0 : NON_EXPORTED_MULTIPLIER;
 
-  const semanticRole = typeof meta.semanticRole === "string" ? meta.semanticRole : "";
   const kind = typeof meta.kind === "string" ? meta.kind : "";
   let kindMultiplier = 1.0;
   let kindReason: RelevanceReason | null = null;
-  if (semanticRole === "component" || semanticRole === "custom_hook") {
-    kindMultiplier = SEMANTIC_ROLE_BOOST_MULTIPLIER;
-    kindReason = "semantic_role_boost";
-  } else if (kind === "parameter" || kind === "property" || kind === "enum_member") {
+  if (kind === "parameter" || kind === "property" || kind === "enum_member") {
     kindMultiplier = LOW_VALUE_KIND_MULTIPLIER;
     kindReason = "low_value_kind_downweight";
   } else if (kind === "interface" || kind === "type_alias") {
@@ -142,7 +136,7 @@ function applySymbolSpecificityWeighting(
 
   const reasons = new Set<RelevanceReason>(cand.relevanceReasons);
   reasons.add(`specificity:${combinedFactor.toFixed(2)}`);
-  if (!isExported) reasons.add("non_exported_downweight");
+  if (exportMultiplier < 1.0) reasons.add("non_exported_downweight");
   if (kindReason) reasons.add(kindReason);
 
   return {

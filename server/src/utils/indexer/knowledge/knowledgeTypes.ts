@@ -45,7 +45,6 @@ export type RelevanceReason =
   | "ambiguous"
   | "non_exported_downweight"
   | "low_value_kind_downweight"
-  | "semantic_role_boost"
   | `specificity:${string}`;
 
 export interface TokenCounter {
