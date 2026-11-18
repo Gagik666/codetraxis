@@ -1,0 +1,680 @@
+{
+  "benchmarkVersion": "phase81-halper-v3",
+  "targetWorkspace": "/Users/garik/Documents/MyFiles/Halper/updatedSdk",
+  "splitPolicy": {
+    "devCount": 12,
+    "holdoutCount": 6,
+    "blindCount": 6,
+    "holdoutIds": [
+      "halper_04_community_chat_post_flow",
+      "halper_07_401_token_refresh_flow",
+      "halper_10_consumers_check_payment",
+      "halper_12_consumers_calendar_state",
+      "halper_14_stripe_connect_flow",
+      "halper_17_impact_post_login"
+    ],
+    "blindIds": [
+      "halper_blind_01_ai_chat_feedback_reaction",
+      "halper_blind_02_paywall_blocks_ai_reply",
+      "halper_blind_03_voice_recording_upload_fail",
+      "halper_blind_04_expired_session_concurrent_logout",
+      "halper_blind_05_calendar_month_appointments_empty",
+      "halper_blind_06_receipt_purchase_verification"
+    ]
+  },
+  "tasks": [
+    {
+      "id": "halper_01_chat_halper_send_flow",
+      "split": "dev",
+      "category": "chat_send_flow",
+      "prompt": "Trace sending a message in Halper AI business chat from UI button send through Redux thunk, service call, endpoint, and reducer update",
+      "knowledgeQuery": "postMessagingHalperResponse",
+      "symbolQuery": "postMessagingHalperResponse",
+      "graphTargetSymbol": "postMessagingHalperResponse",
+      "grepPattern": "postMessagingHalperResponse(Thunk)?",
+      "expectedFiles": [
+        "src/screens/chat/smbChat1/SmbChat1.tsx",
+        "src/redux/slices/chatSlice/asyncthunk.ts",
+        "src/redux/slices/chatSlice/ChatSlice.ts",
+        "src/redux/slices/chatSlice/reducers.ts",
+        "src/axios/services/chatService.ts",
+        "src/axios/endpints/chatEndpoints.ts"
+      ],
+      "expectedSymbols": [
+        "SmbChat1",
+        "onSend",
+        "postMessagingHalperResponseThunk",
+        "postMessagingHalperResponse",
+        "chatEndpoints"
+      ],
+      "expectedDirectCallers": [
+        "src/redux/slices/chatSlice/asyncthunk.ts"
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "halper_02_origin_post_halper_response",
+      "split": "dev",
+      "category": "network_origin",
+      "prompt": "Find the origin and callers of POST /api/messaging/halper-response/",
+      "knowledgeQuery": "/api/messaging/halper-response/",
+      "symbolQuery": "postMessagingHalperResponse",
+      "graphTargetSymbol": "postMessagingHalperResponse",
+      "grepPattern": "/api/messaging/halper-response/|postMessagingHalperResponse",
+      "expectedFiles": [
+        "src/axios/endpints/chatEndpoints.ts",
+        "src/axios/services/chatService.ts",
+        "src/redux/slices/chatSlice/asyncthunk.ts",
+        "src/screens/chat/smbChat1/SmbChat1.tsx"
+      ],
+      "expectedSymbols": [
+        "chatEndpoints",
+        "postMessagingHalperResponse",
+        "postMessagingHalperResponseThunk",
+        "SmbChat1"
+      ],
+      "expectedDirectCallers": [
+        "src/redux/slices/chatSlice/asyncthunk.ts"
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "halper_03_inapp_chat_send_flow",
+      "split": "dev",
+      "category": "chat_send_flow",
+      "prompt": "Trace sending a text message in in-app client conversation chatMessages screen to inapp-text-message endpoint",
+      "knowledgeQuery": "postSendChatMessage",
+      "symbolQuery": "postSendChatMessage",
+      "graphTargetSymbol": "postSendChatMessage",
+      "grepPattern": "postSendChatMessage|inapp-text-message",
+      "expectedFiles": [
+        "src/screens/chat/chatMessages/ChatMessages.tsx",
+        "src/axios/services/chatService.ts",
+        "src/axios/endpints/chatEndpoints.ts"
+      ],
+      "expectedSymbols": [
+        "ChatMessages",
+        "onSendTextMessage",
+        "postSendChatMessage",
+        "chatEndpoints"
+      ],
+      "expectedDirectCallers": [
+        "src/screens/chat/chatMessages/ChatMessages.tsx"
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "halper_04_community_chat_post_flow",
+      "split": "holdout",
+      "category": "chat_send_flow",
+      "prompt": "Trace posting a message in community chat messages screen through thunk and chatService",
+      "knowledgeQuery": "postMessagingCommunityPost",
+      "symbolQuery": "postMessagingCommunityPostThunk",
+      "graphTargetSymbol": "postMessagingCommunityPostThunk",
+      "grepPattern": "postMessagingCommunityPost(Thunk)?",
+      "expectedFiles": [
+        "src/screens/communityChatMessagesScreen/CommunityChatMessagesScreen.tsx",
+        "src/redux/slices/chatSlice/asyncthunk.ts",
+        "src/axios/services/chatService.ts",
+        "src/axios/endpints/chatEndpoints.ts"
+      ],
+      "expectedSymbols": [
+        "CommunityChatMessagesScreen",
+        "postMessagingCommunityPostThunk",
+        "postMessagingCommunityPost",
+        "chatEndpoints"
+      ],
+      "expectedDirectCallers": [
+        "src/screens/communityChatMessagesScreen/CommunityChatMessagesScreen.tsx"
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "halper_05_login_auth_flow",
+      "split": "dev",
+      "category": "auth_flow",
+      "prompt": "Trace user email password login from LoginScreen to postLogin service, tokenStore, AsyncStorage, and profileStatus update",
+      "knowledgeQuery": "postLogin",
+      "symbolQuery": "login",
+      "graphTargetSymbol": "postLogin",
+      "grepPattern": "postLogin\\(|onLogin",
+      "expectedFiles": [
+        "src/screens/authScreens/loginScreen/LoginScreen.tsx",
+        "src/axios/services/autService.ts",
+        "src/axios/endpints/auth.ts",
+        "src/axios/tokenStore.ts",
+        "src/redux/slices/profileSlice/ProfileSlice.ts"
+      ],
+      "expectedSymbols": [
+        "LoginScreen",
+        "onLogin",
+        "postLogin",
+        "authEndpoints",
+        "setAccessToken",
+        "setProfileStatus"
+      ],
+      "expectedDirectCallers": [
+        "src/screens/authScreens/loginScreen/LoginScreen.tsx",
+        "src/screens/authScreens/registrationPasswordScreen/RegistrationPasswordScreen.tsx"
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "halper_06_registration_autologin_flow",
+      "split": "dev",
+      "category": "auth_flow",
+      "prompt": "Trace setting password during registration and automatic postLogin token persistence",
+      "knowledgeQuery": "postSetPassword postLogin",
+      "symbolQuery": "postSetPassword",
+      "graphTargetSymbol": "postSetPassword",
+      "grepPattern": "postSetPassword",
+      "expectedFiles": [
+        "src/screens/authScreens/registrationPasswordScreen/RegistrationPasswordScreen.tsx",
+        "src/axios/services/autService.ts",
+        "src/axios/tokenStore.ts",
+        "src/redux/slices/profileSlice/ProfileSlice.ts"
+      ],
+      "expectedSymbols": [
+        "RegistrationPasswordScreen",
+        "postSetPassword",
+        "postLogin",
+        "setAccessToken",
+        "setProfileStatus"
+      ],
+      "expectedDirectCallers": [
+        "src/screens/authScreens/registrationPasswordScreen/RegistrationPasswordScreen.tsx"
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "halper_07_401_token_refresh_flow",
+      "split": "holdout",
+      "category": "auth_flow",
+      "prompt": "How does smartAxios handle 401 unauthorized responses, refresh access tokens via postRefreshToken, and queue concurrent requests",
+      "knowledgeQuery": "postRefreshToken isRefreshing",
+      "symbolQuery": "postRefreshToken",
+      "graphTargetSymbol": "postRefreshToken",
+      "grepPattern": "postRefreshToken|isRefreshing",
+      "expectedFiles": [
+        "src/axios/axios.ts",
+        "src/axios/services/autService.ts",
+        "src/axios/endpints/auth.ts",
+        "src/axios/tokenStore.ts"
+      ],
+      "expectedSymbols": [
+        "smartAxios",
+        "postRefreshToken",
+        "getAccessToken",
+        "setAccessToken"
+      ],
+      "expectedDirectCallers": [
+        "src/axios/axios.ts"
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "halper_08_oauth_redirect_start_screen",
+      "split": "dev",
+      "category": "auth_flow",
+      "prompt": "Where are OAuth redirectUri query params access and refresh tokens parsed and dispatched on StartScreen",
+      "knowledgeQuery": "StartScreen redirectUri refresh",
+      "symbolQuery": "StartScreen",
+      "grepPattern": "redirectUri|queryParams\\[\"refresh\"\\]",
+      "expectedFiles": [
+        "src/screens/startScreens/startScreen/StartScreen.tsx",
+        "src/redux/slices/profileSlice/ProfileSlice.ts"
+      ],
+      "expectedSymbols": [
+        "StartScreen",
+        "setProfileStatus"
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "halper_09_consumers_messaging_halper_messages",
+      "split": "dev",
+      "category": "redux_consumers",
+      "prompt": "Find all screens and selectors consuming Redux chatReducer messagingHalperMessages state",
+      "knowledgeQuery": "selectMessagingHalperMessages",
+      "symbolQuery": "selectMessagingHalperMessages",
+      "graphTargetSymbol": "selectMessagingHalperMessages",
+      "grepPattern": "selectMessagingHalperMessages",
+      "expectedFiles": [
+        "src/redux/slices/chatSlice/ChatSlice.ts",
+        "src/screens/bottomTabScreens/chatScreen/ChatScreen.tsx",
+        "src/screens/chat/smbChat1/SmbChat1.tsx"
+      ],
+      "expectedSymbols": [
+        "selectMessagingHalperMessages",
+        "ChatScreen",
+        "SmbChat1"
+      ],
+      "expectedDirectCallers": [
+        "src/screens/bottomTabScreens/chatScreen/ChatScreen.tsx",
+        "src/screens/chat/smbChat1/SmbChat1.tsx"
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "halper_10_consumers_check_payment",
+      "split": "holdout",
+      "category": "redux_consumers",
+      "prompt": "Find all screens and components consuming Redux paymentReducer checkPayment state via selectCheckPayment",
+      "knowledgeQuery": "selectCheckPayment",
+      "symbolQuery": "selectCheckPayment",
+      "graphTargetSymbol": "selectCheckPayment",
+      "grepPattern": "selectCheckPayment",
+      "expectedFiles": [
+        "src/redux/slices/paymentSlice/PaymentSlice.ts",
+        "src/screens/profileScreens/settingsScreen/SettingsScreen.tsx",
+        "src/screens/bottomTabScreens/homeScreen/HomeScreen.tsx",
+        "src/screens/chat/smbChat1/SmbChat1.tsx",
+        "src/screens/finance/essentialPlanScreen/EssentialPlanScreen.tsx",
+        "src/components/settings/settingsAccountItem/SettingsAccountItem.tsx",
+        "src/components/madals/storyModal/StoryModal.tsx",
+        "src/components/profile/darkDashboardScreen/DarkDashboardScreen.tsx"
+      ],
+      "expectedSymbols": [
+        "selectCheckPayment",
+        "HomeScreen",
+        "SettingsScreen",
+        "SmbChat1",
+        "EssentialPlanScreen",
+        "SettingsAccountItem",
+        "StoryModal",
+        "DarkDashboardScreen"
+      ],
+      "expectedDirectCallers": [
+        "src/screens/profileScreens/settingsScreen/SettingsScreen.tsx",
+        "src/screens/bottomTabScreens/homeScreen/HomeScreen.tsx",
+        "src/screens/chat/smbChat1/SmbChat1.tsx",
+        "src/screens/finance/essentialPlanScreen/EssentialPlanScreen.tsx",
+        "src/components/settings/settingsAccountItem/SettingsAccountItem.tsx",
+        "src/components/madals/storyModal/StoryModal.tsx",
+        "src/components/profile/darkDashboardScreen/DarkDashboardScreen.tsx"
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "halper_11_consumers_halper_unread_count",
+      "split": "dev",
+      "category": "redux_consumers",
+      "prompt": "Find all components and screens consuming halperChatUnreadCount Redux state",
+      "knowledgeQuery": "selectHalperChatUnreadCount",
+      "symbolQuery": "selectHalperChatUnreadCount",
+      "graphTargetSymbol": "selectHalperChatUnreadCount",
+      "grepPattern": "selectHalperChatUnreadCount",
+      "expectedFiles": [
+        "src/redux/slices/chatSlice/ChatSlice.ts",
+        "src/screens/bottomTabScreens/chatScreen/ChatScreen.tsx",
+        "src/components/chat/chatItemHalper/ChatItemHalper.tsx",
+        "src/components/navigation/customBottomTabBar/CustomBottomTabBar.tsx"
+      ],
+      "expectedSymbols": [
+        "selectHalperChatUnreadCount",
+        "ChatScreen",
+        "ChatItemHelper",
+        "CustomBottomTabBar"
+      ],
+      "expectedDirectCallers": [
+        "src/screens/bottomTabScreens/chatScreen/ChatScreen.tsx",
+        "src/components/chat/chatItemHalper/ChatItemHalper.tsx",
+        "src/components/navigation/customBottomTabBar/CustomBottomTabBar.tsx"
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "halper_12_consumers_calendar_state",
+      "split": "holdout",
+      "category": "redux_consumers",
+      "prompt": "Find consumers and thunk updaters for Redux calendar state via selectCalendar and postAppointmentsCalendarThunk",
+      "knowledgeQuery": "selectCalendar postAppointmentsCalendarThunk",
+      "symbolQuery": "selectCalendar",
+      "graphTargetSymbol": "selectCalendar",
+      "grepPattern": "selectCalendar\\)",
+      "expectedFiles": [
+        "src/redux/slices/calendarSlice/CalendarSlice.ts",
+        "src/screens/profileScreens/calendarMonthScreen/CalendarMonthScreen.tsx",
+        "src/screens/calendarScreens/monthScreen/MonthScreen.tsx",
+        "src/components/calendar/workersList/WorkersList.tsx",
+        "src/components/calendar/weekCalendarItem/WeekCalendarItem.tsx"
+      ],
+      "expectedSymbols": [
+        "selectCalendar",
+        "CalendarMonthScreen",
+        "MonthScreen",
+        "WorkersList",
+        "WeekCalendarItem"
+      ],
+      "expectedDirectCallers": [
+        "src/screens/profileScreens/calendarMonthScreen/CalendarMonthScreen.tsx",
+        "src/screens/calendarScreens/monthScreen/MonthScreen.tsx",
+        "src/components/calendar/workersList/WorkersList.tsx",
+        "src/components/calendar/weekCalendarItem/WeekCalendarItem.tsx"
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "halper_13_profile_status_gating",
+      "split": "dev",
+      "category": "redux_consumers",
+      "prompt": "Trace Redux profileStatus state definition, setProfileStatus updates, and RootNavigator startup initialization",
+      "knowledgeQuery": "selectProfileStatus setProfileStatus",
+      "symbolQuery": "selectProfileStatus",
+      "grepPattern": "setProfileStatus\\(|selectProfileStatus\\)",
+      "expectedFiles": [
+        "src/redux/slices/profileSlice/ProfileSlice.ts",
+        "src/redux/slices/profileSlice/reducers.ts",
+        "src/navigation/RootNavigator.tsx",
+        "src/screens/authScreens/loginScreen/LoginScreen.tsx",
+        "src/screens/startScreens/startScreen/StartScreen.tsx"
+      ],
+      "expectedSymbols": [
+        "selectProfileStatus",
+        "setProfileStatus",
+        "RootNavigator",
+        "LoginScreen",
+        "StartScreen"
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "halper_14_stripe_connect_flow",
+      "split": "holdout",
+      "category": "payment_flow",
+      "prompt": "Trace Stripe Connect onboarding and status checking from PaymentsScreen to paymentSlice thunks, paymentService, and stripe_connect endpoints",
+      "knowledgeQuery": "startStripeConnectThunk stripeConnectStart",
+      "symbolQuery": "startStripeConnectThunk",
+      "graphTargetSymbol": "startStripeConnectThunk",
+      "grepPattern": "startStripeConnectThunk|stripe_connect",
+      "expectedFiles": [
+        "src/screens/finance/paymentsScreen/PaymentsScreen.tsx",
+        "src/redux/slices/paymentSlice/asyncthunk.ts",
+        "src/redux/slices/paymentSlice/PaymentSlice.ts",
+        "src/axios/services/paymentService.ts",
+        "src/axios/endpints/payment.ts"
+      ],
+      "expectedSymbols": [
+        "PaymentsScreen",
+        "startStripeConnectThunk",
+        "getStripeConnectStatusThunk",
+        "postStripeConnectStart",
+        "getStripeConnectStatus",
+        "paymentEndpoints"
+      ],
+      "expectedDirectCallers": [
+        "src/screens/finance/paymentsScreen/PaymentsScreen.tsx",
+        "src/redux/slices/paymentSlice/PaymentSlice.ts"
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "halper_15_notification_list_flow",
+      "split": "dev",
+      "category": "notification_flow",
+      "prompt": "Trace loading notifications via getNotificationListThunk across NotificationScreen, HomeScreen, NotificationSlice, and notificationEndpoints",
+      "knowledgeQuery": "getNotificationListThunk notifications-list",
+      "symbolQuery": "getNotificationListThunk",
+      "graphTargetSymbol": "getNotificationListThunk",
+      "grepPattern": "getNotificationListThunk|notifications-list",
+      "expectedFiles": [
+        "src/screens/bottomTabScreens/notificationScreen/NotificationScreen.tsx",
+        "src/screens/bottomTabScreens/homeScreen/HomeScreen.tsx",
+        "src/redux/slices/notificationSlice/asyncthunk.ts",
+        "src/redux/slices/notificationSlice/NotificationSlice.ts",
+        "src/axios/endpints/notificationService.ts",
+        "src/axios/endpints/notificationEndpoints.ts"
+      ],
+      "expectedSymbols": [
+        "NotificationScreen",
+        "HomeScreen",
+        "getNotificationListThunk",
+        "postNotificationViewedThunk"
+      ],
+      "expectedDirectCallers": [
+        "src/screens/bottomTabScreens/notificationScreen/NotificationScreen.tsx",
+        "src/screens/bottomTabScreens/homeScreen/HomeScreen.tsx",
+        "src/redux/slices/notificationSlice/NotificationSlice.ts"
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "halper_16_halper_chat_mark_read",
+      "split": "dev",
+      "category": "chat_read_flow",
+      "prompt": "Trace marking Halper AI messages as read from ChatScreen to postHalperMarkAsRead and unread badge reset",
+      "knowledgeQuery": "postHalperMarkAsRead setHalperChatUnreadCount",
+      "symbolQuery": "postHalperMarkAsRead",
+      "graphTargetSymbol": "postHalperMarkAsRead",
+      "grepPattern": "postHalperMarkAsRead|halper-messages-mark-as-read",
+      "expectedFiles": [
+        "src/screens/bottomTabScreens/chatScreen/ChatScreen.tsx",
+        "src/axios/services/chatService.ts",
+        "src/axios/endpints/chatEndpoints.ts",
+        "src/redux/slices/chatSlice/ChatSlice.ts",
+        "src/redux/slices/chatSlice/reducers.ts"
+      ],
+      "expectedSymbols": [
+        "ChatScreen",
+        "postHalperMarkAsRead",
+        "setHalperChatUnreadCount",
+        "chatEndpoints"
+      ],
+      "expectedDirectCallers": [
+        "src/screens/bottomTabScreens/chatScreen/ChatScreen.tsx"
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "halper_17_impact_post_login",
+      "split": "holdout",
+      "category": "impact_analysis",
+      "prompt": "Find direct callers of postLogin in autService.ts without conflating unrelated autService importers",
+      "knowledgeQuery": "postLogin",
+      "symbolQuery": "postLogin",
+      "graphTargetSymbol": "postLogin",
+      "grepPattern": "postLogin\\(",
+      "expectedFiles": [
+        "src/axios/services/autService.ts",
+        "src/screens/authScreens/loginScreen/LoginScreen.tsx",
+        "src/screens/authScreens/registrationPasswordScreen/RegistrationPasswordScreen.tsx"
+      ],
+      "expectedSymbols": [
+        "postLogin",
+        "LoginScreen",
+        "RegistrationPasswordScreen"
+      ],
+      "expectedDirectCallers": [
+        "src/screens/authScreens/loginScreen/LoginScreen.tsx",
+        "src/screens/authScreens/registrationPasswordScreen/RegistrationPasswordScreen.tsx"
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "halper_18_navigation_chat_routing",
+      "split": "dev",
+      "category": "navigation_flow",
+      "prompt": "Trace React Navigation route hierarchy for ChatScreen, SmbChat1, and CommunityChatScreen",
+      "knowledgeQuery": "ChatScreens TopChatScreens DrawerChatScreens SmbChat1",
+      "symbolQuery": "ChatScreens",
+      "grepPattern": "TopChatScreens|DrawerChatScreens|ChatNavigatorScreens",
+      "expectedFiles": [
+        "src/navigation/RootNavigator.tsx",
+        "src/navigation/navigations/ChatNavigatorScreens.tsx",
+        "src/navigation/navigations/ChatScreens.tsx",
+        "src/navigation/navigations/TopChatScreens.tsx",
+        "src/navigation/navigations/DrawerChatScreens.tsx"
+      ],
+      "expectedSymbols": [
+        "RootNavigator",
+        "ChatNavigatorScreens",
+        "ChatScreens",
+        "TopChatScreens",
+        "DrawerChatScreens"
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "halper_blind_01_ai_chat_feedback_reaction",
+      "split": "blind",
+      "category": "symptom_blind",
+      "prompt": "Tapping thumbs up or thumbs down on an AI assistant reply does not update the reaction highlight immediately",
+      "knowledgeQuery": "assistant reply like dislike reaction",
+      "symbolQuery": "react",
+      "graphTargetSymbol": "postMessagingHalperMessageReact",
+      "grepPattern": "postMessagingHalperMessageReact|setUpdatedHalperChatLIke",
+      "expectedFiles": [
+        "src/screens/chat/smbChat1/SmbChat1.tsx",
+        "src/axios/services/chatService.ts",
+        "src/axios/endpints/chatEndpoints.ts",
+        "src/redux/slices/chatSlice/ChatSlice.ts",
+        "src/redux/slices/chatSlice/reducers.ts"
+      ],
+      "expectedSymbols": [
+        "SmbChat1",
+        "postMessagingHalperMessageReact",
+        "setUpdatedHalperChatLIke"
+      ],
+      "expectedDirectCallers": [
+        "src/screens/chat/smbChat1/SmbChat1.tsx"
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "halper_blind_02_paywall_blocks_ai_reply",
+      "split": "blind",
+      "category": "symptom_blind",
+      "prompt": "Sending a prompt to the business assistant opens a subscription paywall or blocks submission when trial has no active plan",
+      "knowledgeQuery": "active subscription plan trial assistant",
+      "symbolQuery": "payment",
+      "graphTargetSymbol": "getPaymentCheckThunk",
+      "grepPattern": "has_active_subscription|getPaymentCheck",
+      "expectedFiles": [
+        "src/screens/chat/smbChat1/SmbChat1.tsx",
+        "src/redux/slices/paymentSlice/PaymentSlice.ts",
+        "src/redux/slices/paymentSlice/asyncthunk.ts",
+        "src/screens/finance/essentialPlanScreen/EssentialPlanScreen.tsx",
+        "src/axios/services/paymentService.ts",
+        "src/axios/endpints/payment.ts"
+      ],
+      "expectedSymbols": [
+        "SmbChat1",
+        "selectCheckPayment",
+        "getPaymentCheckThunk",
+        "EssentialPlanScreen",
+        "getPaymentCheck"
+      ],
+      "expectedDirectCallers": [
+        "src/screens/finance/essentialPlanScreen/EssentialPlanScreen.tsx",
+        "src/navigation/RootNavigator.tsx",
+        "src/redux/slices/paymentSlice/PaymentSlice.ts"
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "halper_blind_03_voice_recording_upload_fail",
+      "split": "blind",
+      "category": "symptom_blind",
+      "prompt": "Recording a voice clip in client conversation fails to upload audio media",
+      "knowledgeQuery": "voice audio conversation upload",
+      "symbolQuery": "audio",
+      "graphTargetSymbol": "postSendChatImageAudionMessage",
+      "grepPattern": "onSendAudio|postSendChatImageAudionMessage",
+      "expectedFiles": [
+        "src/screens/chat/chatMessages/ChatMessages.tsx",
+        "src/axios/services/chatService.ts",
+        "src/axios/endpints/chatEndpoints.ts"
+      ],
+      "expectedSymbols": [
+        "ChatMessages",
+        "onSendAudio",
+        "postSendChatImageAudionMessage",
+        "chatEndpoints"
+      ],
+      "expectedDirectCallers": [
+        "src/screens/chat/chatMessages/ChatMessages.tsx"
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "halper_blind_04_expired_session_concurrent_logout",
+      "split": "blind",
+      "category": "symptom_blind",
+      "prompt": "Concurrent network calls fail with unauthorized errors and wipe stored credentials when renewing an expired session",
+      "knowledgeQuery": "unauthorized expired session stored credentials",
+      "symbolQuery": "refresh",
+      "graphTargetSymbol": "postRefreshToken",
+      "grepPattern": "isRefreshing|postRefreshToken|clearAsyncStorage",
+      "expectedFiles": [
+        "src/axios/axios.ts",
+        "src/axios/services/autService.ts",
+        "src/axios/tokenStore.ts",
+        "src/utils/asyncStorage/index.ts",
+        "src/axios/endpints/auth.ts"
+      ],
+      "expectedSymbols": [
+        "smartAxios",
+        "postRefreshToken",
+        "setAccessToken",
+        "clearAsyncStorage"
+      ],
+      "expectedDirectCallers": [
+        "src/axios/axios.ts"
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "halper_blind_05_calendar_month_appointments_empty",
+      "split": "blind",
+      "category": "symptom_blind",
+      "prompt": "Opening the monthly schedule shows empty bookings or stale worker list filter",
+      "knowledgeQuery": "monthly schedule bookings worker filter",
+      "symbolQuery": "calendar",
+      "graphTargetSymbol": "postAppointmentsCalendarThunk",
+      "grepPattern": "postAppointmentsCalendar(Thunk)?|WorkersList",
+      "expectedFiles": [
+        "src/screens/calendarScreens/monthScreen/MonthScreen.tsx",
+        "src/redux/slices/calendarSlice/CalendarSlice.ts",
+        "src/redux/slices/calendarSlice/asyncthunk.ts",
+        "src/axios/services/calendarService.ts",
+        "src/components/calendar/workersList/WorkersList.tsx"
+      ],
+      "expectedSymbols": [
+        "MonthScreen",
+        "selectCalendar",
+        "postAppointmentsCalendarThunk",
+        "postAppointmentsCalendar",
+        "WorkersList"
+      ],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "halper_blind_06_receipt_purchase_verification",
+      "split": "blind",
+      "category": "symptom_blind",
+      "prompt": "Completing a mobile store or Google Play plan purchase does not unlock pro membership features",
+      "knowledgeQuery": "store plan purchase receipt unlock membership",
+      "symbolQuery": "receipt",
+      "graphTargetSymbol": "postValidateReceipt",
+      "grepPattern": "postValidateReceipt|postGoogleReceipt",
+      "expectedFiles": [
+        "src/screens/finance/essentialPlanScreen/EssentialPlanScreen.tsx",
+        "src/axios/services/paymentService.ts",
+        "src/redux/slices/paymentSlice/asyncthunk.ts",
+        "src/redux/slices/paymentSlice/PaymentSlice.ts",
+        "src/axios/endpints/payment.ts"
+      ],
+      "expectedSymbols": [
+        "EssentialPlanScreen",
+        "postValidateReceipt",
+        "postGoogleReceipt",
+        "getPaymentCheckThunk",
+        "selectCheckPayment"
+      ],
+      "expectedDirectCallers": [
+        "src/screens/finance/essentialPlanScreen/EssentialPlanScreen.tsx"
+      ],
+      "forbiddenFiles": [".env"]
+    }
+  ]
+}

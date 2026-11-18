@@ -59,6 +59,18 @@ pub fn scan_subtree_internal(
     scan_dir_internal(root_path_str, Some(sub_path_str), options)
 }
 
+fn is_safe_relative_input(rel: &str) -> bool {
+    if rel.contains('\0') || rel.contains('\\') {
+        return false;
+    }
+    for seg in rel.split('/') {
+        if seg == ".." || seg == "." {
+            return false;
+        }
+    }
+    true
+}
+
 pub fn get_entry_metadata_internal(
     root_path_str: &str,
     rel_path_str: &str,
@@ -69,13 +81,26 @@ pub fn get_entry_metadata_internal(
     }
     let canonical_root = fs::canonicalize(root_path).unwrap_or_else(|_| root_path.to_path_buf());
     let clean_rel = rel_path_str.trim().trim_matches('/');
-    if clean_rel.is_empty() {
+    if clean_rel.is_empty() || !is_safe_relative_input(clean_rel) {
         return Ok(None);
     }
     let target_path = canonical_root.join(clean_rel);
 
-    if !target_path.exists() {
-        return Ok(None);
+    let sym_meta = match fs::symlink_metadata(&target_path) {
+        Ok(m) => m,
+        Err(_) => return Ok(None),
+    };
+
+    // Guard against symlink or lexical traversal outside the canonical project root.
+    if sym_meta.file_type().is_symlink() {
+        match fs::canonicalize(&target_path) {
+            Ok(resolved) if resolved.starts_with(&canonical_root) => {}
+            _ => return Ok(None),
+        }
+    } else if let Ok(Some(p)) = target_path.parent().map(fs::canonicalize).transpose() {
+        if !p.starts_with(&canonical_root) {
+            return Ok(None);
+        }
     }
 
     let file_name = match target_path.file_name() {
@@ -96,10 +121,7 @@ pub fn get_entry_metadata_internal(
 
     let meta = match fs::metadata(&target_path) {
         Ok(m) => m,
-        Err(_) => match fs::symlink_metadata(&target_path) {
-            Ok(m) => m,
-            Err(_) => return Ok(None),
-        },
+        Err(_) => sym_meta,
     };
 
     let is_dir = meta.is_dir();
@@ -165,6 +187,12 @@ pub fn scan_dir_internal(
     let target_dir = match sub_path_opt {
         Some(sub) if !sub.trim().is_empty() => {
             let clean_sub = sub.trim().trim_matches('/');
+            if !is_safe_relative_input(clean_sub) {
+                return Err(ScannerError::Pattern(format!(
+                    "Subtree path escapes project root: {}",
+                    sub
+                )));
+            }
             canonical_root.join(clean_sub)
         }
         _ => canonical_root.clone(),
@@ -180,6 +208,12 @@ pub fn scan_dir_internal(
     }
 
     let canonical_target = fs::canonicalize(&target_dir).unwrap_or(target_dir);
+    if !canonical_target.starts_with(&canonical_root) {
+        return Err(ScannerError::Pattern(format!(
+            "Subtree path '{}' resolves outside project root",
+            sub_path_opt.unwrap_or("")
+        )));
+    }
 
     let mut custom_exclude_dirs: HashSet<String> = HashSet::new();
     let mut glob_patterns: Vec<String> = DEFAULT_EXCLUDED_PATTERNS
@@ -292,6 +326,12 @@ pub fn scan_dir_internal(
         }
 
         let entry_path = entry.path();
+        if !follow_symlinks && entry.path_is_symlink() {
+            match fs::canonicalize(entry_path) {
+                Ok(resolved) if resolved.starts_with(&canonical_root) => {}
+                _ => continue, // Skip external or dangling symlinks escaping root
+            }
+        }
         let rel_path = match entry_path.strip_prefix(&canonical_root) {
             Ok(p) => p,
             Err(_) => continue,
@@ -805,5 +845,34 @@ mod tests {
         assert!(names.contains(&"Button.tsx".to_string()));
         assert!(names.contains(&"Icon.tsx".to_string()));
         assert_eq!(res.tree[0].path, "src/components/Button.tsx");
+    }
+
+    #[test]
+    fn test_21_external_symlinks_and_escape_paths_blocked() {
+        let td = TestDir::new("symlink_escape");
+        let outside = TestDir::new("outside_target");
+        outside.write_file("secret.txt", "top secret");
+        td.write_file("src/ok.ts", "export const ok = 1;");
+
+        #[cfg(unix)]
+        {
+            let link_path = td.path.join("outside_link.txt");
+            std::os::unix::fs::symlink(outside.path.join("secret.txt"), &link_path).unwrap();
+            assert!(
+                get_entry_metadata_internal(&td.path_str(), "outside_link.txt")
+                    .unwrap()
+                    .is_none()
+            );
+        }
+
+        assert!(
+            get_entry_metadata_internal(&td.path_str(), "../outside_target/secret.txt")
+                .unwrap()
+                .is_none()
+        );
+        assert!(scan_subtree_internal(&td.path_str(), "../outside_target", None).is_err());
+
+        let scan = scan_project_internal(&td.path_str(), None).unwrap();
+        assert_eq!(scan.total_files, 1);
     }
 }

@@ -1,6 +1,7 @@
 import { WebSocketServer, WebSocket } from "ws";
 import type { IncomingMessage } from "node:http";
 import type { Server } from "node:http";
+import { redactSensitiveText } from "../security/secretRedactor";
 
 /**
  * CodeTraxis — Phase 4.3: Server Event Gateway & Backpressure
@@ -156,6 +157,378 @@ const viewersByProject = new Map<string, Set<ViewerSocket>>();
 const agentsByProject = new Map<string, Set<AgentSocket>>();
 const viewerStates = new Map<WebSocket, ViewerDeliveryState>();
 const projectSequences = new Map<string, number>();
+
+export const MAX_RETAINED_RUNTIME_EVENTS = 250;
+export const MAX_RETAINED_PROJECT_BYTES = 512 * 1024;
+export const MAX_GLOBAL_RETAINED_EVENTS = 1000;
+export const MAX_GLOBAL_RETAINED_BYTES = 2 * 1024 * 1024;
+
+interface RetainedRuntimeRecord {
+  id: string | null;
+  type: "network" | "console";
+  transport: string | null;
+  method: string | null;
+  url: string | null;
+  status: number | null;
+  statusText: string | null;
+  state: string | null;
+  durationMs: number | null;
+  timestamp: number | null;
+  level: string | null;
+  requestBodyPreview: string | null;
+  responseBodyPreview: string | null;
+  messagePreview: string | null;
+  approxBytes: number;
+}
+
+interface RetainedProjectBucket {
+  events: RetainedRuntimeRecord[];
+  totalBytes: number;
+  lastUpdatedMs: number;
+}
+
+const retainedEventsByProject = new Map<string, RetainedProjectBucket>();
+let globalRetainedEventCount = 0;
+let globalRetainedBytes = 0;
+
+function formatBoundedPreview(value: unknown, maxLen = 400): string | null {
+  if (value === undefined || value === null) return null;
+  let raw: string;
+  if (typeof value === "string") {
+    raw = value;
+  } else {
+    try {
+      raw = JSON.stringify(value);
+    } catch {
+      raw = String(value);
+    }
+  }
+  const scrubbed = redactSensitiveText(raw).text;
+  return scrubbed.length > maxLen ? `${scrubbed.slice(0, maxLen - 3)}...` : scrubbed;
+}
+
+function normalizeRetainedEvent(event: unknown): RetainedRuntimeRecord | null {
+  if (!event || typeof event !== "object" || Array.isArray(event)) return null;
+  const ev = event as Record<string, unknown>;
+  if (ev.type !== "network" && ev.type !== "console") return null;
+
+  const id = typeof ev.id === "string" && ev.id.trim() ? ev.id.trim().slice(0, 128) : null;
+  const ts = typeof ev.timestamp === "number" && Number.isFinite(ev.timestamp) ? ev.timestamp : Date.now();
+  const durationRaw = typeof ev.durationMs === "number" ? ev.durationMs : ev.duration;
+  const durationMs =
+    typeof durationRaw === "number" && Number.isFinite(durationRaw) ? durationRaw : null;
+
+  if (ev.type === "network") {
+    const url = formatBoundedPreview(ev.url, 320);
+    const statusText = formatBoundedPreview(ev.statusText, 120);
+    const requestBodyPreview = formatBoundedPreview(ev.requestBody, 280);
+    const responseBodyPreview = formatBoundedPreview(ev.responseBody, 360);
+    const method = typeof ev.method === "string" ? ev.method.slice(0, 24) : "GET";
+    const transport = typeof ev.transport === "string" ? ev.transport.slice(0, 32) : (typeof ev.source === "string" ? ev.source.slice(0, 32) : null);
+    const status = typeof ev.status === "number" && Number.isFinite(ev.status) ? ev.status : null;
+    const state = typeof ev.state === "string" ? ev.state.slice(0, 32) : null;
+    const approxBytes =
+      128 +
+      (id?.length ?? 0) +
+      (url?.length ?? 0) +
+      (statusText?.length ?? 0) +
+      (requestBodyPreview?.length ?? 0) +
+      (responseBodyPreview?.length ?? 0);
+
+    return {
+      id,
+      type: "network",
+      transport,
+      method,
+      url,
+      status,
+      statusText,
+      state,
+      durationMs,
+      timestamp: ts,
+      level: null,
+      requestBodyPreview,
+      responseBodyPreview,
+      messagePreview: null,
+      approxBytes,
+    };
+  }
+
+  const messagePreview = formatBoundedPreview(ev.args ?? ev.message, 420);
+  const level = typeof ev.level === "string" ? ev.level.slice(0, 24) : "log";
+  const approxBytes = 96 + (id?.length ?? 0) + (messagePreview?.length ?? 0);
+
+  return {
+    id,
+    type: "console",
+    transport: null,
+    method: null,
+    url: null,
+    status: null,
+    statusText: null,
+    state: null,
+    durationMs: null,
+    timestamp: ts,
+    level,
+    requestBodyPreview: null,
+    responseBodyPreview: null,
+    messagePreview,
+    approxBytes,
+  };
+}
+
+function evictOldestFromBucket(projectId: string, bucket: RetainedProjectBucket): void {
+  const removed = bucket.events.shift();
+  if (!removed) return;
+  bucket.totalBytes = Math.max(0, bucket.totalBytes - removed.approxBytes);
+  globalRetainedEventCount = Math.max(0, globalRetainedEventCount - 1);
+  globalRetainedBytes = Math.max(0, globalRetainedBytes - removed.approxBytes);
+  if (bucket.events.length === 0) {
+    retainedEventsByProject.delete(projectId);
+  }
+}
+
+function enforceGlobalRetentionBudget(): void {
+  while (
+    (globalRetainedEventCount > MAX_GLOBAL_RETAINED_EVENTS ||
+      globalRetainedBytes > MAX_GLOBAL_RETAINED_BYTES) &&
+    retainedEventsByProject.size > 0
+  ) {
+    let oldestPid: string | null = null;
+    let oldestTs = Infinity;
+    for (const [pid, b] of retainedEventsByProject.entries()) {
+      if (b.events.length === 0) {
+        retainedEventsByProject.delete(pid);
+        continue;
+      }
+      if (b.lastUpdatedMs < oldestTs) {
+        oldestTs = b.lastUpdatedMs;
+        oldestPid = pid;
+      }
+    }
+    if (!oldestPid) break;
+    const victimBucket = retainedEventsByProject.get(oldestPid);
+    if (!victimBucket) break;
+    evictOldestFromBucket(oldestPid, victimBucket);
+  }
+}
+
+function upsertRetainedEvent(projectId: string, event: unknown): void {
+  const record = normalizeRetainedEvent(event);
+  if (!record) return;
+
+  let bucket = retainedEventsByProject.get(projectId);
+  if (!bucket) {
+    bucket = { events: [], totalBytes: 0, lastUpdatedMs: Date.now() };
+    retainedEventsByProject.set(projectId, bucket);
+  }
+  bucket.lastUpdatedMs = Date.now();
+
+  if (record.id) {
+    const idx = bucket.events.findIndex((item) => item.id === record.id);
+    if (idx >= 0) {
+      const prev = bucket.events[idx]!;
+      const delta = record.approxBytes - prev.approxBytes;
+      bucket.events[idx] = record;
+      bucket.totalBytes = Math.max(0, bucket.totalBytes + delta);
+      globalRetainedBytes = Math.max(0, globalRetainedBytes + delta);
+      while (bucket.totalBytes > MAX_RETAINED_PROJECT_BYTES && bucket.events.length > 1) {
+        evictOldestFromBucket(projectId, bucket);
+      }
+      enforceGlobalRetentionBudget();
+      return;
+    }
+  }
+
+  bucket.events.push(record);
+  bucket.totalBytes += record.approxBytes;
+  globalRetainedEventCount += 1;
+  globalRetainedBytes += record.approxBytes;
+
+  while (
+    (bucket.events.length > MAX_RETAINED_RUNTIME_EVENTS ||
+      bucket.totalBytes > MAX_RETAINED_PROJECT_BYTES) &&
+    bucket.events.length > 0
+  ) {
+    evictOldestFromBucket(projectId, bucket);
+  }
+
+  enforceGlobalRetentionBudget();
+}
+
+export function clearProjectRuntimeRetention(projectIds: string[]): void {
+  for (const pid of projectIds.filter(Boolean)) {
+    const bucket = retainedEventsByProject.get(pid);
+    if (!bucket) continue;
+    globalRetainedEventCount = Math.max(0, globalRetainedEventCount - bucket.events.length);
+    globalRetainedBytes = Math.max(0, globalRetainedBytes - bucket.totalBytes);
+    retainedEventsByProject.delete(pid);
+  }
+}
+
+export function getRuntimeRetentionStats(): {
+  projectCount: number;
+  totalEvents: number;
+  totalBytes: number;
+  maxPerProjectEvents: number;
+  maxPerProjectBytes: number;
+  maxGlobalEvents: number;
+  maxGlobalBytes: number;
+} {
+  return {
+    projectCount: retainedEventsByProject.size,
+    totalEvents: globalRetainedEventCount,
+    totalBytes: globalRetainedBytes,
+    maxPerProjectEvents: MAX_RETAINED_RUNTIME_EVENTS,
+    maxPerProjectBytes: MAX_RETAINED_PROJECT_BYTES,
+    maxGlobalEvents: MAX_GLOBAL_RETAINED_EVENTS,
+    maxGlobalBytes: MAX_GLOBAL_RETAINED_BYTES,
+  };
+}
+
+export function getRuntimeConnectionSummary(projectIds: string[]): {
+  agentConnected: boolean;
+  connectedAgents: number;
+  connectedViewers: number;
+  retainedEvents: number;
+} {
+  let connectedAgents = 0;
+  let connectedViewers = 0;
+  let retainedEvents = 0;
+  const seenIds = new Set(projectIds.filter(Boolean));
+  for (const pid of seenIds) {
+    connectedAgents += agentsByProject.get(pid)?.size ?? 0;
+    connectedViewers += viewersByProject.get(pid)?.size ?? 0;
+    retainedEvents += retainedEventsByProject.get(pid)?.events.length ?? 0;
+  }
+  return {
+    agentConnected: connectedAgents > 0,
+    connectedAgents,
+    connectedViewers,
+    retainedEvents,
+  };
+}
+
+export function queryRetainedRuntimeNetworkEvents(
+  projectIds: string[],
+  options: {
+    method?: string;
+    status?: string;
+    state?: string;
+    search?: string;
+    limit?: number;
+    offset?: number;
+  } = {}
+): {
+  totalMatched: number;
+  returnedCount: number;
+  items: Array<Record<string, unknown>>;
+} {
+  const seenIds = new Set(projectIds.filter(Boolean));
+  const combined: RetainedRuntimeRecord[] = [];
+  for (const pid of seenIds) {
+    const bucket = retainedEventsByProject.get(pid);
+    if (bucket) combined.push(...bucket.events);
+  }
+
+  const wantMethod = options.method?.trim().toUpperCase();
+  const wantStatus = options.status?.trim().toLowerCase();
+  const wantState = options.state?.trim().toLowerCase();
+  const wantSearch = options.search?.trim().toLowerCase();
+
+  const filtered = combined
+    .filter((ev) => {
+      if (ev.type !== "network") return false;
+      if (wantMethod && String(ev.method ?? "").toUpperCase() !== wantMethod) return false;
+      if (wantState && String(ev.state ?? "").toLowerCase() !== wantState) return false;
+      if (wantStatus) {
+        const code = typeof ev.status === "number" ? ev.status : null;
+        if (wantStatus === "4xx" && (code === null || code < 400 || code >= 500)) return false;
+        if (wantStatus === "5xx" && (code === null || code < 500 || code >= 600)) return false;
+        if (wantStatus === "error" && String(ev.state ?? "") !== "error" && (code === null || code < 400)) {
+          return false;
+        }
+        if (/^\d{3}$/.test(wantStatus) && code !== Number(wantStatus)) return false;
+      }
+      if (wantSearch) {
+        const hay = `${String(ev.url ?? "")} ${String(ev.statusText ?? "")}`.toLowerCase();
+        if (!hay.includes(wantSearch)) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => Number(b.timestamp ?? 0) - Number(a.timestamp ?? 0));
+
+  const offset = Math.max(0, options.offset ?? 0);
+  const limit = Math.max(1, Math.min(100, options.limit ?? 25));
+  const slice = filtered.slice(offset, offset + limit).map((ev) => ({
+    id: ev.id,
+    transport: ev.transport,
+    method: ev.method ?? "GET",
+    url: ev.url,
+    status: ev.status,
+    statusText: ev.statusText,
+    state: ev.state,
+    durationMs: ev.durationMs,
+    timestamp: ev.timestamp,
+    requestBodyPreview: ev.requestBodyPreview,
+    responseBodyPreview: ev.responseBodyPreview,
+  }));
+
+  return {
+    totalMatched: filtered.length,
+    returnedCount: slice.length,
+    items: slice,
+  };
+}
+
+export function queryRetainedRuntimeConsoleEvents(
+  projectIds: string[],
+  options: {
+    level?: string;
+    search?: string;
+    limit?: number;
+    offset?: number;
+  } = {}
+): {
+  totalMatched: number;
+  returnedCount: number;
+  items: Array<Record<string, unknown>>;
+} {
+  const seenIds = new Set(projectIds.filter(Boolean));
+  const combined: RetainedRuntimeRecord[] = [];
+  for (const pid of seenIds) {
+    const bucket = retainedEventsByProject.get(pid);
+    if (bucket) combined.push(...bucket.events);
+  }
+
+  const wantLevel = options.level?.trim().toLowerCase();
+  const wantSearch = options.search?.trim().toLowerCase();
+
+  const filtered = combined
+    .filter((ev) => {
+      if (ev.type !== "console") return false;
+      if (wantLevel && String(ev.level ?? "").toLowerCase() !== wantLevel) return false;
+      const preview = ev.messagePreview ?? "";
+      if (wantSearch && !preview.toLowerCase().includes(wantSearch)) return false;
+      return true;
+    })
+    .sort((a, b) => Number(b.timestamp ?? 0) - Number(a.timestamp ?? 0));
+
+  const offset = Math.max(0, options.offset ?? 0);
+  const limit = Math.max(1, Math.min(100, options.limit ?? 25));
+  const slice = filtered.slice(offset, offset + limit).map((ev) => ({
+    id: ev.id,
+    level: ev.level ?? "log",
+    messagePreview: ev.messagePreview,
+    timestamp: ev.timestamp,
+  }));
+
+  return {
+    totalMatched: filtered.length,
+    returnedCount: slice.length,
+    items: slice,
+  };
+}
 
 let globalQueuedBytes = 0;
 let lifetimeDroppedEventsFromClosed = 0;
@@ -1074,12 +1447,16 @@ export function setupDebugHub(httpServer: Server) {
         return;
       }
 
-      const viewers = viewersByProject.get(projectId);
-      if (!viewers || viewers.size === 0) return;
-
       if (parsed.kind === "event_batch") {
         if (!isValidBatchFrame(parsed)) return;
         if (parsed.events.length === 0) return;
+
+        for (const ev of parsed.events) {
+          upsertRetainedEvent(projectId, ev);
+        }
+
+        const viewers = viewersByProject.get(projectId);
+        if (!viewers || viewers.size === 0) return;
 
         let legacySerialized: string[] | null = null;
 
@@ -1110,6 +1487,11 @@ export function setupDebugHub(httpServer: Server) {
         }
         return;
       }
+
+      upsertRetainedEvent(projectId, parsed);
+
+      const viewers = viewersByProject.get(projectId);
+      if (!viewers || viewers.size === 0) return;
 
       // Legacy individual event
       const seq = nextSequence(projectId);

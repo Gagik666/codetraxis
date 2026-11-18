@@ -1,8 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useDispatch } from "react-redux";
 import { COLORS } from "../../../constants/colors/colors";
 import { useAppSelector } from "../../../hooks/redux/useRedux";
-import { selectFile, selectFileLoading, clearFile } from "../../../redux/fileSlice/FileSlice";
+import { useExternalEditor } from "../../../hooks/useExternalEditor";
+import { selectFile, selectFileLoading, selectNavigationTarget, clearFile } from "../../../redux/fileSlice/FileSlice";
+import { selectTreeProjectId } from "../../../redux/treeSlice/TreeSlice";
+import type { SupportedEditorId } from "../../../axios/editor/editorApi";
 import type { AppDispatch } from "../../../redux/Store";
 import { CodePane } from "./codePane/CodePane";
 import { PreviewPane } from "./previewPane/PreviewPane";
@@ -15,7 +18,25 @@ export const FileViewer = () => {
   const dispatch = useDispatch<AppDispatch>();
   const file = useAppSelector(selectFile);
   const loading = useAppSelector(selectFileLoading);
+  const navigationTarget = useAppSelector(selectNavigationTarget);
+  const projectId = useAppSelector(selectTreeProjectId);
   const [mode, setMode] = useState<ViewMode>("code");
+
+  const {
+    availableEditors,
+    installedEditors,
+    activeEditorId,
+    selectEditor,
+    opening: launchingEditor,
+    feedback: editorStatus,
+    clearFeedback,
+    openInEditor,
+  } = useExternalEditor();
+
+  const filePathKey = file?.path ?? null;
+  useEffect(() => {
+    clearFeedback();
+  }, [filePathKey, clearFeedback]);
 
   const language = useMemo(
     () => (file ? getLanguageFromPath(file.path) : "plaintext"),
@@ -40,6 +61,20 @@ export const FileViewer = () => {
 
   const fileName = file.path.split("/").pop() ?? file.path;
   const fileDirPath = file.path.split("/").slice(0, -1).join("/");
+  const activeEditorLabel =
+    availableEditors.find((e) => e.id === activeEditorId)?.label ?? "Editor";
+
+  const handleOpenExternal = async () => {
+    const targetLine = navigationTarget?.path === file.path ? Math.max(1, navigationTarget.startLine || 1) : 1;
+    const targetCol = navigationTarget?.path === file.path ? Math.max(1, navigationTarget.startColumn ?? 1) : 1;
+    await openInEditor({
+      projectId,
+      relativePath: file.path,
+      line: targetLine,
+      column: targetCol,
+      editorId: activeEditorId,
+    });
+  };
 
   return (
     <div className={styles.container}>
@@ -70,7 +105,44 @@ export const FileViewer = () => {
           </button>
         </div>
 
-        <ViewModeSwitcher mode={mode} onChange={setMode} />
+        <div className={styles.headerRight}>
+          <div className={styles.editorControlGroup}>
+            {editorStatus && (
+              <span className={editorStatus.ok ? styles.editorStatusOk : styles.editorStatusErr}>
+                {editorStatus.message}
+              </span>
+            )}
+            <button
+              type="button"
+              className={styles.editorBtn}
+              data-testid="file-viewer-open-editor-btn"
+              disabled={launchingEditor}
+              onClick={() => void handleOpenExternal()}
+              title={
+                installedEditors.length > 0
+                  ? `Open active file in ${activeEditorLabel}`
+                  : "Attempt opening active file in external code editor"
+              }
+            >
+              <span>{launchingEditor ? "Opening…" : `Open in ${activeEditorLabel}`}</span>
+            </button>
+            {installedEditors.length > 1 && (
+              <select
+                className={styles.editorSelect}
+                aria-label="Choose external code editor"
+                value={activeEditorId ?? ""}
+                onChange={(e) => selectEditor(e.target.value as SupportedEditorId)}
+              >
+                {installedEditors.map((ed) => (
+                  <option key={ed.id} value={ed.id}>
+                    {ed.label}{ed.isPreferred ? " (Detected)" : ""}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+          <ViewModeSwitcher mode={mode} onChange={setMode} />
+        </div>
       </div>
 
       {/* ── Panels ── */}
@@ -80,6 +152,7 @@ export const FileViewer = () => {
             filePath={file.path}
             content={file.content}
             language={language}
+            navigationTarget={navigationTarget}
           />
         </div>
       )}
@@ -98,6 +171,7 @@ export const FileViewer = () => {
               content={file.content}
               language={language}
               compact
+              navigationTarget={navigationTarget}
             />
           </div>
           <div className={styles.splitPreview}>

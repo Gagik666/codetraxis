@@ -2,15 +2,21 @@ import { COLORS } from "../../../constants/colors/colors";
 import { useAppSelector } from "../../../hooks/redux/useRedux";
 import { selectAppTree } from "../../../redux/treeSlice/TreeSlice";
 import { selectAgentStatus, selectConnectionStatus } from "../../../redux/debugSlice/DebugSlice";
+import { IndexingStatusBadge } from "../indexingStatus/IndexingStatusBadge";
 import styles from "./TopMenu.module.css";
 
 interface TopMenuProps {
+  installedSkillsCount?: number;
   onAddAgent: () => void;
   onRemoveAgent: () => void;
 }
 
-export const TopMenu = ({ onAddAgent, onRemoveAgent }: TopMenuProps) => {
-  const appTree     = useAppSelector(selectAppTree);
+export const TopMenu = ({
+  installedSkillsCount = 0,
+  onAddAgent,
+  onRemoveAgent,
+}: TopMenuProps) => {
+  const appTree = useAppSelector(selectAppTree);
   const agentStatus = useAppSelector(selectAgentStatus);
   const connectionStatus = useAppSelector(selectConnectionStatus);
 
@@ -66,6 +72,10 @@ export const TopMenu = ({ onAddAgent, onRemoveAgent }: TopMenuProps) => {
       }}
       className={styles.container}
     >
+      <div className={styles.leftSlot}>
+        <IndexingStatusBadge />
+      </div>
+
       <p
         style={{
           color: COLORS.secondaryText,
@@ -76,36 +86,56 @@ export const TopMenu = ({ onAddAgent, onRemoveAgent }: TopMenuProps) => {
         {appTree ? appTree.app.name : "Loading..."}
       </p>
 
-      {agentStatus !== "installed" && (
+      <div className={styles.rightSlot}>
+        {installedSkillsCount > 0 && agentStatus !== "installed" && (
+          <button
+            type="button"
+            className={styles.skillsBadgeBtn}
+            onClick={onRemoveAgent}
+            data-testid="top-menu-skills-remove-btn"
+            title="Manage or remove installed CodeTraxis AI Agent Skills"
+          >
+            <span>Skills ({installedSkillsCount}) ×</span>
+          </button>
+        )}
+
         <button
+          type="button"
           className={styles.addAgentBtn}
           onClick={onAddAgent}
-          title="Установить Debug Agent в целевой проект"
+          data-testid="top-menu-add-agent-btn"
+          title="Install Runtime Debug Agent or AI Agent Skills"
         >
-          {agentStatus === "installing" ? "Установка..." : "+ Add Agent"}
+          {agentStatus === "installing"
+            ? "Установка..."
+            : agentStatus === "installed"
+              ? "+ AI Skills"
+              : "+ Add Agent"}
         </button>
-      )}
 
-      {agentStatus === "installed" && (
-        <div className={styles.agentActive}>
-          <div className={styles.statusBadge}>
-            <span
-              className={styles.statusIcon}
-              style={{ color: getStatusColor() }}
+        {agentStatus === "installed" && (
+          <div className={styles.agentActive}>
+            <div className={styles.statusBadge}>
+              <span
+                className={styles.statusIcon}
+                style={{ color: getStatusColor() }}
+              >
+                {getStatusIcon()}
+              </span>
+              <span className={styles.statusText}>{getStatusText()}</span>
+            </div>
+            <button
+              type="button"
+              className={styles.removeAgentBtn}
+              onClick={onRemoveAgent}
+              data-testid="top-menu-remove-agent-btn"
+              title="Удалить Debug Agent или AI Skills из проекта"
             >
-              {getStatusIcon()}
-            </span>
-            <span className={styles.statusText}>{getStatusText()}</span>
+              ×
+            </button>
           </div>
-          <button
-            className={styles.removeAgentBtn}
-            onClick={onRemoveAgent}
-            title="Удалить Debug Agent из проекта"
-          >
-            ×
-          </button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 };

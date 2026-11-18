@@ -1,0 +1,552 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
+"use strict";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const fsp = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
+
+const core = require("../server/dist/native/codetraxisCore");
+const {
+  IndexPipelineManager,
+  ProjectLifecycleController,
+  createProjectDiscoveryStage,
+  createFileClassificationStage,
+  createSourceParsingStage,
+  createSymbolIndexStage,
+  PROJECT_DISCOVERY_STAGE_ID,
+  FILE_CLASSIFICATION_STAGE_ID,
+  SOURCE_PARSING_STAGE_ID,
+  SYMBOL_INDEX_STAGE_ID,
+} = require("../server/dist/utils/indexer");
+
+function makeTempDir(label) {
+  return fs.mkdtempSync(path.join(os.tmpdir(), `codetraxis-p56-${label}-`));
+}
+
+function rmSafe(dir) {
+  try {
+    fs.rmSync(dir, { recursive: true, force: true });
+  } catch {
+    // ignore
+  }
+}
+
+function writeFileSyncEnsure(filePath, content) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, content);
+}
+
+async function waitFor(predicate, timeoutMs = 15000, intervalMs = 80) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const res = await predicate();
+    if (res) return res;
+    await new Promise((r) => setTimeout(r, intervalMs));
+  }
+  throw new Error(`waitFor timed out after ${timeoutMs}ms`);
+}
+
+async function testAstExtractionAndReactHeuristics(dataDir) {
+  process.stdout.write("1. Testing AST symbol extraction, scopes, modifiers, React/RN & negative cases... ");
+  const projectRoot = makeTempDir("extract");
+  try {
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/domain/service.ts"),
+      `
+function entity() { return () => {}; }
+export interface UserProfile {
+  readonly id: string;
+  load(): Promise<void>;
+}
+export type UserId = string;
+export enum UserRole {
+  Admin = "ADMIN",
+  Guest = "GUEST",
+}
+export namespace DomainHelpers {
+  export const DEFAULT_LIMIT = 25;
+}
+export function overloaded(x: string): string;
+export function overloaded(x: number): number;
+export function overloaded(x: string | number) { return x; }
+
+@entity()
+export abstract class BaseRepo {
+  private readonly tag: string = "repo";
+  protected static totalCount = 0;
+  constructor(public rootId: string) {}
+  get label() { return this.tag; }
+  set label(v: string) {}
+  public async fetchItem(itemId: string) {
+    const result = itemId.trim();
+    return result;
+  }
+}
+
+export function useFormatter(raw: string) {
+  return raw.trim().toUpperCase();
+}
+`
+    );
+
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/ui/ProfileScreen.tsx"),
+      `
+import React, { useState, useEffect, type FC } from "react";
+import { View, Text } from "react-native";
+
+export function useAuthSession(tokenKey: string) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    setReady(Boolean(tokenKey));
+  }, [tokenKey]);
+  return ready;
+}
+
+export const ProfileCard = ({ title }: { title: string }) => {
+  const ready = useAuthSession("auth");
+  return <View><Text>{title}:{String(ready)}</Text></View>;
+};
+
+export class LegacyPanel extends React.Component<{ label: string }> {
+  render() {
+    return <View><Text>{this.props.label}</Text></View>;
+  }
+}
+
+export default function (fallback: string) {
+  return <Text>{fallback}</Text>;
+}
+`
+    );
+
+    // Malformed & unsupported files must not block extraction or produce fake empty symbol entries
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/broken.ts"),
+      `export function broken( { return 1; }\n`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "scripts/job.py"),
+      `def run(): return 1\n`
+    );
+
+    const manager = new IndexPipelineManager({ dataDir });
+    manager.registerStages([
+      createProjectDiscoveryStage(),
+      createFileClassificationStage(),
+      createSourceParsingStage(),
+      createSymbolIndexStage(),
+    ]);
+    await manager.startProjectIndexing(projectRoot, { revision: 1 });
+    const status = await manager.waitForProjectIdle(projectRoot);
+    assert.equal(status.stages[SYMBOL_INDEX_STAGE_ID].status, "completed");
+
+    const serviceRec = await core.getFileByPath(projectRoot, "src/domain/service.ts");
+    const serviceSyms = await core.getSymbolsByFileId(projectRoot, serviceRec.fileId, { limit: 200 });
+    const byQual = new Map();
+    for (const s of serviceSyms) {
+      if (!byQual.has(s.qualifiedName)) byQual.set(s.qualifiedName, []);
+      byQual.get(s.qualifiedName).push(s);
+    }
+
+    assert.equal(byQual.get("UserProfile")?.[0]?.kind, "interface");
+    assert.equal(byQual.get("UserProfile.id")?.[0]?.kind, "property");
+    assert.equal(byQual.get("UserProfile.load")?.[0]?.kind, "method");
+    assert.equal(byQual.get("UserId")?.[0]?.kind, "type_alias");
+    assert.equal(byQual.get("UserRole")?.[0]?.kind, "enum");
+    assert.equal(byQual.get("UserRole.Admin")?.[0]?.kind, "enum_member");
+    assert.equal(byQual.get("DomainHelpers")?.[0]?.kind, "namespace");
+    assert.equal(byQual.get("DomainHelpers.DEFAULT_LIMIT")?.[0]?.kind, "constant");
+    assert.equal(byQual.get("overloaded")?.length, 3);
+
+    const baseRepo = byQual.get("BaseRepo")?.[0];
+    assert.equal(baseRepo?.kind, "class");
+    assert.equal(baseRepo?.isAbstract, true);
+    assert.equal(baseRepo?.isExported, true);
+
+    const totalCount = byQual.get("BaseRepo.totalCount")?.[0];
+    assert.equal(totalCount?.kind, "property");
+    assert.equal(totalCount?.isStatic, true);
+    assert.equal(totalCount?.visibility, "protected");
+
+    assert.equal(byQual.get("BaseRepo.constructor")?.[0]?.kind, "constructor");
+    assert.equal(byQual.get("BaseRepo.label")?.map((x) => x.kind).sort().join(","), "getter,setter");
+
+    const fetchItem = byQual.get("BaseRepo.fetchItem")?.[0];
+    assert.equal(fetchItem?.kind, "method");
+    assert.equal(fetchItem?.isAsync, true);
+    assert.equal(fetchItem?.visibility, "public");
+    assert.equal(fetchItem?.parentSymbolId, baseRepo.symbolId);
+
+    const fetchResult = byQual.get("BaseRepo.fetchItem.result")?.[0];
+    assert.equal(fetchResult?.kind, "constant");
+    assert.equal(fetchResult?.parentSymbolId, fetchItem.symbolId);
+
+    // Conservative hook rule: `useFormatter` without React/hook evidence is NOT classified as custom_hook
+    const useFmt = byQual.get("useFormatter")?.[0];
+    assert.equal(useFmt?.kind, "function");
+    assert.equal(useFmt?.semanticRole ?? null, null);
+
+    // React / React Native assertions
+    const uiRec = await core.getFileByPath(projectRoot, "src/ui/ProfileScreen.tsx");
+    const uiSyms = await core.getSymbolsByFileId(projectRoot, uiRec.fileId, { limit: 200 });
+    const uiByName = new Map(uiSyms.map((s) => [s.qualifiedName, s]));
+
+    const authHook = uiByName.get("useAuthSession");
+    assert.equal(authHook?.kind, "function");
+    assert.equal(authHook?.semanticRole, "custom_hook");
+    assert.ok((authHook?.semanticConfidence ?? 0) >= 0.7);
+    assert.ok(authHook?.semanticEvidence?.includes("calls-react-hooks"));
+
+    const cardComp = uiByName.get("ProfileCard");
+    assert.equal(cardComp?.kind, "arrow_function");
+    assert.equal(cardComp?.semanticRole, "component");
+    assert.ok(cardComp?.semanticEvidence?.includes("rn-primitives"));
+
+    const classComp = uiByName.get("LegacyPanel");
+    assert.equal(classComp?.kind, "class");
+    assert.equal(classComp?.semanticRole, "component");
+
+    const anonDef = uiByName.get("default");
+    assert.equal(anonDef?.kind, "function");
+    assert.equal(anonDef?.isDefaultExport, true);
+    assert.equal(anonDef?.semanticRole, "component");
+
+    // Broken & unsupported files must have 0 symbols and must not be marked indexed in symbol_index_files
+    const brokenRec = await core.getFileByPath(projectRoot, "src/broken.ts");
+    const pyRec = await core.getFileByPath(projectRoot, "scripts/job.py");
+    assert.equal((await core.getSymbolsByFileId(projectRoot, brokenRec.fileId)).length, 0);
+    assert.equal((await core.getSymbolsByFileId(projectRoot, pyRec.fileId)).length, 0);
+    const stats = await core.getStorageStats(projectRoot);
+    assert.equal(stats.symbolIndexedFileCount, 2);
+
+    await manager.shutdownPipeline();
+  } finally {
+    rmSafe(projectRoot);
+  }
+  console.log("OK");
+}
+
+async function testImportsExportsAndLinks(dataDir) {
+  process.stdout.write("2. Testing import/export extraction, localSymbolId linking & unresolved specifiers... ");
+  const projectRoot = makeTempDir("impexp");
+  try {
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/mod.ts"),
+      `
+import React, { useState as useLocalState, type FC } from "react";
+import * as ApiNS from "../api/client";
+import "./polyfills";
+import type { Config } from "@acme/config";
+
+const InternalHelper = () => 1;
+class TargetDefault {}
+
+export { InternalHelper as PublicHelper };
+export { Something, type AliasType as RenamedType } from "./reexport-src";
+export * from "./star-all";
+export * as starAlias from "./star-alias";
+export type { LocalOnlyType };
+type LocalOnlyType = { ok: boolean };
+export default TargetDefault;
+`
+    );
+
+    const manager = new IndexPipelineManager({ dataDir });
+    manager.registerStages([
+      createProjectDiscoveryStage(),
+      createFileClassificationStage(),
+      createSourceParsingStage(),
+      createSymbolIndexStage(),
+    ]);
+    await manager.startProjectIndexing(projectRoot, { revision: 1 });
+    await manager.waitForProjectIdle(projectRoot);
+
+    const modRec = await core.getFileByPath(projectRoot, "src/mod.ts");
+    const imps = await core.getImportsByFileId(projectRoot, modRec.fileId, { limit: 100 });
+    const exps = await core.getExportsByFileId(projectRoot, modRec.fileId, { limit: 100 });
+    const syms = await core.getSymbolsByFileId(projectRoot, modRec.fileId, { limit: 100 });
+    const symByName = new Map(syms.map((s) => [s.name, s]));
+
+    assert.equal(imps.length, 6);
+    assert.ok(imps.some((i) => i.sourceSpecifier === "react" && i.importKind === "default" && i.localName === "React"));
+    assert.ok(imps.some((i) => i.sourceSpecifier === "react" && i.importKind === "named" && i.importedName === "useState" && i.localName === "useLocalState" && !i.isTypeOnly));
+    assert.ok(imps.some((i) => i.sourceSpecifier === "react" && i.importKind === "named" && i.importedName === "FC" && i.isTypeOnly));
+    assert.ok(imps.some((i) => i.sourceSpecifier === "../api/client" && i.importKind === "namespace" && i.localName === "ApiNS"));
+    assert.ok(imps.some((i) => i.sourceSpecifier === "./polyfills" && i.importKind === "side_effect"));
+    assert.ok(imps.some((i) => i.sourceSpecifier === "@acme/config" && i.importKind === "named" && i.isTypeOnly));
+
+    const helperSym = symByName.get("InternalHelper");
+    const targetSym = symByName.get("TargetDefault");
+    assert.equal(helperSym?.isExported, true);
+    assert.equal(targetSym?.isExported, true);
+    assert.equal(targetSym?.isDefaultExport, true);
+
+    assert.ok(exps.some((e) => e.exportKind === "named" && e.exportedName === "PublicHelper" && e.localSymbolId === helperSym.symbolId));
+    assert.ok(exps.some((e) => e.exportKind === "default" && e.exportedName === "default" && e.localSymbolId === targetSym.symbolId));
+    assert.ok(exps.some((e) => e.exportKind === "re_export" && e.sourceSpecifier === "./reexport-src" && e.exportedName === "RenamedType" && e.isTypeOnly));
+    assert.ok(exps.some((e) => e.exportKind === "export_all" && e.sourceSpecifier === "./star-all"));
+    assert.ok(exps.some((e) => e.exportKind === "export_all_as" && e.exportedName === "starAlias" && e.sourceSpecifier === "./star-alias"));
+
+    await manager.shutdownPipeline();
+  } finally {
+    rmSafe(projectRoot);
+  }
+  console.log("OK");
+}
+
+async function testIdentitySearchPaginationAndIncremental(dataDir) {
+  process.stdout.write("3. Testing symbol identity stability, search/pagination, rename/reuse, version bump & cascade... ");
+  const projectA = makeTempDir("ident-a");
+  const projectB = makeTempDir("ident-b");
+  try {
+    const file1 = path.join(projectA, "src/calc.ts");
+    const file2 = path.join(projectA, "src/other.ts");
+    writeFileSyncEnsure(file1, `export function compute(val: number) {\n  const inner = val + 1;\n  return inner;\n}\n`);
+    writeFileSyncEnsure(file2, `export function compute(val: string) {\n  return val;\n}\n`);
+    writeFileSyncEnsure(path.join(projectB, "src/iso.ts"), `export const isolatedSymbol = 1;\n`);
+
+    const manager = new IndexPipelineManager({ dataDir });
+    manager.registerStages([
+      createProjectDiscoveryStage(),
+      createFileClassificationStage(),
+      createSourceParsingStage(),
+      createSymbolIndexStage(),
+    ]);
+    await manager.startProjectIndexing(projectA, { revision: 1 });
+    await manager.startProjectIndexing(projectB, { revision: 1 });
+    await manager.waitForProjectIdle(projectA);
+    await manager.waitForProjectIdle(projectB);
+
+    // Project isolation + exact & prefix search + parent/child + pagination
+    assert.equal((await core.findSymbolsByName(projectB, { name: "compute", exact: true })).length, 0);
+    const allCompute = await core.findSymbolsByName(projectA, { name: "compute", exact: true });
+    assert.equal(allCompute.length, 2);
+    assert.notEqual(allCompute[0].symbolId, allCompute[1].symbolId);
+
+    const prefixRes = await core.findSymbolsByName(projectA, { name: "comp", exact: false, limit: 1, offset: 0 });
+    assert.equal(prefixRes.length, 1);
+    const kindRes = await core.listSymbolsByKind(projectA, { kind: "function", exportedOnly: true });
+    assert.equal(kindRes.length, 2);
+    const expSyms = await core.listExportedSymbols(projectA);
+    assert.equal(expSyms.length, 2);
+
+    const rec1 = await core.getFileByPath(projectA, "src/calc.ts");
+    const compute1 = allCompute.find((s) => s.fileId === rec1.fileId);
+    const children1 = await core.getChildSymbols(projectA, compute1.symbolId);
+    assert.equal(children1.length, 2); // param `val` + constant `inner`
+    const innerSym = children1.find((c) => c.name === "inner");
+    const parentBack = await core.getParentSymbol(projectA, innerSym.symbolId);
+    assert.equal(parentBack?.symbolId, compute1.symbolId);
+
+    // Insert 5 comment lines above declaration -> startLine moves, symbolId stays IDENTICAL!
+    writeFileSyncEnsure(file1, `// 1\n// 2\n// 3\n// 4\n// 5\nexport function compute(val: number) {\n  const inner = val + 1;\n  return inner;\n}\n`);
+    await manager.invalidateFromChange(projectA, [{ kind: "change", path: "src/calc.ts", revision: 2 }]);
+    await manager.waitForProjectIdle(projectA);
+    const computeAfterLines = (await core.getSymbolsByFileId(projectA, rec1.fileId)).find((s) => s.name === "compute");
+    assert.equal(computeAfterLines?.startLine, 6);
+    assert.equal(computeAfterLines?.symbolId, compute1.symbolId);
+
+    // Rename file preserving fileId -> reuses AST AND preserves symbolId!
+    fs.renameSync(file1, path.join(projectA, "src/calc_renamed.ts"));
+    await manager.invalidateFromChange(projectA, [
+      { kind: "rename", path: "src/calc_renamed.ts", oldPath: "src/calc.ts", revision: 3 },
+    ]);
+    await manager.waitForProjectIdle(projectA);
+    const symMetaRename = JSON.parse(manager.getStageStatus(projectA, SYMBOL_INDEX_STAGE_ID).checkpointMeta);
+    assert.equal(symMetaRename.filesReused, 1);
+    assert.equal(symMetaRename.filesExtracted, 0);
+    const renamedRec = await core.getFileByPath(projectA, "src/calc_renamed.ts");
+    assert.equal(renamedRec.fileId, rec1.fileId);
+    assert.equal((await core.getSymbolById(projectA, compute1.symbolId))?.fileId, rec1.fileId);
+
+    // Rename declaration & move local into top-level -> new symbolIds!
+    writeFileSyncEnsure(
+      path.join(projectA, "src/calc_renamed.ts"),
+      `export const inner = 99;\nexport function computeV2(val: number) {\n  return val;\n}\n`
+    );
+    await manager.invalidateFromChange(projectA, [{ kind: "change", path: "src/calc_renamed.ts", revision: 4 }]);
+    await manager.waitForProjectIdle(projectA);
+    assert.equal(await core.getSymbolById(projectA, compute1.symbolId), null);
+    const movedInner = (await core.findSymbolsByName(projectA, { name: "inner", exact: true }))[0];
+    assert.equal(movedInner.parentSymbolId ?? null, null);
+    assert.notEqual(movedInner.symbolId, innerSym.symbolId);
+
+    // Delete file -> cascade deletes symbols/imports/exports
+    const oldFile2 = await core.getFileByPath(projectA, "src/other.ts");
+    await fsp.unlink(file2);
+    await manager.invalidateFromChange(projectA, [{ kind: "unlink", path: "src/other.ts", revision: 5 }]);
+    await manager.waitForProjectIdle(projectA);
+    assert.equal((await core.getSymbolsByFileId(projectA, oldFile2.fileId)).length, 0);
+
+    // Transition calc_renamed.ts -> calc.d.ts removes symbol records cleanly!
+    fs.renameSync(path.join(projectA, "src/calc_renamed.ts"), path.join(projectA, "src/calc.d.ts"));
+    await manager.invalidateFromChange(projectA, [
+      { kind: "rename", path: "src/calc.d.ts", oldPath: "src/calc_renamed.ts", revision: 6 },
+    ]);
+    await manager.waitForProjectIdle(projectA);
+    assert.equal((await core.getSymbolsByFileId(projectA, renamedRec.fileId)).length, 0);
+
+    await manager.shutdownPipeline();
+
+    // Extractor version bump 1 -> 2 re-extracts WITHOUT running source-parsing again!
+    writeFileSyncEnsure(path.join(projectA, "src/v2check.ts"), `export const versioned = 1;\n`);
+    const mgrV1 = new IndexPipelineManager({ dataDir });
+    mgrV1.registerStages([
+      createProjectDiscoveryStage(),
+      createFileClassificationStage(),
+      createSourceParsingStage(),
+      createSymbolIndexStage({ extractorVersion: 1 }),
+    ]);
+    await mgrV1.startProjectIndexing(projectA, { revision: 7 });
+    await mgrV1.waitForProjectIdle(projectA);
+    await mgrV1.invalidateFromChange(projectA, [
+      { kind: "add", path: "src/v2check.ts", revision: 8 },
+    ]);
+    await mgrV1.waitForProjectIdle(projectA);
+    await mgrV1.shutdownPipeline();
+
+    let parseExecuted = 0;
+    const parseStage = createSourceParsingStage();
+    const origParseExec = parseStage.execute.bind(parseStage);
+    parseStage.execute = async (ctx) => {
+      parseExecuted += 1;
+      return origParseExec(ctx);
+    };
+
+    const mgrV2 = new IndexPipelineManager({ dataDir });
+    mgrV2.registerStages([
+      createProjectDiscoveryStage(),
+      createFileClassificationStage(),
+      parseStage,
+      createSymbolIndexStage({ extractorVersion: 2 }),
+    ]);
+    await mgrV2.startProjectIndexing(projectA);
+    await mgrV2.waitForProjectIdle(projectA);
+    assert.equal(parseExecuted, 0);
+    const v2Sym = (await core.findSymbolsByName(projectA, { name: "versioned", exact: true }))[0];
+    assert.equal(v2Sym?.extractorVersion, 2);
+    await mgrV2.shutdownPipeline();
+  } finally {
+    rmSafe(projectA);
+    rmSafe(projectB);
+  }
+  console.log("OK");
+}
+
+async function testRecoveryCancellationAndLifecycle(dataDir) {
+  process.stdout.write("4. Testing restart recovery, cancellation & ProjectLifecycleController watcher sync... ");
+  const projectRoot = makeTempDir("life");
+  try {
+    writeFileSyncEnsure(path.join(projectRoot, "src/index.ts"), `export const boot = 1;\n`);
+
+    // A. Interrupted `running` state recovery
+    const mgr1 = new IndexPipelineManager({ dataDir });
+    mgr1.registerStages([
+      createProjectDiscoveryStage(),
+      createFileClassificationStage(),
+      createSourceParsingStage(),
+      createSymbolIndexStage(),
+    ]);
+    await mgr1.startProjectIndexing(projectRoot, { revision: 1 });
+    await mgr1.waitForProjectIdle(projectRoot);
+    await mgr1.shutdownPipeline();
+
+    await core.openProjectStorage(projectRoot, { dataDir });
+    const prev = await core.getStageState(projectRoot, SYMBOL_INDEX_STAGE_ID);
+    await core.updateStageState(projectRoot, {
+      stageId: SYMBOL_INDEX_STAGE_ID,
+      stageVersion: prev.stageVersion,
+      inputRevision: prev.inputRevision,
+      inputFingerprint: prev.inputFingerprint,
+      outputRevision: 0,
+      status: "running",
+      startedAtMs: Date.now() - 1000,
+      retryCount: 0,
+    });
+    await core.closeProjectStorage(projectRoot);
+
+    const controller = new ProjectLifecycleController({ dataDir });
+    const handle = await controller.openProject(projectRoot, undefined, { dataDir, debounceMs: 50 });
+    const canonicalRoot = handle.canonicalRoot;
+    await handle.startupPromise;
+    const status = await controller.pipelineManager.waitForProjectIdle(canonicalRoot);
+    assert.equal(status.stages[PROJECT_DISCOVERY_STAGE_ID].status, "completed");
+    assert.equal(status.stages[FILE_CLASSIFICATION_STAGE_ID].status, "completed");
+    assert.equal(status.stages[SOURCE_PARSING_STAGE_ID].status, "completed");
+    assert.equal(status.stages[SYMBOL_INDEX_STAGE_ID].status, "completed");
+
+    // Live edit updates symbol index automatically via watcher
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/index.ts"),
+      `export const boot = 1;\nexport function addedLiveSymbol() { return 42; }\n`
+    );
+    await waitFor(async () => {
+      await controller.watcherAdapter.flushProject(canonicalRoot).catch(() => {});
+      const st = controller.pipelineManager.getStageStatus(canonicalRoot, SYMBOL_INDEX_STAGE_ID);
+      if (st?.status !== "completed") return false;
+      const found = await core.findSymbolsByName(canonicalRoot, { name: "addedLiveSymbol", exact: true });
+      return found.length === 1;
+    }, 10000, 80);
+
+    await controller.shutdown();
+
+    // B. Cancellation test on symbol-index
+    for (let i = 0; i < 40; i += 1) {
+      writeFileSyncEnsure(path.join(projectRoot, `src/many_${i}.ts`), `export const item_${i} = ${i};\n`);
+    }
+    const cancelMgr = new IndexPipelineManager({ dataDir });
+    const symStage = createSymbolIndexStage({ batchSize: 5 });
+    const wrappedSymStage = {
+      ...symStage,
+      execute: async (ctx) => {
+        const wrappedStorage = {
+          ...ctx.storage,
+          listSymbolCandidatesCursor: async (opts) => {
+            await new Promise((r) => setTimeout(r, 20));
+            return ctx.storage.listSymbolCandidatesCursor(opts);
+          },
+        };
+        return symStage.execute({ ...ctx, storage: wrappedStorage });
+      },
+    };
+    cancelMgr.registerStages([
+      createProjectDiscoveryStage(),
+      createFileClassificationStage(),
+      createSourceParsingStage(),
+      wrappedSymStage,
+    ]);
+    await cancelMgr.startProjectIndexing(projectRoot, { revision: 2 });
+    await new Promise((r) => setTimeout(r, 120));
+    await cancelMgr.cancelStage(projectRoot, SYMBOL_INDEX_STAGE_ID, "test-cancel");
+    await cancelMgr.waitForProjectIdle(projectRoot);
+    const stCanc = cancelMgr.getStageStatus(projectRoot, SYMBOL_INDEX_STAGE_ID);
+    assert.ok(stCanc.status === "cancelled" || stCanc.status === "completed");
+    assert.equal(cancelMgr.getGlobalDiagnostics().activeStageCount, 0);
+    await cancelMgr.shutdownPipeline();
+  } finally {
+    rmSafe(projectRoot);
+  }
+  console.log("OK");
+}
+
+async function main() {
+  const dataDir = makeTempDir("appdata");
+  try {
+    await testAstExtractionAndReactHeuristics(dataDir);
+    await testImportsExportsAndLinks(dataDir);
+    await testIdentitySearchPaginationAndIncremental(dataDir);
+    await testRecoveryCancellationAndLifecycle(dataDir);
+    console.log("\nALL PHASE 5.6 SYMBOL INDEX TESTS PASSED!");
+  } finally {
+    await core.closeAllProjectStorages().catch(() => {});
+    rmSafe(dataDir);
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

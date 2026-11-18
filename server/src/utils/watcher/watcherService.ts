@@ -9,7 +9,7 @@ import {
   type WatchEvent,
 } from "../../native/codetraxisCore";
 import { WatcherLogger, type WatcherLogLevel } from "./watcherLogger";
-import { EventCoalescer, type CoalescerMetrics } from "./eventCoalescer";
+import { EventCoalescer, type CoalescerMetrics, type FlushSummary } from "./eventCoalescer";
 import { IncrementalTreeEngine } from "../tree/incrementalTreeEngine";
 import { snapshotManager } from "../tree/snapshotManager";
 import type { TreePatchMessage, TreeResyncMessage } from "../tree/treeTypes";
@@ -29,6 +29,10 @@ export interface WatcherOptions {
   debounceMs?: number;
   logLevel?: WatcherLogLevel;
   disableIncremental?: boolean;
+  /** Optional coalesced batch observer for pipeline invalidation adapters. */
+  onEventsFlushed?: (summary: FlushSummary, targetDir: string, revision: number) => void;
+  /** Optional cleanup callback invoked when the watcher closes. */
+  onClose?: () => Promise<void> | void;
 }
 
 export interface WatcherHandle {
@@ -161,11 +165,21 @@ export const startWatcher = (
     }
 
     const summary = coalescer.flush();
+    const notifyInvalidation = (revision: number) => {
+      if (options?.onEventsFlushed && (summary.events.length > 0 || summary.treeChanged)) {
+        try {
+          options.onEventsFlushed(summary, targetDir, revision);
+        } catch (err) {
+          logger.logError("Watcher invalidation hook error", err);
+        }
+      }
+    };
 
     if (!options?.disableIncremental && summary.events.length > 0) {
       engine
         .handleBatch(summary.events)
         .then((patch) => {
+          notifyInvalidation(patch ? patch.revision : engine.getRevision());
           if (patch) {
             broadcast(patch);
           } else if (summary.treeChanged) {
@@ -173,11 +187,15 @@ export const startWatcher = (
           }
         })
         .catch((err) => {
+          notifyInvalidation(engine.getRevision());
           logger.logError("Incremental patch error, falling back to full refresh", err);
           broadcast({ type: "tree_changed" });
         });
-    } else if (summary.treeChanged) {
-      broadcast({ type: "tree_changed" });
+    } else {
+      notifyInvalidation(engine.getRevision());
+      if (summary.treeChanged) {
+        broadcast({ type: "tree_changed" });
+      }
     }
 
     for (const filePath of summary.fileChanges) {
@@ -282,6 +300,7 @@ export const startWatcher = (
         snapshotManager.removeEngine(engine.projectId);
         logger.logStop("chokidar");
         await watcher.close();
+        await options?.onClose?.();
       },
       getMetrics: () => coalescer.getMetrics(),
       getLogger: () => logger,
@@ -314,7 +333,7 @@ export const startWatcher = (
 
       const handle: WatcherHandle = {
         backend: "rust",
-        close: () => {
+        close: async () => {
           if (activeWatcherHandle === handle) {
             activeWatcherHandle = null;
           }
@@ -326,6 +345,7 @@ export const startWatcher = (
           snapshotManager.removeEngine(engine.projectId);
           logger.logStop("rust");
           nativeWatcher.stop();
+          await options?.onClose?.();
         },
         getMetrics: () => coalescer.getMetrics(),
         getLogger: () => logger,

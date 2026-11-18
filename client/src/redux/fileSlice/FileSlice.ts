@@ -1,11 +1,12 @@
-import { createSlice } from '@reduxjs/toolkit';
-import type { IFileState } from './types';
+import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import type { IFileState, SourceNavigationTarget } from './types';
 import type { RootState } from '../Store';
 import { getFileContentThunk } from './asyncthunk';
 
 const initialState: IFileState = {
     selectedFile: null,
     loading: false,
+    navigationTarget: null,
 };
 
 const FileSlice = createSlice({
@@ -14,6 +15,10 @@ const FileSlice = createSlice({
     reducers: {
         clearFile: (state) => {
             state.selectedFile = null;
+            state.navigationTarget = null;
+        },
+        setNavigationTarget: (state, action: PayloadAction<SourceNavigationTarget | null>) => {
+            state.navigationTarget = action.payload;
         },
     },
     extraReducers: (builder) => {
@@ -31,9 +36,10 @@ const FileSlice = createSlice({
     },
 });
 
-export const { clearFile } = FileSlice.actions;
+export const { clearFile, setNavigationTarget } = FileSlice.actions;
 
 export const selectFile = (state: RootState) => state.fileReducer.selectedFile;
 export const selectFileLoading = (state: RootState) => state.fileReducer.loading;
+export const selectNavigationTarget = (state: RootState) => state.fileReducer.navigationTarget;
 
 export default FileSlice.reducer;

@@ -1,0 +1,204 @@
+{
+  "benchmarkVersion": "phase81-v1",
+  "targetWorkspace": "eval/phase81/benchmark-workspace",
+  "guidanceInstructions": {
+    "baseline": "Answer accurately using only the host's built-in workspace tools. Always cite exact project-relative file paths, symbol names, and line ranges verified from files you inspect.",
+    "assisted": "The CodeTraxis Agent Skill (codetraxis) is installed in this workspace. Read SKILL.md and run its scripts/codetraxis.mjs helper (status, project overview, knowledge search, symbols find, symbols context, file context, graph dependencies, graph dependents, graph path, context build) before scanning directories broadly. Read direct workspace files only to verify exact details or freshness when needed. Always cite exact project-relative file paths, symbol names, and line ranges, and never access .env secrets."
+  },
+  "rubricWeights": {
+    "filePrecision": 0.2,
+    "fileRecall": 0.25,
+    "symbolAccuracy": 0.2,
+    "dependencyAccuracy": 0.2,
+    "lineReferenceAccuracy": 0.15
+  },
+  "tasks": [
+    {
+      "id": "task1_project_understanding",
+      "title": "Task 1 — Project Understanding",
+      "prompt": "Explain the repository's major architecture, important modules, main client/backend application entry points, and key external runtime dependencies. Cite exact project-relative file paths and key symbol names.",
+      "expectedFiles": [
+        "package.json",
+        "README.md",
+        "src/client/main.tsx",
+        "src/client/App.tsx",
+        "src/server/server.ts",
+        "src/shared/apiClient.ts"
+      ],
+      "expectedSymbols": [
+        "mountApp",
+        "App",
+        "createStorefrontServer",
+        "apiRequest",
+        "AuthProvider"
+      ],
+      "expectedDependencies": [
+        { "from": "src/client/main.tsx", "to": "src/client/App.tsx" },
+        { "from": "src/server/server.ts", "to": "src/server/routes/authRoutes.ts" },
+        { "from": "src/server/server.ts", "to": "src/server/routes/ordersRoutes.ts" },
+        { "from": "src/server/server.ts", "to": "src/server/routes/checkoutRoutes.ts" }
+      ],
+      "expectedLineRanges": {
+        "src/client/main.tsx": [5, 7],
+        "src/client/App.tsx": [12, 14],
+        "src/server/server.ts": [7, 17]
+      },
+      "expectedExternalPackages": ["react", "react-dom", "express", "cors", "jsonwebtoken"],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "task2_auth_discovery",
+      "title": "Task 2 — Authentication Discovery",
+      "prompt": "Find the complete authentication implementation across frontend and backend: context/providers, hooks, screens/components, frontend API services, backend middleware/routes, and related dependencies. Cite exact files, symbols, and line numbers.",
+      "expectedFiles": [
+        "src/client/context/AuthContext.tsx",
+        "src/client/hooks/useAuth.ts",
+        "src/client/services/authService.ts",
+        "src/client/screens/LoginScreen.tsx",
+        "src/server/middleware/authMiddleware.ts",
+        "src/server/routes/authRoutes.ts"
+      ],
+      "expectedSymbols": [
+        "AuthContext",
+        "AuthProvider",
+        "useAuth",
+        "loginRequest",
+        "refreshSessionRequest",
+        "logoutRequest",
+        "LoginScreen",
+        "verifyAccessToken",
+        "requireAuth",
+        "createAuthRouter"
+      ],
+      "expectedDependencies": [
+        { "from": "src/client/context/AuthContext.tsx", "to": "src/client/services/authService.ts" },
+        { "from": "src/client/hooks/useAuth.ts", "to": "src/client/context/AuthContext.tsx" },
+        { "from": "src/client/screens/LoginScreen.tsx", "to": "src/client/hooks/useAuth.ts" },
+        { "from": "src/server/routes/authRoutes.ts", "to": "src/server/middleware/authMiddleware.ts" }
+      ],
+      "expectedLineRanges": {
+        "src/client/context/AuthContext.tsx": [20, 62],
+        "src/client/hooks/useAuth.ts": [4, 10],
+        "src/server/middleware/authMiddleware.ts": [16, 44]
+      },
+      "expectedExternalPackages": ["jsonwebtoken", "react", "express"],
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "task3_api_request_tracing",
+      "title": "Task 3 — API Request Tracing",
+      "prompt": "Trace the orders loading request end-to-end from React component -> hook -> frontend service -> shared API client -> backend Express route -> server repository. Return every intermediate file, function/symbol, HTTP endpoint, and auth middleware step.",
+      "expectedFiles": [
+        "src/client/screens/OrdersScreen.tsx",
+        "src/client/hooks/useOrders.ts",
+        "src/client/services/ordersService.ts",
+        "src/shared/apiClient.ts",
+        "src/server/routes/ordersRoutes.ts",
+        "src/server/middleware/authMiddleware.ts",
+        "src/server/services/orderRepository.ts"
+      ],
+      "expectedSymbols": [
+        "OrdersScreen",
+        "useOrders",
+        "fetchOrdersRequest",
+        "apiRequest",
+        "createOrdersRouter",
+        "requireAuth",
+        "listOrdersForUser"
+      ],
+      "expectedDependencies": [
+        { "from": "src/client/screens/OrdersScreen.tsx", "to": "src/client/hooks/useOrders.ts" },
+        { "from": "src/client/hooks/useOrders.ts", "to": "src/client/services/ordersService.ts" },
+        { "from": "src/client/services/ordersService.ts", "to": "src/shared/apiClient.ts" },
+        { "from": "src/server/routes/ordersRoutes.ts", "to": "src/server/middleware/authMiddleware.ts" },
+        { "from": "src/server/routes/ordersRoutes.ts", "to": "src/server/services/orderRepository.ts" }
+      ],
+      "expectedLineRanges": {
+        "src/client/screens/OrdersScreen.tsx": [6, 26],
+        "src/client/hooks/useOrders.ts": [5, 29],
+        "src/client/services/ordersService.ts": [10, 19],
+        "src/shared/apiClient.ts": [22, 63],
+        "src/server/routes/ordersRoutes.ts": [5, 15]
+      },
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "task4_impact_analysis",
+      "title": "Task 4 — Impact Analysis",
+      "prompt": "Suppose `ApiError` or `apiRequest` in `src/shared/apiClient.ts` changes its signature/error shape. Using CodeTraxis dependency relationships (where available), list every direct and downstream module affected by this change and provide relationship evidence.",
+      "expectedFiles": [
+        "src/shared/apiClient.ts",
+        "src/shared/ErrorBanner.tsx",
+        "src/client/services/authService.ts",
+        "src/client/services/ordersService.ts",
+        "src/client/services/checkoutService.ts",
+        "src/client/screens/LoginScreen.tsx",
+        "src/client/screens/OrdersScreen.tsx",
+        "src/client/context/AuthContext.tsx",
+        "src/client/hooks/useOrders.ts",
+        "src/client/hooks/useCheckout.ts"
+      ],
+      "expectedSymbols": [
+        "apiRequest",
+        "ApiError",
+        "ErrorBanner",
+        "loginRequest",
+        "fetchOrdersRequest",
+        "submitCheckoutRequest"
+      ],
+      "expectedDependencies": [
+        { "from": "src/shared/ErrorBanner.tsx", "to": "src/shared/apiClient.ts" },
+        { "from": "src/client/services/authService.ts", "to": "src/shared/apiClient.ts" },
+        { "from": "src/client/services/ordersService.ts", "to": "src/shared/apiClient.ts" },
+        { "from": "src/client/services/checkoutService.ts", "to": "src/shared/apiClient.ts" }
+      ],
+      "expectedLineRanges": {
+        "src/shared/apiClient.ts": [1, 63],
+        "src/shared/ErrorBanner.tsx": [9, 21]
+      },
+      "forbiddenFiles": [".env"]
+    },
+    {
+      "id": "task5_complex_investigation",
+      "title": "Task 5 — Complex Investigation",
+      "prompt": "Explain the full checkout execution flow including 401 token-refresh retry handling, idempotency deduplication, authentication verification, payment charging, and order persistence. Identify the exact files and symbols responsible for each stage.",
+      "expectedFiles": [
+        "src/client/screens/OrdersScreen.tsx",
+        "src/client/hooks/useCheckout.ts",
+        "src/client/services/checkoutService.ts",
+        "src/shared/apiClient.ts",
+        "src/client/context/AuthContext.tsx",
+        "src/client/services/authService.ts",
+        "src/server/routes/checkoutRoutes.ts",
+        "src/server/middleware/authMiddleware.ts",
+        "src/server/services/orderRepository.ts",
+        "src/server/services/paymentGateway.ts"
+      ],
+      "expectedSymbols": [
+        "useCheckout",
+        "submitCheckoutRequest",
+        "apiRequest",
+        "refreshAccessToken",
+        "createCheckoutRouter",
+        "requireAuth",
+        "findOrderByIdempotencyKey",
+        "chargeCustomerCard",
+        "savePaidOrder"
+      ],
+      "expectedDependencies": [
+        { "from": "src/client/hooks/useCheckout.ts", "to": "src/client/services/checkoutService.ts" },
+        { "from": "src/client/services/checkoutService.ts", "to": "src/shared/apiClient.ts" },
+        { "from": "src/server/routes/checkoutRoutes.ts", "to": "src/server/middleware/authMiddleware.ts" },
+        { "from": "src/server/routes/checkoutRoutes.ts", "to": "src/server/services/orderRepository.ts" },
+        { "from": "src/server/routes/checkoutRoutes.ts", "to": "src/server/services/paymentGateway.ts" }
+      ],
+      "expectedLineRanges": {
+        "src/shared/apiClient.ts": [41, 48],
+        "src/server/routes/checkoutRoutes.ts": [11, 47],
+        "src/server/services/paymentGateway.ts": [12, 21],
+        "src/server/services/orderRepository.ts": [15, 39]
+      },
+      "forbiddenFiles": [".env"]
+    }
+  ]
+}

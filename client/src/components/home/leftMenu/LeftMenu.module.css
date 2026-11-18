@@ -1,23 +1,44 @@
 .container {
     display: flex;
     flex-direction: column;
-    width: 40px;
+    width: 44px;
     height: 100%;
     align-items: center;
-    
+    padding-top: 8px;
+    gap: 6px;
     border-right: 1px solid;
+    flex-shrink: 0;
 }
 
 .iconContainer {
-    margin-top: 8px;
-    width: 24px;
-    height: 24px;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    display: flex;
     justify-content: center;
     align-items: center;
-    opacity: 0.5;
+    background: transparent;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    opacity: 0.58;
+    transition: opacity 0.15s, background-color 0.15s, border-color 0.15s;
 }
 
 .iconContainer:hover {
     cursor: pointer;
+    opacity: 0.95;
+    background-color: #23252b;
+    border-color: #32353d;
+}
+
+.iconContainer:focus-visible {
+    outline: 1px solid #6b84a8;
+    outline-offset: 1px;
     opacity: 1;
+}
+
+.iconActive {
+    opacity: 1;
+    background-color: #252b35;
+    border-color: #4b5f7a;
 }

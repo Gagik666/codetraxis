@@ -103,6 +103,7 @@ export const DebugPanel = ({ expansion: externalExpansion }: DebugPanelProps = {
             return (
               <button
                 key={f.key}
+                data-testid={`debug-tab-${f.key}`}
                 className={`${styles.filterBtn} ${filter === f.key ? styles.filterBtnActive : ""}`}
                 onClick={() => {
                   dispatch(setFilter(f.key));

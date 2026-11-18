@@ -72,6 +72,52 @@ const spinner = {
 
 // ── Args ──────────────────────────────────────────────────────────────────────
 const args      = process.argv.slice(2);
+
+const UNIFIED_CLI_COMMANDS = new Set([
+  'status',
+  'project',
+  'indexing',
+  'context',
+  'knowledge',
+  'symbols',
+  'graph',
+  'runtime',
+  'file',
+]);
+
+if (UNIFIED_CLI_COMMANDS.has(args[0])) {
+  const { pathToFileURL } = require('node:url');
+  const cliEntry = path.join(__dirname, '../codetraxisAgent/ai/cli/codetraxis.mjs');
+  import(pathToFileURL(cliEntry).href)
+    .then(({ executeUnifiedCli }) => executeUnifiedCli(args, { skillRoot: null }))
+    .then(({ exitCode }) => process.exit(exitCode))
+    .catch((err) => {
+      process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
+      process.exit(1);
+    });
+  return;
+}
+
+if (args[0] === 'skill') {
+  const skillCliDist = path.join(__dirname, '../server/dist/skills/skillCli.js');
+  if (!fs.existsSync(skillCliDist)) {
+    try {
+      execSync('npm run build:server', { cwd: path.join(__dirname, '..'), stdio: 'inherit' });
+    } catch {
+      process.stderr.write(`\n  ${c.red}✗${c.reset}  failed to build CodeTraxis Skill CLI\n\n`);
+      process.exit(1);
+    }
+  }
+  const { runSkillCli } = require(skillCliDist);
+  runSkillCli(args.slice(1), process.cwd())
+    .then((code) => process.exit(code))
+    .catch((err) => {
+      process.stderr.write(`\n  ${c.red}✗${c.reset}  ${err instanceof Error ? err.message : String(err)}\n\n`);
+      process.exit(1);
+    });
+  return;
+}
+
 const devMode   = args.includes('--dev');
 const showHelp  = args.includes('--help') || args.includes('-h');
 const targetArg = args.find(a => !a.startsWith('-'));
@@ -82,12 +128,14 @@ const PORT      = parseInt(process.env.PORT || '3333', 10);
 if (showHelp) {
   process.stdout.write([
     '',
-    `  ${c.cyan}${c.bold}codetraxis${c.reset}  — live file tree, code viewer & debug panel`,
+    `  ${c.cyan}${c.bold}codetraxis${c.reset}  — live file tree, code viewer & project intelligence`,
     '',
     `  ${c.bold}Usage${c.reset}`,
     `    codetraxis [path]          start for the given project directory`,
     `    codetraxis .               start for the current directory`,
     `    codetraxis --dev           start in development mode`,
+    `    codetraxis skill <cmd>     generate, install, update, status, uninstall Skills`,
+    `    codetraxis <ai-cmd>        AI CLI (status, project, indexing, context, knowledge, symbols, graph, runtime)`,
     `    codetraxis --help          show this help`,
     '',
     `  ${c.bold}Env vars${c.reset}`,
@@ -325,7 +373,7 @@ async function startDev() {
   const server = spawn(npmCmd, ['run', 'dev'], {
     cwd: serverPath,
     stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, WORKING_DIR: ROOT, PORT: String(port) },
+    env: { ...process.env, WORKING_DIR: ROOT, PORT: String(port), NODE_ENV: process.env.NODE_ENV || 'development' },
   });
 
   const client = spawn(npmCmd, ['run', 'dev'], {

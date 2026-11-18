@@ -1,0 +1,145 @@
+{
+  "catalogDate": "2026-11-16",
+  "pricingUnit": "USD per 1M tokens",
+  "notes": [
+    "Prices captured from official provider catalogs on 2026-11-16.",
+    "Google Gemini 4 Argon / Carbon rates are $2.00 input / $10.00 output through 2026-11-30 and double to $4.00 / $20.00 starting 2026-12-01.",
+    "Google thinking/reasoning tokens are billed at the output token rate.",
+    "When using subscription IDE tiers (Cursor Pro/Business, Kiro, Antigravity), distinguish subscription plan quotas from API list-price cost estimates."
+  ],
+  "models": [
+    {
+      "provider": "Google",
+      "displayName": "Gemini 4 Carbon",
+      "modelId": "gemini-4-carbon",
+      "tier": "flagship_reasoning",
+      "roleInStudy": "primary_flagship",
+      "contextWindowTokens": null,
+      "pricingPerMillionUsd": {
+        "input": 2.0,
+        "cachedInput": 0.1,
+        "output": 10.0,
+        "scheduledInput20261201": 4.0,
+        "scheduledOutput20261201": 20.0
+      },
+      "officialSource": "https://ai.google.dev/pricing"
+    },
+    {
+      "provider": "Google",
+      "displayName": "Gemini 4 Argon",
+      "modelId": "gemini-4-argon",
+      "tier": "flagship_reasoning",
+      "roleInStudy": "optional_alternate_flagship",
+      "contextWindowTokens": null,
+      "pricingPerMillionUsd": {
+        "input": 2.0,
+        "cachedInput": 0.1,
+        "output": 10.0,
+        "scheduledInput20261201": 4.0,
+        "scheduledOutput20261201": 20.0
+      },
+      "officialSource": "https://ai.google.dev/pricing"
+    },
+    {
+      "provider": "Google",
+      "displayName": "Gemini 4 Hydrogen",
+      "modelId": "gemini-4-hydrogen",
+      "tier": "cost_efficient_fast",
+      "roleInStudy": "primary_fast",
+      "contextWindowTokens": null,
+      "pricingPerMillionUsd": {
+        "input": 1.5,
+        "cachedInput": null,
+        "output": 7.5
+      },
+      "officialSource": "https://ai.google.dev/pricing"
+    },
+    {
+      "provider": "Anthropic",
+      "displayName": "Claude Opus 5.5",
+      "modelId": "claude-opus-5.5",
+      "tier": "flagship_reasoning",
+      "roleInStudy": "primary_flagship",
+      "contextWindowTokens": null,
+      "pricingPerMillionUsd": {
+        "input": 4.0,
+        "cachedInput": null,
+        "output": 20.0
+      },
+      "officialSource": "https://www.anthropic.com/pricing"
+    },
+    {
+      "provider": "Anthropic",
+      "displayName": "Claude Sonnet 5.5",
+      "modelId": "claude-sonnet-5.5",
+      "tier": "cost_efficient_fast",
+      "roleInStudy": "primary_fast",
+      "contextWindowTokens": null,
+      "pricingPerMillionUsd": {
+        "input": 2.0,
+        "cachedInput": null,
+        "output": 10.0
+      },
+      "officialSource": "https://www.anthropic.com/pricing"
+    },
+    {
+      "provider": "Anthropic",
+      "displayName": "Claude Fable 5.2",
+      "modelId": "claude-fable-5.2",
+      "tier": "specialized_reasoning",
+      "roleInStudy": "optional",
+      "contextWindowTokens": null,
+      "pricingPerMillionUsd": {
+        "input": 8.0,
+        "cachedInput": null,
+        "output": 40.0
+      },
+      "officialSource": "https://www.anthropic.com/pricing"
+    },
+    {
+      "provider": "OpenAI",
+      "displayName": "GPT-6 Astra",
+      "modelId": "gpt-6-astra",
+      "tier": "flagship_reasoning",
+      "roleInStudy": "primary_flagship",
+      "contextWindowTokens": 1050000,
+      "maxOutputTokens": 128000,
+      "pricingPerMillionUsd": {
+        "input": 10.0,
+        "cachedInput": 1.0,
+        "output": 50.0
+      },
+      "officialSource": "https://platform.openai.com/docs/models"
+    },
+    {
+      "provider": "OpenAI",
+      "displayName": "GPT-6.1 Sol",
+      "modelId": "gpt-6.1-sol",
+      "tier": "cost_efficient_fast",
+      "roleInStudy": "primary_fast",
+      "contextWindowTokens": 1050000,
+      "maxOutputTokens": 128000,
+      "pricingPerMillionUsd": {
+        "input": 2.0,
+        "cachedInput": null,
+        "output": 10.0
+      },
+      "officialSource": "https://platform.openai.com/docs/models"
+    },
+    {
+      "provider": "OpenAI",
+      "displayName": "GPT-6 Luna",
+      "modelId": "gpt-6-luna",
+      "tier": "high_volume_economy",
+      "roleInStudy": "optional",
+      "contextWindowTokens": 1050000,
+      "maxOutputTokens": 128000,
+      "pricingPerMillionUsd": {
+        "input": null,
+        "cachedInput": null,
+        "output": 0.5
+      },
+      "officialSource": "https://platform.openai.com/docs/models"
+    }
+  ]
+}

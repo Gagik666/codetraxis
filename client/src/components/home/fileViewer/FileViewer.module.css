@@ -64,6 +64,70 @@
   color: #ccc;
 }
 
+.headerRight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.editorControlGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.editorBtn {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 5px;
+  border: 1px solid #35373d;
+  background: #23252a;
+  color: #d4d7df;
+  font-size: 11px;
+  font-family: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: background 0.14s, border-color 0.14s, color 0.14s;
+}
+
+.editorBtn:hover:not(:disabled) {
+  background: #2c3038;
+  border-color: #4c5363;
+  color: #ffffff;
+}
+
+.editorBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.editorSelect {
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid #32343b;
+  background: #18191c;
+  color: #c8ccd6;
+  font-size: 11px;
+  font-family: inherit;
+}
+
+.editorStatusOk {
+  font-size: 11px;
+  color: #8fb877;
+  white-space: nowrap;
+}
+
+.editorStatusErr {
+  font-size: 11px;
+  color: #f3a18d;
+  white-space: nowrap;
+}
+
 /* ── Single pane (code / preview) ── */
 
 .pane {
