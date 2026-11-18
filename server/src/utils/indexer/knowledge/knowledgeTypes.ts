@@ -247,6 +247,7 @@ export interface GraphEvidenceEntry {
     | "dispatches_thunk";
   resolutionReason: string;
   confidence: number;
+  confidenceTier?: "proven" | "likely" | "ambiguous";
   hop: number;
   targetInDegree: number;
   relevanceScore: number;

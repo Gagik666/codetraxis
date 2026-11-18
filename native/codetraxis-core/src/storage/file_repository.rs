@@ -255,8 +255,21 @@ pub fn delete_files_batch_internal(
 
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         {
+            let mut mark_refs_stale = tx.prepare_cached(
+                "UPDATE reference_index_files
+                 SET index_status = 'stale'
+                 WHERE file_id IN (SELECT file_id FROM files WHERE relative_path = ?1)
+                    OR file_id IN (
+                        SELECT DISTINCT sr.file_id
+                        FROM symbol_references sr
+                        JOIN files f ON f.relative_path = ?1
+                        WHERE sr.target_file_id = f.file_id
+                           OR sr.target_symbol_id IN (SELECT symbol_id FROM symbols WHERE file_id = f.file_id)
+                    )",
+            )?;
             let mut stmt_del = tx.prepare_cached("DELETE FROM files WHERE relative_path = ?1")?;
             for p in &relative_paths {
+                mark_refs_stale.execute(params![p])?;
                 let changed = stmt_del.execute(params![p])?;
                 if changed > 0 {
                     deleted += changed as u32;
@@ -310,12 +323,26 @@ pub fn rename_stored_file_internal(
 
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let out = {
+            let mut mark_refs_stale_by_path = tx.prepare_cached(
+                "UPDATE reference_index_files
+                 SET index_status = 'stale'
+                 WHERE file_id IN (SELECT file_id FROM files WHERE relative_path = ?1)
+                    OR file_id IN (
+                        SELECT DISTINCT sr.file_id
+                        FROM symbol_references sr
+                        JOIN files f ON f.relative_path = ?1
+                        WHERE sr.target_file_id = f.file_id
+                           OR sr.target_symbol_id IN (SELECT symbol_id FROM symbols WHERE file_id = f.file_id)
+                    )",
+            )?;
             if old_relative_path != new_relative_path {
+                mark_refs_stale_by_path.execute(params![new_relative_path])?;
                 // If target already existed from a prior overwrite, remove it before moving row.
                 let mut stmt_rm_target =
                     tx.prepare_cached("DELETE FROM files WHERE relative_path = ?1")?;
                 stmt_rm_target.execute(params![new_relative_path])?;
             }
+            mark_refs_stale_by_path.execute(params![old_relative_path])?;
 
             let mut stmt_move = tx.prepare_cached(
                 "UPDATE files
@@ -608,6 +635,22 @@ pub fn delete_files_by_prefix_internal(
 
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         {
+            let mut mark_refs_stale_prefix = tx.prepare_cached(
+                "UPDATE reference_index_files
+                 SET index_status = 'stale'
+                 WHERE file_id IN (
+                        SELECT file_id FROM files
+                        WHERE relative_path = ?1
+                           OR (relative_path >= ?2 AND relative_path < ?3)
+                    )
+                    OR file_id IN (
+                        SELECT DISTINCT sr.file_id
+                        FROM symbol_references sr
+                        JOIN files f ON (f.relative_path = ?1 OR (f.relative_path >= ?2 AND f.relative_path < ?3))
+                        WHERE sr.target_file_id = f.file_id
+                           OR sr.target_symbol_id IN (SELECT symbol_id FROM symbols WHERE file_id = f.file_id)
+                    )",
+            )?;
             let mut stmt_del = tx.prepare_cached(
                 "DELETE FROM files
                  WHERE relative_path = ?1
@@ -616,6 +659,7 @@ pub fn delete_files_by_prefix_internal(
             for pref in &clean_prefixes {
                 let lower = format!("{pref}/");
                 let upper = format!("{pref}0"); // ASCII '0' == '/' + 1
+                mark_refs_stale_prefix.execute(params![pref, lower, upper])?;
                 let changed = stmt_del.execute(params![pref, lower, upper])?;
                 if changed > 0 {
                     deleted = deleted.saturating_add(changed as u32);
@@ -661,6 +705,19 @@ pub fn prune_files_before_revision_internal(
 
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let count = {
+            let mut mark_refs_stale_rev = tx.prepare_cached(
+                "UPDATE reference_index_files
+                 SET index_status = 'stale'
+                 WHERE file_id IN (SELECT file_id FROM files WHERE last_observed_revision < ?1)
+                    OR file_id IN (
+                        SELECT DISTINCT sr.file_id
+                        FROM symbol_references sr
+                        JOIN files f ON f.last_observed_revision < ?1
+                        WHERE sr.target_file_id = f.file_id
+                           OR sr.target_symbol_id IN (SELECT symbol_id FROM symbols WHERE file_id = f.file_id)
+                    )",
+            )?;
+            mark_refs_stale_rev.execute(params![min_revision])?;
             let mut stmt =
                 tx.prepare_cached("DELETE FROM files WHERE last_observed_revision < ?1")?;
             stmt.execute(params![min_revision])? as u32

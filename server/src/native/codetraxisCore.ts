@@ -2343,6 +2343,7 @@ export interface StoredSymbolReferenceRecord {
   line: number;
   sourceParseFingerprint: string;
   createdAtMs: number;
+  confidenceTier: "proven" | "likely" | "ambiguous";
 }
 
 export interface ReferenceIndexFileRecord {
@@ -2363,6 +2364,7 @@ export interface ReferenceIndexFileRecord {
 export interface ReferenceQueryOptions {
   refKinds?: string[];
   resolvedOnly?: boolean;
+  minConfidenceTier?: "proven" | "likely" | "ambiguous";
   limit?: number;
 }
 

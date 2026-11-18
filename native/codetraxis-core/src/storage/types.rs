@@ -1244,6 +1244,7 @@ pub struct StoredSymbolReferenceRecord {
     pub line: i64,
     pub source_parse_fingerprint: String,
     pub created_at_ms: i64,
+    pub confidence_tier: String,
 }
 
 #[napi(object)]
@@ -1268,6 +1269,7 @@ pub struct ReferenceIndexFileRecord {
 pub struct ReferenceQueryOptions {
     pub ref_kinds: Option<Vec<String>>,
     pub resolved_only: Option<bool>,
+    pub min_confidence_tier: Option<String>,
     pub limit: Option<u32>,
 }
 

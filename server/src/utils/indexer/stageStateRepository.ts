@@ -7,6 +7,7 @@ import {
   deleteFilesByPrefix,
   deleteKnowledgeUnitsByIds,
   deleteParseResultsByFileIds,
+  deleteReferencesByFileIds,
   deleteSymbolsByFileIds,
   findGraphPath,
   findImportersByCandidatePaths,
@@ -36,6 +37,7 @@ import {
   getKnowledgeUnitsByEntity,
   getParentSymbol,
   getParseResultsByFileIds,
+  getReferenceIndexFile,
   getStageState,
   getSymbolById,
   getSymbolsByFileId,
@@ -51,6 +53,7 @@ import {
   listKnowledgeUnitsCursor,
   listParseCandidatesCursor,
   listParseResults,
+  listReferenceIndexFiles,
   listStageStates,
   listSymbolCandidatesCursor,
   listSymbolsByKind,
@@ -58,8 +61,12 @@ import {
   openProjectStorage,
   pruneFilesBeforeRevision,
   pruneStaleKnowledgeUnits,
+  queryIncomingReferencesByFile,
+  queryIncomingReferencesBySymbol,
+  queryOutgoingReferences,
   renameStoredFile,
   replaceFileDependenciesBatch,
+  replaceFileReferencesBatch,
   replaceFileSymbolsBatch,
   saveDependencyConfigState,
   searchKnowledgeUnits,
@@ -85,6 +92,7 @@ import {
   type FileCursorOptions,
   type FileDependencyBundleInput,
   type FileQueryOptions,
+  type FileReferenceBundleInput,
   type FileSymbolBundleInput,
   type FileUpsertInput,
   type FilesBatchLookupResult,
@@ -112,6 +120,10 @@ import {
   type ParseResultInput,
   type ParseResultQueryOptions,
   type ProjectStorageInfo,
+  type ReferenceBatchReplaceResult,
+  type ReferenceDeleteResult,
+  type ReferenceIndexFileRecord,
+  type ReferenceQueryOptions,
   type StageStateInput,
   type StageStateRecord,
   type StorageOpenOptions,
@@ -125,6 +137,7 @@ import {
   type StoredModuleImportRecord,
   type StoredParseResultRecord,
   type StoredSymbolRecord,
+  type StoredSymbolReferenceRecord,
   type SymbolCandidateCursorOptions,
   type SymbolCandidateRecord,
   type SymbolKindQueryOptions,
@@ -621,6 +634,51 @@ export class StageStateRepository {
         this.limiter.withStorageSlot(() => searchKnowledgeUnits(canonicalRoot, options)),
       getKnowledgeIndexStats: (): Promise<KnowledgeIndexStats> =>
         this.limiter.withStorageSlot(() => getKnowledgeIndexStats(canonicalRoot)),
+      replaceFileReferencesBatch: (
+        bundles: FileReferenceBundleInput[]
+      ): Promise<ReferenceBatchReplaceResult> =>
+        this.limiter.withStorageSlot(() =>
+          replaceFileReferencesBatch(canonicalRoot, bundles)
+        ),
+      deleteReferencesByFileIds: (fileIds: number[]): Promise<ReferenceDeleteResult> =>
+        this.limiter.withStorageSlot(() =>
+          deleteReferencesByFileIds(canonicalRoot, fileIds)
+        ),
+      getReferenceIndexFile: (
+        fileId: number
+      ): Promise<ReferenceIndexFileRecord | null> =>
+        this.limiter.withStorageSlot(() =>
+          getReferenceIndexFile(canonicalRoot, fileId)
+        ),
+      listReferenceIndexFiles: (
+        indexStatus?: "needs_indexing" | "indexed" | "stale" | "failed",
+        afterFileId?: number,
+        limit?: number
+      ): Promise<ReferenceIndexFileRecord[]> =>
+        this.limiter.withStorageSlot(() =>
+          listReferenceIndexFiles(canonicalRoot, indexStatus, afterFileId, limit)
+        ),
+      queryOutgoingReferences: (
+        fileId: number,
+        options?: ReferenceQueryOptions
+      ): Promise<StoredSymbolReferenceRecord[]> =>
+        this.limiter.withStorageSlot(() =>
+          queryOutgoingReferences(canonicalRoot, fileId, options)
+        ),
+      queryIncomingReferencesBySymbol: (
+        targetSymbolId: string,
+        options?: ReferenceQueryOptions
+      ): Promise<StoredSymbolReferenceRecord[]> =>
+        this.limiter.withStorageSlot(() =>
+          queryIncomingReferencesBySymbol(canonicalRoot, targetSymbolId, options)
+        ),
+      queryIncomingReferencesByFile: (
+        targetFileId: number,
+        options?: ReferenceQueryOptions
+      ): Promise<StoredSymbolReferenceRecord[]> =>
+        this.limiter.withStorageSlot(() =>
+          queryIncomingReferencesByFile(canonicalRoot, targetFileId, options)
+        ),
     };
   }
 }

@@ -21,6 +21,7 @@ import { createSourceParsingStage } from "./stages/sourceParsingStage";
 import { createSymbolIndexStage } from "./stages/symbolIndexStage";
 import { createDependencyIndexStage } from "./stages/dependencyIndexStage";
 import { createProjectGraphStage } from "./stages/projectGraphStage";
+import { createReferenceIndexStage } from "./stages/referenceIndexStage";
 import { createKnowledgeIndexStage } from "./stages/knowledgeIndexStage";
 import {
   ProjectGraphQueryService,
@@ -108,6 +109,7 @@ export class ProjectLifecycleController {
       createSourceParsingStage(),
       createSymbolIndexStage(),
       createDependencyIndexStage(),
+      createReferenceIndexStage(),
       createProjectGraphStage(),
       createKnowledgeIndexStage(),
     ]);

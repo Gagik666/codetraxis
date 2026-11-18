@@ -438,6 +438,32 @@ export interface StageStorageFacade {
   getKnowledgeIndexStats(): Promise<
     import("../../native/codetraxisCore").KnowledgeIndexStats
   >;
+  replaceFileReferencesBatch(
+    bundles: import("../../native/codetraxisCore").FileReferenceBundleInput[]
+  ): Promise<import("../../native/codetraxisCore").ReferenceBatchReplaceResult>;
+  deleteReferencesByFileIds(
+    fileIds: number[]
+  ): Promise<import("../../native/codetraxisCore").ReferenceDeleteResult>;
+  getReferenceIndexFile(
+    fileId: number
+  ): Promise<import("../../native/codetraxisCore").ReferenceIndexFileRecord | null>;
+  listReferenceIndexFiles(
+    indexStatus?: "needs_indexing" | "indexed" | "stale" | "failed",
+    afterFileId?: number,
+    limit?: number
+  ): Promise<import("../../native/codetraxisCore").ReferenceIndexFileRecord[]>;
+  queryOutgoingReferences(
+    fileId: number,
+    options?: import("../../native/codetraxisCore").ReferenceQueryOptions
+  ): Promise<import("../../native/codetraxisCore").StoredSymbolReferenceRecord[]>;
+  queryIncomingReferencesBySymbol(
+    targetSymbolId: string,
+    options?: import("../../native/codetraxisCore").ReferenceQueryOptions
+  ): Promise<import("../../native/codetraxisCore").StoredSymbolReferenceRecord[]>;
+  queryIncomingReferencesByFile(
+    targetFileId: number,
+    options?: import("../../native/codetraxisCore").ReferenceQueryOptions
+  ): Promise<import("../../native/codetraxisCore").StoredSymbolReferenceRecord[]>;
 }
 
 export interface IndexStageContext {

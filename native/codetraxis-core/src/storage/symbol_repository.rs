@@ -443,6 +443,17 @@ pub fn replace_file_symbols_batch_internal(
             let mut select_existing = tx.prepare_cached(
                 "SELECT input_fingerprint, extractor_version FROM symbol_index_files WHERE file_id = ?1",
             )?;
+            let mut mark_refs_stale = tx.prepare_cached(
+                "UPDATE reference_index_files
+                 SET index_status = 'stale'
+                 WHERE file_id = ?1
+                    OR file_id IN (
+                        SELECT DISTINCT file_id
+                        FROM symbol_references
+                        WHERE target_file_id = ?1
+                           OR target_symbol_id IN (SELECT symbol_id FROM symbols WHERE file_id = ?1)
+                    )",
+            )?;
             let mut del_symbols = tx.prepare_cached("DELETE FROM symbols WHERE file_id = ?1")?;
             let mut del_imports =
                 tx.prepare_cached("DELETE FROM module_imports WHERE file_id = ?1")?;
@@ -510,6 +521,7 @@ pub fn replace_file_symbols_batch_internal(
                     None => inserted += 1,
                 }
 
+                mark_refs_stale.execute(params![b.file_id])?;
                 del_symbols.execute(params![b.file_id])?;
                 del_imports.execute(params![b.file_id])?;
                 del_exports.execute(params![b.file_id])?;
@@ -660,6 +672,17 @@ pub fn delete_symbols_by_file_ids_internal(
             .ok_or_else(|| StorageError::StorageClosed(instance.canonical_root.clone()))?;
         let tx = writer.transaction_with_behavior(TransactionBehavior::Immediate)?;
         {
+            let mut mark_refs_stale = tx.prepare_cached(
+                "UPDATE reference_index_files
+                 SET index_status = 'stale'
+                 WHERE file_id = ?1
+                    OR file_id IN (
+                        SELECT DISTINCT file_id
+                        FROM symbol_references
+                        WHERE target_file_id = ?1
+                           OR target_symbol_id IN (SELECT symbol_id FROM symbols WHERE file_id = ?1)
+                    )",
+            )?;
             let mut del_sym = tx.prepare_cached("DELETE FROM symbols WHERE file_id = ?1")?;
             let mut del_imp = tx.prepare_cached("DELETE FROM module_imports WHERE file_id = ?1")?;
             let mut del_exp = tx.prepare_cached("DELETE FROM module_exports WHERE file_id = ?1")?;
@@ -667,6 +690,7 @@ pub fn delete_symbols_by_file_ids_internal(
                 tx.prepare_cached("DELETE FROM symbol_index_files WHERE file_id = ?1")?;
 
             for id in file_ids {
+                mark_refs_stale.execute(params![id])?;
                 let s = del_sym.execute(params![id])?;
                 let i = del_imp.execute(params![id])?;
                 let e = del_exp.execute(params![id])?;

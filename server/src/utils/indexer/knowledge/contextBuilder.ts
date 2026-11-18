@@ -19,6 +19,9 @@ import {
   getKnowledgeUnit,
   getKnowledgeUnitsByEntity,
   listFilesCursor,
+  listParseResults,
+  listReferenceIndexFiles,
+  queryOutgoingReferences,
   searchKnowledgeUnits,
   type GraphEdge,
   type GraphEdgeType,
@@ -28,6 +31,7 @@ import {
   type StoredKnowledgeUnitRecord,
   type StoredModuleExportRecord,
   type StoredSymbolRecord,
+  type StoredSymbolReferenceRecord,
 } from "../../../native/codetraxisCore";
 import type { IndexPipelineManager } from "../indexPipelineManager";
 import type { StageStorageFacade } from "../stageTypes";
@@ -205,8 +209,17 @@ function getExpCorrectedImport(): boolean {
   return process.env.CODETRAXIS_EXP_CORRECTED_IMPORT === "1";
 }
 
+import {
+  REFERENCE_EXTRACTOR_VERSION,
+  REFERENCE_RESOLVER_VERSION,
+} from "../stages/referenceIndexStage";
+
 function getExpSymbolRefGraph(): boolean {
   return process.env.CODETRAXIS_EXP_SYMBOL_REF_GRAPH === "1";
+}
+
+function getExpPersistentRefs(): boolean {
+  return process.env.CODETRAXIS_EXP_PERSISTENT_REFS === "1";
 }
 
 function isTestOrSnapshotPath(relPath: string): boolean {
@@ -525,7 +538,9 @@ export class ProjectKnowledgeService {
   }
 
   private async getOrBuildInMemoryRefIndex(revisionKey: string) {
-    if (this.inMemoryRefIndex && this.inMemoryRefIndex.revisionKey === revisionKey) {
+    const usePersistent = getExpPersistentRefs();
+    const cacheKey = `${revisionKey}:${usePersistent ? "persistent" : "memory"}`;
+    if (this.inMemoryRefIndex && this.inMemoryRefIndex.revisionKey === cacheKey) {
       return this.inMemoryRefIndex;
     }
     const t0 = performance.now();
@@ -546,39 +561,123 @@ export class ProjectKnowledgeService {
       fileIdByPath.set(f.relativePath, f.fileId);
     }
 
-    const symbolsByFileId = new Map<number, StoredSymbolRecord[]>();
     const depsByImporterFileId = new Map<number, StoredDependencyRecord[]>();
-    const exportsByFileId = new Map<number, StoredModuleExportRecord[]>();
-    const docsByFileId = new Map<number, NormalizedAstDocument>();
-    const extractedAll = [];
+    let resolvedAll: ResolvedAstReference[] = [];
 
-    for (const f of allFiles) {
-      if (f.entryType !== "file") continue;
-      const [syms, deps, exps, art] = await Promise.all([
-        getSymbolsByFileId(this.projectRoot, f.fileId, { limit: 500 }),
-        getFileDependencies(this.projectRoot, f.fileId, { includeTypeOnly: true, limit: 200 }),
-        getExportsByFileId(this.projectRoot, f.fileId, { limit: 200 }),
-        getAstArtifactByFileId(this.projectRoot, f.fileId),
-      ]);
-      symbolsByFileId.set(f.fileId, syms);
-      depsByImporterFileId.set(f.fileId, deps);
-      exportsByFileId.set(f.fileId, exps);
-      if (art) {
-        const doc = decodeAstDocument(art.payload, art.compression);
-        docsByFileId.set(f.fileId, doc);
-        const refs = extractReferencesFromAst(doc, f.fileId, syms);
-        for (const r of refs) extractedAll.push(r);
+    if (usePersistent) {
+      // Phase 5: Read persisted resolved references from SQLite v10 storage,
+      // strictly enforcing freshness against current parse_fingerprint and extractor/resolver versions.
+      const parseFpByFileId = new Map<number, string>();
+      let pOffset = 0;
+      for (;;) {
+        const pPage = await listParseResults(this.projectRoot, {
+          status: "completed",
+          limit: 1000,
+          offset: pOffset,
+        });
+        for (const p of pPage) {
+          parseFpByFileId.set(p.fileId, p.parseFingerprint);
+        }
+        if (pPage.length < 1000) break;
+        pOffset += pPage.length;
       }
-    }
 
-    const resolvedAll = resolveExtractedReferences(extractedAll, {
-      symbolsByFileId,
-      depsByImporterFileId,
-      exportsByFileId,
-      docsByFileId,
-      filePathById,
-      fileIdByPath,
-    });
+      const freshFileIds: number[] = [];
+      let refAfterId = 0;
+      for (;;) {
+        const refPage = await listReferenceIndexFiles(
+          this.projectRoot,
+          "indexed",
+          refAfterId,
+          1000
+        );
+        for (const rf of refPage) {
+          if (rf.fileId > refAfterId) refAfterId = rf.fileId;
+          const curFp = parseFpByFileId.get(rf.fileId);
+          if (
+            curFp &&
+            rf.parseFingerprint === curFp &&
+            rf.extractorVersion === REFERENCE_EXTRACTOR_VERSION &&
+            rf.resolverVersion === REFERENCE_RESOLVER_VERSION
+          ) {
+            freshFileIds.push(rf.fileId);
+          }
+        }
+        if (refPage.length < 1000) break;
+      }
+
+      for (let i = 0; i < freshFileIds.length; i += 32) {
+        const chunk = freshFileIds.slice(i, i + 32);
+        const chunkResults = await Promise.all(
+          chunk.map((fid) =>
+            queryOutgoingReferences(this.projectRoot, fid, {
+              resolvedOnly: true,
+              limit: 2000,
+            })
+          )
+        );
+        for (const rows of chunkResults) {
+          for (const row of rows) {
+            resolvedAll.push({
+              fileId: row.fileId,
+              fromSymbolName: row.fromSymbolName,
+              fromSymbolLine: row.fromSymbolLine,
+              refKind: row.refKind as ResolvedAstReference["refKind"],
+              sourceName: row.sourceName,
+              qualifierName: row.qualifierName,
+              callbackPropName: row.callbackPropName,
+              shadowedRoot: row.isShadowedRoot,
+              provenance: row.provenance as ResolvedAstReference["provenance"],
+              startOffset: row.startOffset,
+              endOffset: row.endOffset,
+              line: row.line,
+              status: "resolved",
+              targetFileId: row.targetFileId,
+              targetSymbolId: row.targetSymbolId,
+              targetSymbolName: row.targetSymbolName,
+              targetResolutionKind:
+                (row.targetResolutionKind as ResolvedAstReference["targetResolutionKind"]) ??
+                undefined,
+              candidateCount: row.candidateCount,
+              reason: row.resolutionReason,
+            });
+          }
+        }
+      }
+    } else {
+      const symbolsByFileId = new Map<number, StoredSymbolRecord[]>();
+      const exportsByFileId = new Map<number, StoredModuleExportRecord[]>();
+      const docsByFileId = new Map<number, NormalizedAstDocument>();
+      const extractedAll = [];
+
+      for (const f of allFiles) {
+        if (f.entryType !== "file") continue;
+        const [syms, deps, exps, art] = await Promise.all([
+          getSymbolsByFileId(this.projectRoot, f.fileId, { limit: 500 }),
+          getFileDependencies(this.projectRoot, f.fileId, { includeTypeOnly: true, limit: 200 }),
+          getExportsByFileId(this.projectRoot, f.fileId, { limit: 200 }),
+          getAstArtifactByFileId(this.projectRoot, f.fileId),
+        ]);
+        symbolsByFileId.set(f.fileId, syms);
+        depsByImporterFileId.set(f.fileId, deps);
+        exportsByFileId.set(f.fileId, exps);
+        if (art) {
+          const doc = decodeAstDocument(art.payload, art.compression);
+          docsByFileId.set(f.fileId, doc);
+          const refs = extractReferencesFromAst(doc, f.fileId, syms);
+          for (const r of refs) extractedAll.push(r);
+        }
+      }
+
+      resolvedAll = resolveExtractedReferences(extractedAll, {
+        symbolsByFileId,
+        depsByImporterFileId,
+        exportsByFileId,
+        docsByFileId,
+        filePathById,
+        fileIdByPath,
+      });
+    }
 
     const outByFileId = new Map<number, ResolvedAstReference[]>();
     const inByFileId = new Map<number, ResolvedAstReference[]>();
@@ -643,7 +742,7 @@ export class ProjectKnowledgeService {
 
     const buildMs = Number((performance.now() - t0).toFixed(2));
     this.inMemoryRefIndex = {
-      revisionKey,
+      revisionKey: cacheKey,
       outByFileId,
       inByFileId,
       inBySymbolId,
@@ -981,6 +1080,8 @@ export class ProjectKnowledgeService {
       const targetFile = refIdx.filePathById.get(r.targetFileId!) ?? "";
       const targetSymbol = r.targetSymbolName ?? r.sourceName;
       const confidence = scoreResolvedConfidence(r.reason);
+      const confidenceTier: "proven" | "likely" | "ambiguous" =
+        confidence >= 0.9 ? "proven" : confidence >= 0.5 ? "likely" : "ambiguous";
       const compactSerialized = JSON.stringify({
         sourceFile,
         lineRange: { startLine: r.line, endLine: r.line },
@@ -990,6 +1091,7 @@ export class ProjectKnowledgeService {
         edgeType: r.refKind,
         resolutionReason: r.reason,
         confidence,
+        confidenceTier,
         hop: item.hop,
         selectionReason: item.selectionReason,
       });
@@ -1006,6 +1108,7 @@ export class ProjectKnowledgeService {
         edgeType: r.refKind,
         resolutionReason: r.reason,
         confidence,
+        confidenceTier,
         hop: item.hop,
         targetInDegree: item.inDegree,
         relevanceScore: item.relevanceScore,

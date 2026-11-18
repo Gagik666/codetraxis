@@ -12,13 +12,23 @@ use crate::storage::types::{
     MAX_REFERENCES_PER_BATCH, MAX_REFERENCE_BATCH_FILES,
 };
 
-const SELECT_SYMREF_COLUMNS: &str =
-    "project_id, reference_id, file_id, from_symbol_id, from_symbol_name, from_symbol_line,
-     target_file_id, target_symbol_id, target_symbol_name,
-     ref_kind, resolution_status, target_resolution_kind, provenance,
-     confidence, resolution_reason, source_name, qualifier_name, callback_prop_name,
-     is_shadowed_root, candidate_count, candidate_targets_json,
-     start_offset, end_offset, line, source_parse_fingerprint, created_at_ms";
+const SELECT_SYMREF_ALIASED_COLUMNS: &str =
+    "sr.project_id, sr.reference_id, sr.file_id, sr.from_symbol_id, sr.from_symbol_name, sr.from_symbol_line,
+     sr.target_file_id, sr.target_symbol_id, sr.target_symbol_name,
+     sr.ref_kind, sr.resolution_status, sr.target_resolution_kind, sr.provenance,
+     sr.confidence, sr.resolution_reason, sr.source_name, sr.qualifier_name, sr.callback_prop_name,
+     sr.is_shadowed_root, sr.candidate_count, sr.candidate_targets_json,
+     sr.start_offset, sr.end_offset, sr.line, sr.source_parse_fingerprint, sr.created_at_ms";
+
+fn derive_confidence_tier(resolution_status: &str, confidence: f64) -> &'static str {
+    if resolution_status == "resolved" && confidence >= 0.90 {
+        "proven"
+    } else if resolution_status == "resolved" && confidence >= 0.50 {
+        "likely"
+    } else {
+        "ambiguous"
+    }
+}
 
 const SELECT_REF_INDEX_FILE_COLUMNS: &str =
     "file_id, project_id, parse_fingerprint, export_surface_fingerprint,
@@ -87,6 +97,9 @@ pub fn should_persist_reference(item: &SymbolReferenceInput) -> bool {
 }
 
 fn map_symref_row(row: &Row<'_>) -> rusqlite::Result<StoredSymbolReferenceRecord> {
+    let resolution_status: String = row.get(10)?;
+    let confidence: f64 = row.get(13)?;
+    let confidence_tier = derive_confidence_tier(&resolution_status, confidence).to_string();
     Ok(StoredSymbolReferenceRecord {
         project_id: row.get(0)?,
         reference_id: row.get(1)?,
@@ -98,10 +111,10 @@ fn map_symref_row(row: &Row<'_>) -> rusqlite::Result<StoredSymbolReferenceRecord
         target_symbol_id: row.get(7)?,
         target_symbol_name: row.get(8)?,
         ref_kind: row.get(9)?,
-        resolution_status: row.get(10)?,
+        resolution_status,
         target_resolution_kind: row.get(11)?,
         provenance: row.get(12)?,
-        confidence: row.get(13)?,
+        confidence,
         resolution_reason: row.get(14)?,
         source_name: row.get(15)?,
         qualifier_name: row.get(16)?,
@@ -114,6 +127,7 @@ fn map_symref_row(row: &Row<'_>) -> rusqlite::Result<StoredSymbolReferenceRecord
         line: row.get(23)?,
         source_parse_fingerprint: row.get(24)?,
         created_at_ms: row.get(25)?,
+        confidence_tier,
     })
 }
 
@@ -457,13 +471,43 @@ fn execute_filtered_ref_query(
         .unwrap_or(DEFAULT_LIST_LIMIT)
         .clamp(1, MAX_LIST_LIMIT);
 
-    let mut sql = format!(
-        "SELECT {SELECT_SYMREF_COLUMNS} FROM symbol_references WHERE {base_column} = ?1"
-    );
+    let resolved_only = opts.resolved_only.unwrap_or(false);
+    let mut sql = if resolved_only {
+        format!(
+            "SELECT {SELECT_SYMREF_ALIASED_COLUMNS}
+             FROM symbol_references sr
+             INNER JOIN reference_index_files rif
+                ON rif.file_id = sr.file_id AND rif.index_status = 'indexed'
+             WHERE sr.{base_column} = ?1
+               AND sr.resolution_status = 'resolved'
+               AND sr.target_file_id IS NOT NULL
+               AND sr.target_symbol_id IS NOT NULL"
+        )
+    } else {
+        format!(
+            "SELECT {SELECT_SYMREF_ALIASED_COLUMNS}
+             FROM symbol_references sr
+             WHERE sr.{base_column} = ?1"
+        )
+    };
     let mut params_vec: Vec<Value> = vec![base_val];
 
-    if opts.resolved_only.unwrap_or(false) {
-        sql.push_str(" AND resolution_status = 'resolved'");
+    if let Some(min_tier) = opts.min_confidence_tier.as_deref() {
+        match min_tier {
+            "proven" => {
+                sql.push_str(" AND sr.resolution_status = 'resolved' AND sr.confidence >= 0.90");
+            }
+            "likely" => {
+                sql.push_str(" AND sr.resolution_status = 'resolved' AND sr.confidence >= 0.50");
+            }
+            "ambiguous" => {}
+            other => {
+                return Err(StorageError::InvalidArgument(format!(
+                    "Invalid min_confidence_tier filter '{}'",
+                    other
+                )));
+            }
+        }
     }
 
     if let Some(kinds) = opts.ref_kinds {
@@ -480,7 +524,7 @@ fn execute_filtered_ref_query(
             let placeholders: Vec<String> = (0..kinds.len())
                 .map(|i| format!("?{}", start_idx + i))
                 .collect();
-            sql.push_str(&format!(" AND ref_kind IN ({})", placeholders.join(", ")));
+            sql.push_str(&format!(" AND sr.ref_kind IN ({})", placeholders.join(", ")));
             for k in kinds {
                 params_vec.push(Value::Text(k));
             }
@@ -518,7 +562,7 @@ pub fn query_outgoing_references_internal(
         "file_id",
         Value::Integer(file_id),
         options,
-        "line ASC, start_offset ASC",
+        "sr.line ASC, sr.start_offset ASC",
     )
 }
 
@@ -537,7 +581,7 @@ pub fn query_incoming_references_by_symbol_internal(
         "target_symbol_id",
         Value::Text(target_symbol_id.to_string()),
         options,
-        "file_id ASC, line ASC, start_offset ASC",
+        "sr.file_id ASC, sr.line ASC, sr.start_offset ASC",
     )
 }
 
@@ -557,7 +601,7 @@ pub fn query_incoming_references_by_file_internal(
         "target_file_id",
         Value::Integer(target_file_id),
         options,
-        "file_id ASC, line ASC, start_offset ASC",
+        "sr.file_id ASC, sr.line ASC, sr.start_offset ASC",
     )
 }
 
@@ -905,19 +949,21 @@ mod tests {
         assert!(out_b.is_empty());
         assert_ne!(target_b, 0);
 
-        // 4. Bounded outgoing/incoming queries with ref_kinds & resolved_only filters
+        // 4. Bounded outgoing/incoming queries with ref_kinds, resolved_only & min_confidence_tier filters
         let out_resolved = query_outgoing_references_internal(
             &inst_a,
             caller_a,
             Some(ReferenceQueryOptions {
                 resolved_only: Some(true),
                 ref_kinds: None,
+                min_confidence_tier: Some("proven".to_string()),
                 limit: Some(10),
             }),
         )
         .unwrap();
         assert_eq!(out_resolved.len(), 1);
         assert_eq!(out_resolved[0].reference_id, "ref_ok_1");
+        assert_eq!(out_resolved[0].confidence_tier, "proven");
 
         let out_binds = query_outgoing_references_internal(
             &inst_a,
@@ -925,6 +971,7 @@ mod tests {
             Some(ReferenceQueryOptions {
                 resolved_only: Some(false),
                 ref_kinds: Some(vec!["binds_handler".to_string()]),
+                min_confidence_tier: None,
                 limit: Some(10),
             }),
         )
@@ -933,13 +980,15 @@ mod tests {
         assert_eq!(out_binds[0].callback_prop_name.as_deref(), Some("onPress"));
         assert_eq!(out_binds[0].target_symbol_id, None);
         assert_eq!(out_binds[0].target_resolution_kind.as_deref(), Some("inline_callback"));
+        assert_eq!(out_binds[0].confidence_tier, "ambiguous");
 
         let in_sym = query_incoming_references_by_symbol_internal(&inst_a, "sym_target_fn", None).unwrap();
         assert_eq!(in_sym.len(), 1);
         let in_file = query_incoming_references_by_file_internal(&inst_a, target_a, None).unwrap();
         assert_eq!(in_file.len(), 1);
 
-        // 5. FK integrity: rebuilding target symbols (`replace_file_symbols_batch`) MUST NOT destroy incoming references (`ON DELETE SET NULL`)
+        // 5. FK integrity: rebuilding target symbols (`replace_file_symbols_batch`) preserves rows via ON DELETE SET NULL,
+        // marks incoming source file (`caller_a`) as `stale`, and ensures `resolved_only` never exposes stale/missing targets!
         replace_file_symbols_batch_internal(
             &inst_a,
             vec![FileSymbolBundleInput {
@@ -957,6 +1006,21 @@ mod tests {
         assert_eq!(survived.len(), 1);
         assert_eq!(survived[0].target_symbol_id, None);
         assert_eq!(survived[0].target_symbol_name.as_deref(), Some("submitAction"));
+
+        assert_eq!(
+            get_reference_index_file_internal(&inst_a, caller_a).unwrap().unwrap().index_status,
+            "stale"
+        );
+        let resolved_after_target_delete = query_outgoing_references_internal(
+            &inst_a,
+            caller_a,
+            Some(ReferenceQueryOptions {
+                resolved_only: Some(true),
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+        assert!(resolved_after_target_delete.is_empty());
 
         // 6. Interrupted transaction rollback test
         {
@@ -985,7 +1049,7 @@ mod tests {
         let inst_reopen = get_open_instance(&info_reopen.canonical_root).unwrap();
         assert_eq!(
             get_reference_index_file_internal(&inst_reopen, caller_a).unwrap().unwrap().index_status,
-            "indexed"
+            "stale"
         );
         assert_eq!(query_outgoing_references_internal(&inst_reopen, caller_a, None).unwrap().len(), 4);
     }

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type {
   ModuleImportInput,
   StoredDependencyRecord,
@@ -1516,6 +1517,52 @@ export function resolveExtractedReferences(
           : "unresolved_unimported_ident",
     };
   });
+}
+
+export function scoreReferenceConfidence(
+  resolutionStatus: string,
+  reason: string
+): number {
+  if (resolutionStatus !== "resolved") {
+    return 0.25;
+  }
+  switch (reason) {
+    case "resolved_import":
+    case "resolved_import_overload":
+    case "resolved_local":
+      return 0.95;
+    case "resolved_barrel_reexport":
+    case "resolved_object_property":
+      return 0.9;
+    case "resolved_namespace_member":
+    case "resolved_alias_chain":
+      return 0.85;
+    default:
+      return 0.8;
+  }
+}
+
+export function computeFileExportSurfaceFingerprint(
+  doc: NormalizedAstDocument | undefined,
+  deps: StoredDependencyRecord[],
+  exports: StoredModuleExportRecord[],
+  symbols: StoredSymbolRecord[]
+): string {
+  const surface = buildFileModuleSurface(doc, deps, exports);
+  const expEntries = Array.from(surface.exports.entries())
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([k, v]) => [k, v]);
+  const exportedSyms = symbols
+    .filter((s) => s.isExported || s.isDefaultExport)
+    .map((s) => `${s.name}:${s.kind}:${s.symbolId}`)
+    .sort();
+  const payload = JSON.stringify({
+    exports: expEntries,
+    exportAllTargets: surface.exportAllTargets.slice().sort((a, b) => a - b),
+    exportAllSpecs: surface.exportAllSpecs.slice().sort(),
+    exportedSyms,
+  });
+  return createHash("sha256").update(payload).digest("hex");
 }
 
 export interface IncrementalFileSnapshot {
