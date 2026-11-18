@@ -28,6 +28,7 @@ const {
 const {
   extractReferencesFromAst,
   resolveExtractedReferences,
+  InMemoryIncrementalReferenceEngine,
 } = require("../server/dist/utils/indexer/symbols/referenceExtractor");
 
 function makeTempDir(label) {
@@ -1102,6 +1103,144 @@ export function ProfileScreen({ onPress }: ScreenProps) {
   console.log("OK");
 }
 
+async function testInMemoryIncrementalReferenceEngine(dataDir) {
+  process.stdout.write(
+    "Test 8: Incremental in-memory reference resolution (caller edit, target rename, export surface change, barrel edit, delete dep, ambiguous export *)... "
+  );
+  const projectRoot = makeTempDir("project-incr-ref");
+  try {
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/targetA.ts"),
+      `export function computePrice(n: number) { return n * 2; }\nexport function helperExtra() { return 1; }\n`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/targetB.ts"),
+      `export function formatLabel(v: string) { return v.trim(); }\nexport default function defaultAction(x: number) { return x + 1; }\n`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/dupSource.ts"),
+      `export function computePrice(n: number) { return n * 99; }\n`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/barrel.ts"),
+      `export * from "./targetA";\nexport { formatLabel } from "./targetB";\n`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/consumerA.ts"),
+      `import { computePrice, formatLabel } from "./barrel";\nexport function runA() { return formatLabel(String(computePrice(5))); }\n`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/consumerB.ts"),
+      `import defaultAction from "./targetB";\nexport function runB() { return defaultAction(10); }\n`
+    );
+    writeFileSyncEnsure(path.join(projectRoot, "src/unrelated.ts"), `export function u() { return 1; }\n`);
+
+    const manager = new IndexPipelineManager({ dataDir });
+    manager.registerStages([
+      createProjectDiscoveryStage(),
+      createFileClassificationStage(),
+      createSourceParsingStage(),
+      createSymbolIndexStage(),
+      createDependencyIndexStage(),
+    ]);
+    await manager.startProjectIndexing(projectRoot, { revision: 1 });
+    await manager.waitForProjectIdle(projectRoot);
+
+    const loadSnap = async () => {
+      const allFiles = await core.listFilesCursor(projectRoot, { afterFileId: 0, limit: 200 });
+      const filePathById = new Map();
+      const fileIdByPath = new Map();
+      const symbolsByFileId = new Map();
+      const depsByImporterFileId = new Map();
+      const exportsByFileId = new Map();
+      const docsByFileId = new Map();
+      for (const f of allFiles) {
+        if (f.entryType !== "file") continue;
+        filePathById.set(f.fileId, f.relativePath);
+        fileIdByPath.set(f.relativePath, f.fileId);
+        const [syms, deps, exps, art] = await Promise.all([
+          core.getSymbolsByFileId(projectRoot, f.fileId, { limit: 200 }),
+          core.getFileDependencies(projectRoot, f.fileId, { includeTypeOnly: true, limit: 200 }),
+          core.getExportsByFileId(projectRoot, f.fileId, { limit: 200 }),
+          core.getAstArtifactByFileId(projectRoot, f.fileId),
+        ]);
+        symbolsByFileId.set(f.fileId, syms);
+        depsByImporterFileId.set(f.fileId, deps);
+        exportsByFileId.set(f.fileId, exps);
+        if (art) docsByFileId.set(f.fileId, decodeAstDocument(art.payload, art.compression));
+      }
+      return { filePathById, fileIdByPath, symbolsByFileId, depsByImporterFileId, exportsByFileId, docsByFileId };
+    };
+
+    let rev = 2;
+    const syncAndLoad = async (rel) => {
+      await manager.invalidateFromChange(projectRoot, [{ kind: "change", path: rel, revision: rev++ }]);
+      await manager.waitForProjectIdle(projectRoot);
+      return loadSnap();
+    };
+
+    const snap0 = await loadSnap();
+    const engine = new InMemoryIncrementalReferenceEngine(snap0);
+    const fid = (rel) => snap0.fileIdByPath.get(rel);
+    const findEdge = (fId, sym) => engine.getResolvedForFile(fId).find((r) => r.sourceName === sym);
+    const cA = fid("src/consumerA.ts");
+    const cB = fid("src/consumerB.ts");
+    const tA = fid("src/targetA.ts");
+    const tB = fid("src/targetB.ts");
+    const br = fid("src/barrel.ts");
+
+    // 1. Edit caller outgoing ref
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/consumerA.ts"),
+      `import { computePrice, formatLabel, helperExtra } from "./barrel";\nexport function runA() { return formatLabel(String(computePrice(5) + helperExtra())); }\n`
+    );
+    const s1 = await syncAndLoad("src/consumerA.ts");
+    const m1 = engine.applyFileUpdate({ fileId: cA, doc: s1.docsByFileId.get(cA), symbols: s1.symbolsByFileId.get(cA), deps: s1.depsByImporterFileId.get(cA), exports: s1.exportsByFileId.get(cA) });
+    assert.equal(m1.reResolvedFiles, 1);
+    assert.equal(findEdge(cA, "helperExtra")?.status, "resolved");
+
+    // 2. Rename target symbol
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/targetA.ts"),
+      `export function computePrice(n: number) { return n * 2; }\nexport function helperRenamed() { return 1; }\n`
+    );
+    const s2 = await syncAndLoad("src/targetA.ts");
+    engine.applyFileUpdate({ fileId: tA, doc: s2.docsByFileId.get(tA), symbols: s2.symbolsByFileId.get(tA), deps: s2.depsByImporterFileId.get(tA), exports: s2.exportsByFileId.get(tA) });
+    assert.equal(findEdge(cA, "helperExtra")?.status, "unresolved");
+    assert.equal(findEdge(cA, "computePrice")?.status, "resolved");
+
+    // 3. Change export surface (default -> named)
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/targetB.ts"),
+      `export function formatLabel(v: string) { return v.trim(); }\nexport function namedOnly(x: number) { return x + 1; }\n`
+    );
+    const s3 = await syncAndLoad("src/targetB.ts");
+    engine.applyFileUpdate({ fileId: tB, doc: s3.docsByFileId.get(tB), symbols: s3.symbolsByFileId.get(tB), deps: s3.depsByImporterFileId.get(tB), exports: s3.exportsByFileId.get(tB) });
+    assert.equal(findEdge(cB, "defaultAction")?.status, "unresolved");
+
+    // 4. Modify barrel re-export
+    writeFileSyncEnsure(path.join(projectRoot, "src/barrel.ts"), `export * from "./targetA";\n`);
+    const s4 = await syncAndLoad("src/barrel.ts");
+    engine.applyFileUpdate({ fileId: br, doc: s4.docsByFileId.get(br), symbols: s4.symbolsByFileId.get(br), deps: s4.depsByImporterFileId.get(br), exports: s4.exportsByFileId.get(br) });
+    assert.equal(findEdge(cA, "formatLabel")?.status, "unresolved");
+
+    // 6. Duplicate under export * -> ambiguous
+    writeFileSyncEnsure(path.join(projectRoot, "src/barrel.ts"), `export * from "./targetA";\nexport * from "./dupSource";\n`);
+    const s5 = await syncAndLoad("src/barrel.ts");
+    engine.applyFileUpdate({ fileId: br, doc: s5.docsByFileId.get(br), symbols: s5.symbolsByFileId.get(br), deps: s5.depsByImporterFileId.get(br), exports: s5.exportsByFileId.get(br) });
+    assert.equal(findEdge(cA, "computePrice")?.status, "ambiguous");
+
+    // 5. Delete dependency -> unresolved
+    engine.applyFileDelete(br);
+    assert.equal(findEdge(cA, "computePrice")?.status, "unresolved");
+
+    await manager.shutdownPipeline();
+  } finally {
+    rmSafe(projectRoot);
+  }
+  console.log("OK");
+}
+
 async function main() {
   const dataDir = makeTempDir("appdata");
   try {
@@ -1112,6 +1251,7 @@ async function main() {
     await testExportPropagationPatternsAndBarrels(dataDir);
     await testInMemoryReferenceExtractionAndBarrels(dataDir);
     await testRelationshipSemanticsAndCallbackClassification(dataDir);
+    await testInMemoryIncrementalReferenceEngine(dataDir);
     console.log("\nALL PHASE 5.6 SYMBOL INDEX TESTS PASSED!");
   } finally {
     await core.closeAllProjectStorages().catch(() => {});

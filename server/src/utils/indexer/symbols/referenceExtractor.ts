@@ -1517,3 +1517,303 @@ export function resolveExtractedReferences(
     };
   });
 }
+
+export interface IncrementalFileSnapshot {
+  fileId: number;
+  relativePath?: string;
+  doc?: NormalizedAstDocument | null;
+  symbols?: StoredSymbolRecord[];
+  deps?: StoredDependencyRecord[];
+  exports?: StoredModuleExportRecord[];
+}
+
+export interface IncrementalUpdateMetrics {
+  editedFileId: number;
+  exportSurfaceChanged: boolean;
+  reExtractedFiles: number;
+  reResolvedFiles: number;
+  affectedFileIds: number[];
+  totalTrackedFiles: number;
+  durationMs: number;
+}
+
+/**
+ * In-memory incremental AST reference resolution engine (zero persistent storage/schema changes).
+ * Tracks per-file export-surface fingerprints and reverse importer/barrel closures so single-file
+ * edits or dependency deletions invalidate only affected callers instead of rebuilding the project.
+ */
+export class InMemoryIncrementalReferenceEngine {
+  private readonly index: ReferenceResolutionIndex;
+  private readonly surfacesByFileId = new Map<number, FileModuleSurface>();
+  private readonly exportFingerprintByFileId = new Map<number, string>();
+  private readonly extractedByFileId = new Map<number, ExtractedAstReference[]>();
+  private readonly resolvedByFileId = new Map<number, ResolvedAstReference[]>();
+  private readonly forwardDepsByFileId = new Map<number, Set<number>>();
+  private readonly reverseImporters = new Map<number, Set<number>>();
+  public readonly coldBuildMs: number;
+
+  constructor(initialIndex: ReferenceResolutionIndex) {
+    const t0 = performance.now();
+    this.index = {
+      symbolsByFileId: new Map(initialIndex.symbolsByFileId),
+      depsByImporterFileId: new Map(initialIndex.depsByImporterFileId),
+      exportsByFileId: new Map(initialIndex.exportsByFileId),
+      docsByFileId: new Map(initialIndex.docsByFileId ?? []),
+      filePathById: new Map(initialIndex.filePathById ?? []),
+      fileIdByPath: new Map(initialIndex.fileIdByPath ?? []),
+    };
+
+    const allFileIds = Array.from(this.index.symbolsByFileId.keys());
+    const extractedAll: ExtractedAstReference[] = [];
+
+    for (const fid of allFileIds) {
+      this.rebuildFileSurfaceAndGraph(fid);
+      const doc = this.index.docsByFileId?.get(fid);
+      const syms = this.index.symbolsByFileId.get(fid) ?? [];
+      const refs = doc ? extractReferencesFromAst(doc, fid, syms) : [];
+      this.extractedByFileId.set(fid, refs);
+      for (const r of refs) extractedAll.push(r);
+    }
+
+    const resolvedAll = resolveExtractedReferences(
+      extractedAll,
+      this.index,
+      this.surfacesByFileId
+    );
+    for (const fid of allFileIds) {
+      this.resolvedByFileId.set(fid, []);
+    }
+    for (const r of resolvedAll) {
+      let arr = this.resolvedByFileId.get(r.fileId);
+      if (!arr) {
+        arr = [];
+        this.resolvedByFileId.set(r.fileId, arr);
+      }
+      arr.push(r);
+    }
+
+    this.coldBuildMs = Number((performance.now() - t0).toFixed(2));
+  }
+
+  private computeExportFingerprint(fid: number, surface: FileModuleSurface): string {
+    const expEntries = Array.from(surface.exports.entries())
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([k, v]) => [k, v]);
+    const exportedSyms = (this.index.symbolsByFileId.get(fid) ?? [])
+      .filter((s) => s.isExported || s.isDefaultExport)
+      .map((s) => `${s.name}:${s.kind}:${s.symbolId}`)
+      .sort();
+    return JSON.stringify({
+      exports: expEntries,
+      exportAllTargets: surface.exportAllTargets.slice().sort((a, b) => a - b),
+      exportAllSpecs: surface.exportAllSpecs.slice().sort(),
+      exportedSyms,
+    });
+  }
+
+  private clearForwardEdges(fid: number): void {
+    const prevTargets = this.forwardDepsByFileId.get(fid);
+    if (!prevTargets) return;
+    for (const tid of prevTargets) {
+      this.reverseImporters.get(tid)?.delete(fid);
+    }
+    this.forwardDepsByFileId.delete(fid);
+  }
+
+  private rebuildFileSurfaceAndGraph(fid: number): string {
+    const doc = this.index.docsByFileId?.get(fid);
+    const deps = this.index.depsByImporterFileId.get(fid) ?? [];
+    const exps = this.index.exportsByFileId.get(fid) ?? [];
+    const surface = buildFileModuleSurface(doc, deps, exps);
+    this.surfacesByFileId.set(fid, surface);
+
+    const fp = this.computeExportFingerprint(fid, surface);
+    this.exportFingerprintByFileId.set(fid, fp);
+
+    this.clearForwardEdges(fid);
+    const targets = new Set<number>();
+    for (const imp of surface.imports.values()) {
+      if (!imp.isExternal && imp.targetFileId != null) targets.add(imp.targetFileId);
+    }
+    for (const exp of surface.exports.values()) {
+      if (exp.kind === "import" && !exp.isExternal && exp.targetFileId != null) {
+        targets.add(exp.targetFileId);
+      }
+    }
+    for (const tid of surface.exportAllTargets) {
+      targets.add(tid);
+    }
+    for (const d of deps) {
+      if (d.targetFileId != null) targets.add(d.targetFileId);
+    }
+    targets.delete(fid);
+    this.forwardDepsByFileId.set(fid, targets);
+    for (const tid of targets) {
+      let rev = this.reverseImporters.get(tid);
+      if (!rev) {
+        rev = new Set<number>();
+        this.reverseImporters.set(tid, rev);
+      }
+      rev.add(fid);
+    }
+    return fp;
+  }
+
+  private collectTransitiveDependentFiles(seedFileId: number): number[] {
+    const visited = new Set<number>();
+    const queue: number[] = [seedFileId];
+    while (queue.length > 0) {
+      const cur = queue.shift()!;
+      const rev = this.reverseImporters.get(cur);
+      if (!rev) continue;
+      for (const impFid of rev) {
+        if (!visited.has(impFid) && this.index.symbolsByFileId.has(impFid)) {
+          visited.add(impFid);
+          queue.push(impFid);
+        }
+      }
+    }
+    return Array.from(visited);
+  }
+
+  public applyFileUpdate(snapshot: IncrementalFileSnapshot): IncrementalUpdateMetrics {
+    const t0 = performance.now();
+    const fid = snapshot.fileId;
+    const prevFp = this.exportFingerprintByFileId.get(fid) ?? null;
+
+    if (snapshot.relativePath !== undefined) {
+      this.index.filePathById?.set(fid, snapshot.relativePath);
+      this.index.fileIdByPath?.set(snapshot.relativePath, fid);
+    }
+    if (snapshot.doc !== undefined) {
+      if (snapshot.doc) {
+        this.index.docsByFileId?.set(fid, snapshot.doc);
+      } else {
+        this.index.docsByFileId?.delete(fid);
+      }
+    }
+    if (snapshot.symbols !== undefined) {
+      this.index.symbolsByFileId.set(fid, snapshot.symbols);
+    } else if (!this.index.symbolsByFileId.has(fid)) {
+      this.index.symbolsByFileId.set(fid, []);
+    }
+    if (snapshot.deps !== undefined) {
+      this.index.depsByImporterFileId.set(fid, snapshot.deps);
+    } else if (!this.index.depsByImporterFileId.has(fid)) {
+      this.index.depsByImporterFileId.set(fid, []);
+    }
+    if (snapshot.exports !== undefined) {
+      this.index.exportsByFileId.set(fid, snapshot.exports);
+    } else if (!this.index.exportsByFileId.has(fid)) {
+      this.index.exportsByFileId.set(fid, []);
+    }
+
+    const newFp = this.rebuildFileSurfaceAndGraph(fid);
+    const exportSurfaceChanged = prevFp === null || prevFp !== newFp;
+
+    let reExtractedFiles = 0;
+    if (snapshot.doc !== undefined || snapshot.symbols !== undefined || !this.extractedByFileId.has(fid)) {
+      const doc = this.index.docsByFileId?.get(fid);
+      const syms = this.index.symbolsByFileId.get(fid) ?? [];
+      this.extractedByFileId.set(fid, doc ? extractReferencesFromAst(doc, fid, syms) : []);
+      reExtractedFiles = 1;
+    }
+
+    const dirtySet = new Set<number>([fid]);
+    if (exportSurfaceChanged) {
+      for (const depFid of this.collectTransitiveDependentFiles(fid)) {
+        dirtySet.add(depFid);
+      }
+    }
+    const dirtyIds = Array.from(dirtySet);
+    const refsToResolve: ExtractedAstReference[] = [];
+    for (const dId of dirtyIds) {
+      this.resolvedByFileId.set(dId, []);
+      for (const r of this.extractedByFileId.get(dId) ?? []) {
+        refsToResolve.push(r);
+      }
+    }
+    const resolvedBatch = resolveExtractedReferences(refsToResolve, this.index, this.surfacesByFileId);
+    for (const r of resolvedBatch) {
+      let arr = this.resolvedByFileId.get(r.fileId);
+      if (!arr) {
+        arr = [];
+        this.resolvedByFileId.set(r.fileId, arr);
+      }
+      arr.push(r);
+    }
+
+    return {
+      editedFileId: fid,
+      exportSurfaceChanged,
+      reExtractedFiles,
+      reResolvedFiles: dirtyIds.length,
+      affectedFileIds: dirtyIds,
+      totalTrackedFiles: this.index.symbolsByFileId.size,
+      durationMs: Number((performance.now() - t0).toFixed(3)),
+    };
+  }
+
+  public applyFileDelete(fileId: number): IncrementalUpdateMetrics {
+    const t0 = performance.now();
+    const affectedDependents = this.collectTransitiveDependentFiles(fileId);
+
+    this.clearForwardEdges(fileId);
+    const revSet = this.reverseImporters.get(fileId);
+    if (revSet) {
+      this.reverseImporters.delete(fileId);
+    }
+    const oldPath = this.index.filePathById?.get(fileId);
+    if (oldPath) this.index.fileIdByPath?.delete(oldPath);
+    this.index.filePathById?.delete(fileId);
+    this.index.docsByFileId?.delete(fileId);
+    this.index.symbolsByFileId.delete(fileId);
+    this.index.depsByImporterFileId.delete(fileId);
+    this.index.exportsByFileId.delete(fileId);
+    this.surfacesByFileId.delete(fileId);
+    this.exportFingerprintByFileId.delete(fileId);
+    this.extractedByFileId.delete(fileId);
+    this.resolvedByFileId.delete(fileId);
+
+    const refsToResolve: ExtractedAstReference[] = [];
+    for (const dId of affectedDependents) {
+      // Refresh surface in case exportAllTargets referenced deleted fileId
+      this.rebuildFileSurfaceAndGraph(dId);
+      this.resolvedByFileId.set(dId, []);
+      for (const r of this.extractedByFileId.get(dId) ?? []) {
+        refsToResolve.push(r);
+      }
+    }
+    const resolvedBatch = resolveExtractedReferences(refsToResolve, this.index, this.surfacesByFileId);
+    for (const r of resolvedBatch) {
+      let arr = this.resolvedByFileId.get(r.fileId);
+      if (!arr) {
+        arr = [];
+        this.resolvedByFileId.set(r.fileId, arr);
+      }
+      arr.push(r);
+    }
+
+    return {
+      editedFileId: fileId,
+      exportSurfaceChanged: true,
+      reExtractedFiles: 0,
+      reResolvedFiles: affectedDependents.length,
+      affectedFileIds: affectedDependents,
+      totalTrackedFiles: this.index.symbolsByFileId.size,
+      durationMs: Number((performance.now() - t0).toFixed(3)),
+    };
+  }
+
+  public getResolvedForFile(fileId: number): ResolvedAstReference[] {
+    return this.resolvedByFileId.get(fileId) ?? [];
+  }
+
+  public getAllResolved(): ResolvedAstReference[] {
+    const out: ResolvedAstReference[] = [];
+    for (const arr of this.resolvedByFileId.values()) {
+      for (const r of arr) out.push(r);
+    }
+    return out;
+  }
+}
