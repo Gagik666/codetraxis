@@ -1,5 +1,8 @@
+import path from "node:path";
 import {
   findSymbolsByName,
+  getFileDependencies,
+  getFileDependents,
   getGraphEdges,
   getGraphNeighborhood,
   getGraphNode,
@@ -89,6 +92,26 @@ const TYPE_DECL_KIND_MULTIPLIER = 0.85;
 const VARIABLE_KIND_MULTIPLIER = 0.9;
 const MIN_COMBINED_SPECIFICITY_FACTOR = 0.15;
 const MAX_COMBINED_SPECIFICITY_FACTOR = 1.0;
+
+// Import-expansion baseline prototype constants (Step 2, flag-gated via CODETRAXIS_IMPORT_EXPANSION_BASELINE=1, off by default)
+const MAX_IMPORT_EXPANSION_ANCHORS = 4;
+const MAX_IMPORT_FANOUT_PER_DIR = 6;
+const MAX_IMPORT_NEIGHBORS_PER_ANCHOR = 8;
+
+function isBarrelOrTypeHubPath(relPath: string): boolean {
+  const base = path.posix.basename(relPath).toLowerCase();
+  return (
+    base === "index.ts" ||
+    base === "index.tsx" ||
+    base === "index.js" ||
+    base === "index.jsx" ||
+    base === "index.mjs" ||
+    base === "index.cjs" ||
+    base === "types.ts" ||
+    base === "types.tsx" ||
+    base.endsWith(".d.ts")
+  );
+}
 
 function clampFloat(n: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, n));
@@ -438,6 +461,8 @@ export class ProjectKnowledgeService {
     const includeGraphExpansion = options.includeGraphExpansion ?? true;
     const maxGraphDepth = clamp(options.maxGraphDepth ?? 1, 0, 2);
 
+    const importExpansionBaseline = process.env.CODETRAXIS_IMPORT_EXPANSION_BASELINE === "1";
+
     const { projectId, revisionKey, projectIndexRevision, totalFileCount } =
       await this.getStorageFacade();
     const kStats = await getKnowledgeIndexStats(this.projectRoot);
@@ -452,6 +477,7 @@ export class ProjectKnowledgeService {
       maxGraphDepth,
       includeDocumentation: options.includeDocumentation ?? true,
       includePackages: options.includePackages ?? true,
+      importExpansionBaseline,
     });
     const cached = this.searchCache.get(cacheKey);
     if (cached) {
@@ -630,8 +656,121 @@ export class ProjectKnowledgeService {
       return a.unit.unitId.localeCompare(b.unit.unitId);
     });
 
-    const totalCandidates = sorted.length;
-    const candidates = sorted.slice(0, limit);
+    const lexicalSlice = sorted.slice(0, limit);
+    let finalCandidates = lexicalSlice;
+
+    // Step 2 prototype (flag-gated, off by default): expand 1 hop along imports_module /
+    // imports_symbol (both directions, fan-out capped, barrel/type hubs excluded) from top-4
+    // lexical anchors and append expanded files strictly AFTER the lexical candidates.
+    if (importExpansionBaseline && lexicalSlice.length > 0) {
+      const anchorFileIds: number[] = [];
+      const seenAnchors = new Set<number>();
+      for (const c of lexicalSlice) {
+        if (anchorFileIds.length >= MAX_IMPORT_EXPANSION_ANCHORS) break;
+        const fid = c.unit.fileId;
+        const rel = c.unit.relativePath ?? "";
+        if (fid == null || seenAnchors.has(fid)) continue;
+        if (isSensitivePath(rel) || isBarrelOrTypeHubPath(rel)) continue;
+        seenAnchors.add(fid);
+        anchorFileIds.push(fid);
+      }
+
+      const existingFileIds = new Set<number>();
+      for (const c of sorted) {
+        if (c.unit.fileId != null) existingFileIds.add(c.unit.fileId);
+      }
+
+      const minLexicalScore =
+        lexicalSlice.length > 0 ? lexicalSlice[lexicalSlice.length - 1].relevanceScore : 10;
+      const expandedNeighbors: KnowledgeSearchCandidate[] = [];
+      const seenNeighborFiles = new Set<number>();
+
+      const isPureReexportHub = async (fid: number, relPath: string): Promise<boolean> => {
+        if (isBarrelOrTypeHubPath(relPath)) return true;
+        const outDeps = await getFileDependencies(this.projectRoot, fid, {
+          includeTypeOnly: true,
+          limit: 20,
+        });
+        return (
+          outDeps.length > 0 &&
+          outDeps.every(
+            (d) =>
+              d.dependencyKind === "re_export_named" ||
+              d.dependencyKind === "re_export_all" ||
+              d.isTypeOnly
+          )
+        );
+      };
+
+      for (const anchorFid of anchorFileIds) {
+        if (options.signal?.aborted) break;
+        const [outDeps, inDeps] = await Promise.all([
+          getFileDependencies(this.projectRoot, anchorFid, {
+            includeTypeOnly: false,
+            limit: 40,
+          }),
+          getFileDependents(this.projectRoot, anchorFid, {
+            includeTypeOnly: false,
+            limit: 40,
+          }),
+        ]);
+
+        const neighborIds: number[] = [];
+        let outCount = 0;
+        for (const d of outDeps) {
+          if (outCount >= MAX_IMPORT_FANOUT_PER_DIR) break;
+          if (!d.targetFileId || d.resolutionStatus !== "resolved_internal") continue;
+          if (d.dependencyKind === "re_export_named" || d.dependencyKind === "re_export_all") continue;
+          if (existingFileIds.has(d.targetFileId) || seenNeighborFiles.has(d.targetFileId)) continue;
+          neighborIds.push(d.targetFileId);
+          outCount++;
+        }
+        let inCount = 0;
+        for (const d of inDeps) {
+          if (inCount >= MAX_IMPORT_FANOUT_PER_DIR) break;
+          if (!d.importerFileId || d.resolutionStatus !== "resolved_internal") continue;
+          if (d.dependencyKind === "re_export_named" || d.dependencyKind === "re_export_all") continue;
+          if (existingFileIds.has(d.importerFileId) || seenNeighborFiles.has(d.importerFileId)) continue;
+          neighborIds.push(d.importerFileId);
+          inCount++;
+        }
+
+        let addedForAnchor = 0;
+        for (const nid of neighborIds) {
+          if (addedForAnchor >= MAX_IMPORT_NEIGHBORS_PER_ANCHOR) break;
+          if (seenNeighborFiles.has(nid)) continue;
+          const fileUnits = await getKnowledgeUnitsByEntity(this.projectRoot, "file", String(nid));
+          const fileUnit = fileUnits[0];
+          if (!fileUnit || !fileUnit.relativePath) continue;
+          if (isSensitivePath(fileUnit.relativePath)) continue;
+          if (await isPureReexportHub(nid, fileUnit.relativePath)) continue;
+
+          seenNeighborFiles.add(nid);
+          addedForAnchor++;
+          const score = Number(
+            Math.max(0.1, minLexicalScore - 0.5 - expandedNeighbors.length * 0.01).toFixed(2)
+          );
+          expandedNeighbors.push({
+            unit: fileUnit,
+            relevanceScore: score,
+            relevanceReasons: ["import_neighbor"],
+            scoreBreakdown: {
+              exactScore: 0,
+              lexicalScore: 0,
+              structuralScore: Number(score.toFixed(2)),
+              kindWeight: 8,
+            },
+          });
+        }
+      }
+
+      if (expandedNeighbors.length > 0) {
+        finalCandidates = [...lexicalSlice, ...expandedNeighbors];
+      }
+    }
+
+    const totalCandidates = finalCandidates.length > lexicalSlice.length ? sorted.length + (finalCandidates.length - lexicalSlice.length) : sorted.length;
+    const candidates = finalCandidates;
     const result: KnowledgeSearchResult = {
       projectId,
       originalQuery: query,
@@ -846,6 +985,7 @@ export class ProjectKnowledgeService {
       budget,
       unitTypes: options.unitTypes ?? null,
       counterName: counter.name,
+      importExpansionBaseline: process.env.CODETRAXIS_IMPORT_EXPANSION_BASELINE === "1",
     });
     if (!options.tokenCounter) {
       const cached = this.contextPackCache.get(cacheKey);

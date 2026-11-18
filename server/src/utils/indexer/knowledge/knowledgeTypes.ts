@@ -36,6 +36,7 @@ export type RelevanceReason =
   | "parent_symbol"
   | "child_symbol"
   | "declaring_file"
+  | "import_neighbor"
   | "related_directory"
   | "related_documentation"
   | "unresolved_dependency"
