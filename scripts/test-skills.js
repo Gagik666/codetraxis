@@ -433,6 +433,7 @@ async function testLocalApiSecurityCliAndIntegration() {
       "export function signToken(uid: string): string {",
       "  return `ok_${uid}`;",
       "}",
+      "export const refreshToken = (uid: string): string => `ok_${uid}`;",
       "",
     ].join("\n")
   );
@@ -609,7 +610,36 @@ async function testLocalApiSecurityCliAndIntegration() {
     );
     assert.equal(cliSymSearch.success, true);
     assert.equal(cliSymSearch.data.totalMatched, 1);
+    assert.equal(cliSymSearch.data.matches[0].matchTier, "exact_case");
     const symId = cliSymSearch.data.matches[0].symbolId;
+
+    const cliTokenSymSearch = JSON.parse(
+      (await runQueryCli(queryScript, ["symbols", "find", "token", "--exported-only", "--kind", "function", "--limit", "5"], cliEnv)).stdout
+    );
+    assert.equal(cliTokenSymSearch.success, true);
+    const verifyHit = cliTokenSymSearch.data.matches.find((m) => m.name === "verifyToken");
+    assert.ok(verifyHit, "Lowercase token search 'token' with SQL filters must return verifyToken");
+    assert.equal(verifyHit.matchTier, "token");
+    assert.ok(
+      cliTokenSymSearch.data.matches.some((m) => m.name === "refreshToken" && m.kind === "arrow_function"),
+      "--kind function must match arrow_function as well as function"
+    );
+
+    const cliEmptyKindSearch = JSON.parse(
+      (await runQueryCli(queryScript, ["symbols", "find", "token", "--kind", "class", "--exported-only"], cliEnv)).stdout
+    );
+    assert.equal(cliEmptyKindSearch.success, true);
+    assert.equal(cliEmptyKindSearch.data.totalMatched, 0);
+    assert.ok(Array.isArray(cliEmptyKindSearch.data.availableKinds));
+    assert.ok(cliEmptyKindSearch.data.availableKinds.includes("function"));
+    assert.ok(cliEmptyKindSearch.data.availableKinds.includes("arrow_function"));
+
+    const cliNocaseSymSearch = JSON.parse(
+      (await runQueryCli(queryScript, ["symbols", "find", "verifytoken", "--exported-only", "--limit", "200"], cliEnv)).stdout
+    );
+    assert.equal(cliNocaseSymSearch.success, true);
+    assert.equal(cliNocaseSymSearch.data.matches[0].name, "verifyToken");
+    assert.equal(cliNocaseSymSearch.data.matches[0].matchTier, "exact_nocase");
 
     const cliSymById = JSON.parse((await runQueryCli(queryScript, ["symbols", "context", "--id", symId], cliEnv)).stdout);
     assert.equal(cliSymById.success, true);

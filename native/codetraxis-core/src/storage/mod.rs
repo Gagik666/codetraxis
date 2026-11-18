@@ -2586,7 +2586,7 @@ mod tests {
         .unwrap();
         assert!(!info1.reopened);
         assert!(info1.fts5_available);
-        assert_eq!(info1.schema_version, 8);
+        assert_eq!(info1.schema_version, 9);
         assert!(!Path::new(&info1.db_path).starts_with(&sb.project_a));
 
         // Repeated open while open reuses instance cleanly
@@ -2662,7 +2662,7 @@ mod tests {
             ver_err,
             StorageError::UnsupportedSchemaVersion {
                 found: 99,
-                supported: 8
+                supported: 9
             }
         ));
     }
@@ -3001,7 +3001,7 @@ mod tests {
             }),
         )
         .unwrap();
-        assert_eq!(info.schema_version, 8);
+        assert_eq!(info.schema_version, 9);
         assert!(info.reopened);
 
         let inst = get_open_instance(&root_a).unwrap();
@@ -3185,7 +3185,7 @@ mod tests {
             }),
         )
         .unwrap();
-        assert_eq!(info.schema_version, 8);
+        assert_eq!(info.schema_version, 9);
         let inst = get_open_instance(&root_a).unwrap();
 
         // Keyset cursor pagination
@@ -3304,7 +3304,7 @@ mod tests {
             }),
         )
         .unwrap();
-        assert_eq!(info.schema_version, 8);
+        assert_eq!(info.schema_version, 9);
 
         let inst = get_open_instance(&root_a).unwrap();
         let candidates = list_parse_candidates_cursor_internal(&inst, None).unwrap();
@@ -3440,7 +3440,7 @@ mod tests {
             }),
         )
         .unwrap();
-        assert_eq!(info.schema_version, 8);
+        assert_eq!(info.schema_version, 9);
         let inst = get_open_instance(&root_a).unwrap();
 
         let cands = list_symbol_candidates_cursor_internal(&inst, None).unwrap();
@@ -3704,7 +3704,7 @@ mod tests {
             }),
         )
         .unwrap();
-        assert_eq!(info.schema_version, 8);
+        assert_eq!(info.schema_version, 9);
         let inst = get_open_instance(&root_a).unwrap();
 
         let bundle = FileDependencyBundleInput {
@@ -3857,7 +3857,7 @@ mod tests {
             }),
         )
         .unwrap();
-        assert_eq!(info.schema_version, 8);
+        assert_eq!(info.schema_version, 9);
         let inst = get_open_instance(&root_a).unwrap();
 
         upsert_files_batch_internal(
@@ -4231,7 +4231,7 @@ mod tests {
             }),
         )
         .unwrap();
-        assert_eq!(info.schema_version, 8);
+        assert_eq!(info.schema_version, 9);
         let inst = get_open_instance(&root_a).unwrap();
 
         upsert_files_batch_internal(
@@ -4343,5 +4343,303 @@ mod tests {
         )
         .unwrap();
         assert!(after_del_fts.is_empty());
+    }
+
+    #[test]
+    fn test_v8_to_v9_migration_and_tiered_symbol_search() {
+        let sb = TempSandbox::new("v8_to_v9_symbol_search");
+        let data_dir_str = sb.data_dir.to_string_lossy().into_owned();
+        let root_a = sb.project_a.to_string_lossy().into_owned();
+        let resolved =
+            paths::resolve_project_storage_paths(&root_a, Some(&data_dir_str), true).unwrap();
+
+        {
+            let conn = rusqlite::Connection::open(&resolved.db_path).unwrap();
+            conn.execute_batch(
+                "PRAGMA foreign_keys = ON;
+                 CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, description TEXT NOT NULL, applied_at_ms INTEGER NOT NULL);
+                 CREATE TABLE storage_metadata (id INTEGER PRIMARY KEY CHECK (id = 1), schema_version INTEGER NOT NULL, storage_engine_version TEXT NOT NULL, project_id TEXT NOT NULL, canonical_root TEXT NOT NULL, created_at_ms INTEGER NOT NULL, last_migration_at_ms INTEGER NOT NULL, updated_at_ms INTEGER NOT NULL);
+                 CREATE TABLE files (file_id INTEGER PRIMARY KEY AUTOINCREMENT, relative_path TEXT NOT NULL UNIQUE, file_name TEXT NOT NULL, parent_dir TEXT NOT NULL, extension TEXT NOT NULL, entry_type TEXT NOT NULL CHECK (entry_type IN ('file', 'folder')), size_bytes INTEGER NOT NULL, modified_ms INTEGER NOT NULL, content_hash TEXT, last_observed_revision INTEGER NOT NULL, created_at_ms INTEGER NOT NULL, updated_at_ms INTEGER NOT NULL);
+                 CREATE TABLE index_stage_state (stage_id TEXT PRIMARY KEY, project_id TEXT NOT NULL DEFAULT '', stage_version INTEGER NOT NULL, input_revision INTEGER NOT NULL, input_fingerprint TEXT NOT NULL DEFAULT '', output_revision INTEGER NOT NULL, status TEXT NOT NULL, started_at_ms INTEGER, completed_at_ms INTEGER, error_info TEXT, retry_count INTEGER NOT NULL DEFAULT 0, invalidation_reason TEXT, checkpoint_meta TEXT, updated_at_ms INTEGER NOT NULL);
+                 CREATE TABLE file_classifications (file_id INTEGER PRIMARY KEY REFERENCES files(file_id) ON DELETE CASCADE, project_id TEXT NOT NULL, classifier_version INTEGER NOT NULL, file_role TEXT NOT NULL, language TEXT NOT NULL, artifact_kind TEXT NOT NULL, is_generated INTEGER NOT NULL, is_declaration INTEGER NOT NULL, is_test INTEGER NOT NULL, is_configuration INTEGER NOT NULL, confidence REAL NOT NULL, classification_reason TEXT NOT NULL, input_fingerprint TEXT NOT NULL, classified_at_ms INTEGER NOT NULL);
+                 CREATE TABLE parse_results (file_id INTEGER PRIMARY KEY REFERENCES files(file_id) ON DELETE CASCADE, project_id TEXT NOT NULL, parser_id TEXT NOT NULL, parser_version TEXT NOT NULL, parser_config_fingerprint TEXT NOT NULL, ast_normalization_version INTEGER NOT NULL, language TEXT NOT NULL, status TEXT NOT NULL, content_hash TEXT, file_size_bytes INTEGER NOT NULL, modified_ms INTEGER NOT NULL, parse_fingerprint TEXT NOT NULL, diagnostics_json TEXT, diagnostics_count INTEGER NOT NULL DEFAULT 0, node_count INTEGER NOT NULL DEFAULT 0, parse_duration_ms REAL NOT NULL DEFAULT 0.0, parsed_at_ms INTEGER NOT NULL);
+                 CREATE TABLE ast_artifacts (file_id INTEGER PRIMARY KEY REFERENCES files(file_id) ON DELETE CASCADE, project_id TEXT NOT NULL, ast_format TEXT NOT NULL, ast_normalization_version INTEGER NOT NULL, compression TEXT NOT NULL, uncompressed_bytes INTEGER NOT NULL, stored_bytes INTEGER NOT NULL, node_count INTEGER NOT NULL, payload BLOB NOT NULL, updated_at_ms INTEGER NOT NULL);
+                 CREATE TABLE symbol_index_files (file_id INTEGER PRIMARY KEY REFERENCES files(file_id) ON DELETE CASCADE, project_id TEXT NOT NULL, parse_fingerprint TEXT NOT NULL, extractor_version INTEGER NOT NULL, input_fingerprint TEXT NOT NULL, symbol_count INTEGER NOT NULL, import_count INTEGER NOT NULL, export_count INTEGER NOT NULL, indexed_at_ms INTEGER NOT NULL);
+                 CREATE TABLE symbols (project_id TEXT NOT NULL, symbol_id TEXT PRIMARY KEY, file_id INTEGER NOT NULL REFERENCES files(file_id) ON DELETE CASCADE, parent_symbol_id TEXT, name TEXT NOT NULL, qualified_name TEXT NOT NULL, kind TEXT NOT NULL, semantic_role TEXT, semantic_confidence REAL, semantic_evidence TEXT, language TEXT NOT NULL, start_offset INTEGER NOT NULL, end_offset INTEGER NOT NULL, start_line INTEGER NOT NULL, start_column INTEGER NOT NULL, end_line INTEGER NOT NULL, end_column INTEGER NOT NULL, is_exported INTEGER NOT NULL, is_default_export INTEGER NOT NULL, is_async INTEGER NOT NULL, is_static INTEGER NOT NULL, is_abstract INTEGER NOT NULL, visibility TEXT, confidence REAL NOT NULL, extractor_version INTEGER NOT NULL, input_fingerprint TEXT NOT NULL, extracted_at_ms INTEGER NOT NULL);
+                 CREATE INDEX idx_symbols_name ON symbols(name);
+                 CREATE TABLE module_imports (project_id TEXT NOT NULL, import_id TEXT PRIMARY KEY, file_id INTEGER NOT NULL REFERENCES files(file_id) ON DELETE CASCADE, source_specifier TEXT NOT NULL, import_kind TEXT NOT NULL, imported_name TEXT, local_name TEXT, is_type_only INTEGER NOT NULL, start_offset INTEGER NOT NULL, end_offset INTEGER NOT NULL, start_line INTEGER NOT NULL, start_column INTEGER NOT NULL, end_line INTEGER NOT NULL, end_column INTEGER NOT NULL, extractor_version INTEGER NOT NULL, input_fingerprint TEXT NOT NULL);
+                 CREATE TABLE module_exports (project_id TEXT NOT NULL, export_id TEXT PRIMARY KEY, file_id INTEGER NOT NULL REFERENCES files(file_id) ON DELETE CASCADE, exported_name TEXT, local_name TEXT, local_symbol_id TEXT, source_specifier TEXT, export_kind TEXT NOT NULL, is_type_only INTEGER NOT NULL, start_offset INTEGER NOT NULL, end_offset INTEGER NOT NULL, start_line INTEGER NOT NULL, start_column INTEGER NOT NULL, end_line INTEGER NOT NULL, end_column INTEGER NOT NULL, extractor_version INTEGER NOT NULL, input_fingerprint TEXT NOT NULL);
+                 CREATE TABLE dependency_config_state (project_id TEXT PRIMARY KEY, config_fingerprint TEXT NOT NULL, resolution_mode TEXT NOT NULL, config_json TEXT NOT NULL, diagnostics_json TEXT, updated_at_ms INTEGER NOT NULL);
+                 CREATE TABLE dependency_index_files (file_id INTEGER PRIMARY KEY REFERENCES files(file_id) ON DELETE CASCADE, project_id TEXT NOT NULL, symbol_input_fingerprint TEXT NOT NULL, config_fingerprint TEXT NOT NULL, resolver_version INTEGER NOT NULL, input_fingerprint TEXT NOT NULL, dep_count INTEGER NOT NULL, unresolved_count INTEGER NOT NULL, indexed_at_ms INTEGER NOT NULL);
+                 CREATE TABLE module_dependencies (project_id TEXT NOT NULL, dependency_id TEXT PRIMARY KEY, importer_file_id INTEGER NOT NULL REFERENCES files(file_id) ON DELETE CASCADE, target_file_id INTEGER REFERENCES files(file_id) ON DELETE SET NULL, source_specifier TEXT NOT NULL, dependency_kind TEXT NOT NULL, resolution_status TEXT NOT NULL, resolution_mode TEXT NOT NULL, is_type_only INTEGER NOT NULL, imported_name TEXT, local_name TEXT, source_export_name TEXT, start_offset INTEGER NOT NULL, end_offset INTEGER NOT NULL, start_line INTEGER NOT NULL, start_column INTEGER NOT NULL, end_line INTEGER NOT NULL, end_column INTEGER NOT NULL, resolved_package_name TEXT, resolved_subpath TEXT, diagnostic TEXT, resolver_version INTEGER NOT NULL, input_fingerprint TEXT NOT NULL, resolved_at_ms INTEGER NOT NULL);
+                 CREATE TABLE dependency_candidate_paths (candidate_path TEXT NOT NULL, importer_file_id INTEGER NOT NULL REFERENCES files(file_id) ON DELETE CASCADE, dependency_id TEXT NOT NULL REFERENCES module_dependencies(dependency_id) ON DELETE CASCADE, PRIMARY KEY (candidate_path, dependency_id));
+                 CREATE TABLE project_graph_file_state (file_id INTEGER PRIMARY KEY REFERENCES files(file_id) ON DELETE CASCADE, project_id TEXT NOT NULL, graph_version INTEGER NOT NULL, structural_fingerprint TEXT NOT NULL, semantic_fingerprint TEXT NOT NULL, symbol_count INTEGER NOT NULL DEFAULT 0, dependency_count INTEGER NOT NULL DEFAULT 0, updated_at_ms INTEGER NOT NULL);
+                 CREATE TABLE knowledge_units (ku_rowid INTEGER PRIMARY KEY AUTOINCREMENT, unit_id TEXT NOT NULL UNIQUE, project_id TEXT NOT NULL, unit_type TEXT NOT NULL, entity_type TEXT NOT NULL, entity_id TEXT NOT NULL, file_id INTEGER NULL REFERENCES files(file_id) ON DELETE CASCADE, title TEXT NOT NULL, relative_path TEXT NULL, searchable_text TEXT NOT NULL, summary_text TEXT NOT NULL, metadata_json TEXT NOT NULL, source_ref_json TEXT NOT NULL, knowledge_version INTEGER NOT NULL, input_fingerprint TEXT NOT NULL, updated_at_ms INTEGER NOT NULL);
+                 PRAGMA user_version = 8;",
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO storage_metadata VALUES (1, 8, 'v8', ?1, ?2, 100, 100, 100)",
+                rusqlite::params![resolved.project_id, resolved.canonical_root_str],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO files (file_id, relative_path, file_name, parent_dir, extension, entry_type, size_bytes, modified_ms, content_hash, last_observed_revision, created_at_ms, updated_at_ms)
+                 VALUES (1, 'src/auth.ts', 'auth.ts', 'src', 'ts', 'file', 100, 1, 'h1', 1, 100, 100)",
+                [],
+            )
+            .unwrap();
+            // Seed pre-existing v8 symbols that migration MUST backfill
+            for (sid, sname, kind, exported, offset) in [
+                ("sym_pre_post_login", "postLogin", "function", 1i64, 0i64),
+                ("sym_pre_login_screen", "LoginScreen", "arrow_function", 1i64, 50i64),
+                ("sym_pre_relogin", "reloginHelper", "function", 0i64, 100i64),
+            ] {
+                conn.execute(
+                    "INSERT INTO symbols (project_id, symbol_id, file_id, parent_symbol_id, name, qualified_name, kind, semantic_role, semantic_confidence, semantic_evidence, language, start_offset, end_offset, start_line, start_column, end_line, end_column, is_exported, is_default_export, is_async, is_static, is_abstract, visibility, confidence, extractor_version, input_fingerprint, extracted_at_ms)
+                     VALUES (?1, ?2, 1, NULL, ?3, ?3, ?4, NULL, NULL, NULL, 'ts', ?5, ?5 + 20, 1, 0, 1, 20, ?6, 0, 0, 0, 0, NULL, 1.0, 1, 'fp1', 100)",
+                    rusqlite::params![resolved.project_id, sid, sname, kind, offset, exported],
+                )
+                .unwrap();
+            }
+        }
+
+        let info = open_project_storage_internal(
+            &root_a,
+            Some(StorageOpenOptions {
+                data_dir: Some(data_dir_str),
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+        assert_eq!(info.schema_version, 9);
+        let inst = get_open_instance(&root_a).unwrap();
+
+        // Backfilled v8 symbols are searchable immediately across prefix and token tiers
+        let backfilled = find_symbols_by_name_internal(
+            &inst,
+            SymbolSearchOptions {
+                name: "login".to_string(),
+                exact: Some(false),
+                kind: None,
+                semantic_role: None,
+                exported_only: None,
+                limit: Some(20),
+                offset: None,
+            },
+        )
+        .unwrap();
+        let backfilled_names: Vec<(&str, &str)> = backfilled
+            .iter()
+            .map(|s| (s.name.as_str(), s.match_tier.as_deref().unwrap_or("")))
+            .collect();
+        assert_eq!(
+            backfilled_names,
+            vec![
+                ("LoginScreen", "prefix"),
+                ("postLogin", "token"),
+            ]
+        );
+
+        // Insert file 2 with exact_case, exact_nocase, prefix, token, substring + noise for filter-before-limit tests
+        upsert_files_batch_internal(
+            &inst,
+            vec![make_file(
+                "src/loginFlow.ts",
+                "loginFlow.ts",
+                "src",
+                "ts",
+                300,
+                2,
+            )],
+        )
+        .unwrap();
+        let f2 = get_file_by_path_internal(&inst, "src/loginFlow.ts")
+            .unwrap()
+            .unwrap();
+
+        let make_sym = |id: &str, name: &str, kind: &str, role: Option<&str>, exported: bool, off: i64| SymbolRecordInput {
+            symbol_id: id.to_string(),
+            parent_symbol_id: None,
+            name: name.to_string(),
+            qualified_name: name.to_string(),
+            kind: kind.to_string(),
+            semantic_role: role.map(str::to_string),
+            semantic_confidence: role.map(|_| 0.9),
+            semantic_evidence: None,
+            language: "ts".to_string(),
+            start_offset: off,
+            end_offset: off + 10,
+            start_line: 1,
+            start_column: 0,
+            end_line: 1,
+            end_column: 10,
+            is_exported: exported,
+            is_default_export: false,
+            is_async: false,
+            is_static: false,
+            is_abstract: false,
+            visibility: None,
+            confidence: 1.0,
+        };
+
+        let mut symbols = vec![
+            make_sym("s_exact_case", "login", "variable", None, false, 0),
+            make_sym("s_exact_nocase", "Login", "variable", None, true, 20),
+            make_sym("s_prefix_hook", "loginWithApple", "function", None, true, 40),
+            make_sym("s_token_obtain", "postLoginObtain", "function", None, true, 60),
+            make_sym("s_comp_screen", "AuthLoginView", "arrow_function", Some("component"), true, 80),
+            make_sym("s_method_login", "handleLoginMethod", "method", None, true, 100),
+        ];
+        // Add 30 non-exported variables named `loginTemp00..29` to test SQL filter before small LIMIT
+        for idx in 0..30 {
+            symbols.push(make_sym(
+                &format!("s_noise_{idx}"),
+                &format!("loginTemp{idx:02}"),
+                "variable",
+                None,
+                false,
+                200 + (idx as i64) * 20,
+            ));
+        }
+
+        replace_file_symbols_batch_internal(
+            &inst,
+            vec![FileSymbolBundleInput {
+                file_id: f2.file_id,
+                parse_fingerprint: "pf2".to_string(),
+                extractor_version: 1,
+                input_fingerprint: "if2".to_string(),
+                symbols,
+                imports: vec![],
+                exports: vec![],
+            }],
+        )
+        .unwrap();
+
+        // Full tier ordering check (all 5 tiers + is_exported DESC, name ASC)
+        let tiered = find_symbols_by_name_internal(
+            &inst,
+            SymbolSearchOptions {
+                name: "login".to_string(),
+                exact: Some(false),
+                kind: None,
+                semantic_role: None,
+                exported_only: None,
+                limit: Some(15),
+                offset: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(tiered[0].name, "login");
+        assert_eq!(tiered[0].match_tier.as_deref(), Some("exact_case"));
+        assert_eq!(tiered[1].name, "Login");
+        assert_eq!(tiered[1].match_tier.as_deref(), Some("exact_nocase"));
+        assert_eq!(tiered[2].name, "LoginScreen");
+        assert_eq!(tiered[2].match_tier.as_deref(), Some("prefix"));
+        assert_eq!(tiered[3].name, "loginWithApple");
+        assert_eq!(tiered[3].match_tier.as_deref(), Some("prefix"));
+
+        // Filter applied in SQL BEFORE small limit: 30 unexported prefix variables must NOT crowd out exported functions/arrows/methods
+        let only_exported_funcs = find_symbols_by_name_internal(
+            &inst,
+            SymbolSearchOptions {
+                name: "login".to_string(),
+                exact: Some(false),
+                kind: Some("function".to_string()),
+                semantic_role: None,
+                exported_only: Some(true),
+                limit: Some(6),
+                offset: None,
+            },
+        )
+        .unwrap();
+        let exported_func_names: Vec<&str> = only_exported_funcs.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(
+            exported_func_names,
+            vec![
+                "LoginScreen",
+                "loginWithApple",
+                "AuthLoginView",
+                "handleLoginMethod",
+                "postLogin",
+                "postLoginObtain"
+            ]
+        );
+
+        // Explicit arrow_function filter still narrows exclusively to arrow_function
+        let only_arrows = find_symbols_by_name_internal(
+            &inst,
+            SymbolSearchOptions {
+                name: "login".to_string(),
+                exact: Some(false),
+                kind: Some("arrow_function".to_string()),
+                semantic_role: None,
+                exported_only: Some(true),
+                limit: Some(10),
+                offset: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            only_arrows.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(),
+            vec!["LoginScreen", "AuthLoginView"]
+        );
+
+        // Semantic role filter with limit=1
+        let components = find_symbols_by_name_internal(
+            &inst,
+            SymbolSearchOptions {
+                name: "login".to_string(),
+                exact: Some(false),
+                kind: None,
+                semantic_role: Some("component".to_string()),
+                exported_only: Some(true),
+                limit: Some(1),
+                offset: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(components.len(), 1);
+        assert_eq!(components[0].name, "AuthLoginView");
+
+        // Large limit check (e.g. limit=500 returns all 38 matching symbols across 4 tiers without truncation)
+        let all_large = find_symbols_by_name_internal(
+            &inst,
+            SymbolSearchOptions {
+                name: "login".to_string(),
+                exact: Some(false),
+                kind: None,
+                semantic_role: None,
+                exported_only: None,
+                limit: Some(500),
+                offset: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(all_large.len(), 38);
+
+        // Verify query plans do NOT perform full-table SCAN symbols
+        let lease = inst.readers.acquire().unwrap();
+        let conn = lease.conn();
+        for plan_sql in [
+            "EXPLAIN QUERY PLAN SELECT symbol_id FROM symbols WHERE name = 'login'",
+            "EXPLAIN QUERY PLAN SELECT symbol_id FROM symbols WHERE name_lower = 'login'",
+            "EXPLAIN QUERY PLAN SELECT symbol_id FROM symbols WHERE name_lower >= 'login' AND name_lower < 'logio'",
+            "EXPLAIN QUERY PLAN SELECT s.symbol_id FROM symbols_fts f JOIN symbols s ON s.rowid = f.rowid WHERE symbols_fts MATCH 'name_tokens : \"login\"*'",
+        ] {
+            let mut stmt = conn.prepare(plan_sql).unwrap();
+            let details: Vec<String> = stmt
+                .query_map([], |r| r.get::<_, String>(3))
+                .unwrap()
+                .map(|r| r.unwrap())
+                .collect();
+            for line in &details {
+                assert!(
+                    !line.contains("SCAN symbols") && !line.contains("SCAN TABLE symbols"),
+                    "Unexpected full-table scan in plan `{plan_sql}`: {line}"
+                );
+            }
+        }
     }
 }

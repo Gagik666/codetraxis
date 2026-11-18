@@ -1,6 +1,7 @@
+use std::collections::HashSet;
 use std::time::Instant;
 
-use rusqlite::{params, OptionalExtension, Row, TransactionBehavior};
+use rusqlite::{params, Connection, OptionalExtension, Row, TransactionBehavior};
 
 use crate::storage::connection_manager::{now_unix_ms, ProjectStorageInstance};
 use crate::storage::errors::StorageError;
@@ -18,6 +19,95 @@ const SELECT_SYMBOL_COLUMNS: &str =
      start_offset, end_offset, start_line, start_column, end_line, end_column,
      is_exported, is_default_export, is_async, is_static, is_abstract,
      visibility, confidence, extractor_version, input_fingerprint, extracted_at_ms";
+
+const SELECT_SYMBOL_COLUMNS_ALIASED: &str =
+    "s.project_id, s.symbol_id, s.file_id, s.parent_symbol_id, s.name, s.qualified_name, s.kind,
+     s.semantic_role, s.semantic_confidence, s.semantic_evidence, s.language,
+     s.start_offset, s.end_offset, s.start_line, s.start_column, s.end_line, s.end_column,
+     s.is_exported, s.is_default_export, s.is_async, s.is_static, s.is_abstract,
+     s.visibility, s.confidence, s.extractor_version, s.input_fingerprint, s.extracted_at_ms";
+
+pub fn split_identifier_tokens(name: &str) -> Vec<String> {
+    let mut tokens = Vec::new();
+    let chars: Vec<char> = name.chars().collect();
+    let mut current = String::new();
+
+    for (i, &ch) in chars.iter().enumerate() {
+        if !ch.is_alphanumeric() {
+            if !current.is_empty() {
+                tokens.push(current.to_lowercase());
+                current.clear();
+            }
+            continue;
+        }
+
+        if !current.is_empty() {
+            let prev = chars[i - 1];
+            let next = chars.get(i + 1).copied();
+            let boundary = ((prev.is_lowercase() || prev.is_ascii_digit()) && ch.is_uppercase())
+                || (prev.is_uppercase()
+                    && ch.is_uppercase()
+                    && next.map(|n| n.is_lowercase()).unwrap_or(false));
+            if boundary {
+                tokens.push(current.to_lowercase());
+                current.clear();
+            }
+        }
+
+        current.push(ch);
+    }
+
+    if !current.is_empty() {
+        tokens.push(current.to_lowercase());
+    }
+
+    tokens
+}
+
+pub fn normalize_symbol_search_fields(name: &str) -> (String, String) {
+    let name_lower = name.to_lowercase();
+    let tokens = split_identifier_tokens(name);
+    let name_tokens = if tokens.is_empty() {
+        name_lower.clone()
+    } else {
+        tokens.join(" ")
+    };
+    (name_lower, name_tokens)
+}
+
+fn quote_fts_phrase(raw: &str) -> String {
+    let escaped = raw.replace('"', "\"\"");
+    format!("\"{escaped}\"")
+}
+
+fn build_fts_token_query(tokens: &[String]) -> Option<String> {
+    if tokens.is_empty() {
+        return None;
+    }
+    let last_idx = tokens.len() - 1;
+    let parts: Vec<String> = tokens
+        .iter()
+        .enumerate()
+        .map(|(i, tok)| {
+            let quoted = quote_fts_phrase(tok);
+            if i == last_idx {
+                format!("name_tokens : {quoted}*")
+            } else {
+                format!("name_tokens : {quoted}")
+            }
+        })
+        .collect();
+    Some(parts.join(" AND "))
+}
+
+fn has_sqlite_table(conn: &Connection, table_name: &str) -> Result<bool, StorageError> {
+    let exists: i64 = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)",
+        params![table_name],
+        |row| row.get(0),
+    )?;
+    Ok(exists == 1)
+}
 
 const SELECT_IMPORT_COLUMNS: &str =
     "project_id, import_id, file_id, source_specifier, import_kind, imported_name, local_name,
@@ -127,6 +217,7 @@ fn map_symbol_row(row: &Row<'_>) -> rusqlite::Result<StoredSymbolRecord> {
         extractor_version: row.get(24)?,
         input_fingerprint: row.get(25)?,
         extracted_at_ms: row.get(26)?,
+        match_tier: None,
     })
 }
 
@@ -360,17 +451,17 @@ pub fn replace_file_symbols_batch_internal(
 
             let mut ins_symbol = tx.prepare_cached(
                 "INSERT INTO symbols (
-                    project_id, symbol_id, file_id, parent_symbol_id, name, qualified_name, kind,
+                    project_id, symbol_id, file_id, parent_symbol_id, name, name_lower, name_tokens, qualified_name, kind,
                     semantic_role, semantic_confidence, semantic_evidence, language,
                     start_offset, end_offset, start_line, start_column, end_line, end_column,
                     is_exported, is_default_export, is_async, is_static, is_abstract,
                     visibility, confidence, extractor_version, input_fingerprint, extracted_at_ms
                  ) VALUES (
-                    ?1, ?2, ?3, ?4, ?5, ?6, ?7,
-                    ?8, ?9, ?10, ?11,
-                    ?12, ?13, ?14, ?15, ?16, ?17,
-                    ?18, ?19, ?20, ?21, ?22,
-                    ?23, ?24, ?25, ?26, ?27
+                    ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9,
+                    ?10, ?11, ?12, ?13,
+                    ?14, ?15, ?16, ?17, ?18, ?19,
+                    ?20, ?21, ?22, ?23, ?24,
+                    ?25, ?26, ?27, ?28, ?29
                  )",
             )?;
             let mut ins_import = tx.prepare_cached(
@@ -424,12 +515,15 @@ pub fn replace_file_symbols_batch_internal(
                 del_exports.execute(params![b.file_id])?;
 
                 for s in &b.symbols {
+                    let (name_lower, name_tokens) = normalize_symbol_search_fields(&s.name);
                     ins_symbol.execute(params![
                         &instance.project_id,
                         &s.symbol_id,
                         b.file_id,
                         &s.parent_symbol_id,
                         &s.name,
+                        &name_lower,
+                        &name_tokens,
                         &s.qualified_name,
                         &s.kind,
                         &s.semantic_role,
@@ -664,12 +758,30 @@ fn compute_prefix_upper_bound(prefix: &str) -> Option<String> {
     None
 }
 
+fn push_tiered_rows(
+    rows: rusqlite::MappedRows<'_, impl FnMut(&Row<'_>) -> rusqlite::Result<StoredSymbolRecord>>,
+    tier_rank: u8,
+    tier_label: &str,
+    seen_ids: &mut HashSet<String>,
+    out: &mut Vec<(u8, StoredSymbolRecord)>,
+) -> Result<(), StorageError> {
+    for r in rows {
+        let mut rec = r?;
+        if seen_ids.insert(rec.symbol_id.clone()) {
+            rec.match_tier = Some(tier_label.to_string());
+            out.push((tier_rank, rec));
+        }
+    }
+    Ok(())
+}
+
 pub fn find_symbols_by_name_internal(
     instance: &ProjectStorageInstance,
     options: SymbolSearchOptions,
 ) -> Result<Vec<StoredSymbolRecord>, StorageError> {
     let _op = instance.begin_op()?;
-    if options.name.is_empty() {
+    let query_trimmed = options.name.trim();
+    if query_trimmed.is_empty() {
         return Err(StorageError::InvalidArgument(
             "Search name cannot be empty".to_string(),
         ));
@@ -680,27 +792,30 @@ pub fn find_symbols_by_name_internal(
         .unwrap_or(DEFAULT_LIST_LIMIT)
         .clamp(1, MAX_LIST_LIMIT) as i64;
     let offset = options.offset.unwrap_or(0) as i64;
-    let exported_only = options.exported_only.map(|b| if b { 1i64 } else { 0i64 });
+    let exported_only = if options.exported_only.unwrap_or(false) {
+        Some(1i64)
+    } else {
+        None
+    };
 
     let lease = instance.readers.acquire()?;
     let conn = lease.conn();
-    let mut out = Vec::new();
 
     if exact {
         let sql = format!(
             "SELECT {SELECT_SYMBOL_COLUMNS}
              FROM symbols
              WHERE name = ?1
-               AND (?2 IS NULL OR kind = ?2)
+               AND (?2 IS NULL OR (?2 = 'function' AND kind IN ('function', 'arrow_function', 'function_expression', 'method')) OR kind = ?2)
                AND (?3 IS NULL OR semantic_role = ?3)
                AND (?4 IS NULL OR is_exported = ?4)
-             ORDER BY file_id ASC, start_offset ASC
+             ORDER BY is_exported DESC, name ASC, file_id ASC, start_offset ASC
              LIMIT ?5 OFFSET ?6"
         );
         let mut stmt = conn.prepare_cached(&sql)?;
         let rows = stmt.query_map(
             params![
-                options.name,
+                query_trimmed,
                 options.kind,
                 options.semantic_role,
                 exported_only,
@@ -709,65 +824,174 @@ pub fn find_symbols_by_name_internal(
             ],
             map_symbol_row,
         )?;
+        let mut out = Vec::new();
         for r in rows {
-            out.push(r?);
+            let mut rec = r?;
+            rec.match_tier = Some("exact_case".to_string());
+            out.push(rec);
         }
-    } else if let Some(upper) = compute_prefix_upper_bound(&options.name) {
+        return Ok(out);
+    }
+
+    let needed = (offset as usize).saturating_add(limit as usize);
+    let mut seen_ids: HashSet<String> = HashSet::new();
+    let mut ranked: Vec<(u8, StoredSymbolRecord)> = Vec::new();
+
+    // Tier 0: exact case-sensitive match via idx_symbols_name
+    {
+        let lane_limit = needed as i64;
         let sql = format!(
             "SELECT {SELECT_SYMBOL_COLUMNS}
              FROM symbols
-             WHERE name >= ?1 AND name < ?2
-               AND (?3 IS NULL OR kind = ?3)
-               AND (?4 IS NULL OR semantic_role = ?4)
-               AND (?5 IS NULL OR is_exported = ?5)
-             ORDER BY name ASC, file_id ASC, start_offset ASC
-             LIMIT ?6 OFFSET ?7"
-        );
-        let mut stmt = conn.prepare_cached(&sql)?;
-        let rows = stmt.query_map(
-            params![
-                options.name,
-                upper,
-                options.kind,
-                options.semantic_role,
-                exported_only,
-                limit,
-                offset
-            ],
-            map_symbol_row,
-        )?;
-        for r in rows {
-            out.push(r?);
-        }
-    } else {
-        let sql = format!(
-            "SELECT {SELECT_SYMBOL_COLUMNS}
-             FROM symbols
-             WHERE name >= ?1
-               AND (?2 IS NULL OR kind = ?2)
+             WHERE name = ?1
+               AND (?2 IS NULL OR (?2 = 'function' AND kind IN ('function', 'arrow_function', 'function_expression', 'method')) OR kind = ?2)
                AND (?3 IS NULL OR semantic_role = ?3)
                AND (?4 IS NULL OR is_exported = ?4)
-             ORDER BY name ASC, file_id ASC, start_offset ASC
-             LIMIT ?5 OFFSET ?6"
+             ORDER BY is_exported DESC, name ASC, file_id ASC, start_offset ASC
+             LIMIT ?5"
         );
         let mut stmt = conn.prepare_cached(&sql)?;
         let rows = stmt.query_map(
             params![
-                options.name,
+                query_trimmed,
                 options.kind,
                 options.semantic_role,
                 exported_only,
-                limit,
-                offset
+                lane_limit
             ],
             map_symbol_row,
         )?;
-        for r in rows {
-            out.push(r?);
+        push_tiered_rows(rows, 0, "exact_case", &mut seen_ids, &mut ranked)?;
+    }
+
+    let query_lower = query_trimmed.to_lowercase();
+
+    // Tier 1: exact case-insensitive match via idx_symbols_name_lower
+    if ranked.len() < needed {
+        let lane_limit = (needed + seen_ids.len()) as i64;
+        let sql = format!(
+            "SELECT {SELECT_SYMBOL_COLUMNS}
+             FROM symbols
+             WHERE name_lower = ?1
+               AND (?2 IS NULL OR (?2 = 'function' AND kind IN ('function', 'arrow_function', 'function_expression', 'method')) OR kind = ?2)
+               AND (?3 IS NULL OR semantic_role = ?3)
+               AND (?4 IS NULL OR is_exported = ?4)
+             ORDER BY is_exported DESC, name ASC, file_id ASC, start_offset ASC
+             LIMIT ?5"
+        );
+        let mut stmt = conn.prepare_cached(&sql)?;
+        let rows = stmt.query_map(
+            params![
+                &query_lower,
+                options.kind,
+                options.semantic_role,
+                exported_only,
+                lane_limit
+            ],
+            map_symbol_row,
+        )?;
+        push_tiered_rows(rows, 1, "exact_nocase", &mut seen_ids, &mut ranked)?;
+    }
+
+    // Tier 2: case-insensitive prefix match via idx_symbols_name_lower range scan
+    if ranked.len() < needed {
+        let lane_limit = (needed + seen_ids.len()) as i64;
+        if let Some(upper) = compute_prefix_upper_bound(&query_lower) {
+            let sql = format!(
+                "SELECT {SELECT_SYMBOL_COLUMNS}
+                 FROM symbols
+                 WHERE name_lower >= ?1 AND name_lower < ?2
+                   AND (?3 IS NULL OR (?3 = 'function' AND kind IN ('function', 'arrow_function', 'function_expression', 'method')) OR kind = ?3)
+                   AND (?4 IS NULL OR semantic_role = ?4)
+                   AND (?5 IS NULL OR is_exported = ?5)
+                 ORDER BY is_exported DESC, name ASC, file_id ASC, start_offset ASC
+                 LIMIT ?6"
+            );
+            let mut stmt = conn.prepare_cached(&sql)?;
+            let rows = stmt.query_map(
+                params![
+                    &query_lower,
+                    upper,
+                    options.kind,
+                    options.semantic_role,
+                    exported_only,
+                    lane_limit
+                ],
+                map_symbol_row,
+            )?;
+            push_tiered_rows(rows, 2, "prefix", &mut seen_ids, &mut ranked)?;
+        } else {
+            let sql = format!(
+                "SELECT {SELECT_SYMBOL_COLUMNS}
+                 FROM symbols
+                 WHERE name_lower >= ?1
+                   AND (?2 IS NULL OR (?2 = 'function' AND kind IN ('function', 'arrow_function', 'function_expression', 'method')) OR kind = ?2)
+                   AND (?3 IS NULL OR semantic_role = ?3)
+                   AND (?4 IS NULL OR is_exported = ?4)
+                 ORDER BY is_exported DESC, name ASC, file_id ASC, start_offset ASC
+                 LIMIT ?5"
+            );
+            let mut stmt = conn.prepare_cached(&sql)?;
+            let rows = stmt.query_map(
+                params![
+                    &query_lower,
+                    options.kind,
+                    options.semantic_role,
+                    exported_only,
+                    lane_limit
+                ],
+                map_symbol_row,
+            )?;
+            push_tiered_rows(rows, 2, "prefix", &mut seen_ids, &mut ranked)?;
         }
     }
 
-    Ok(out)
+    // Tier 3: camelCase / snake_case token match via symbols_fts (unicode61)
+    if ranked.len() < needed && has_sqlite_table(conn, "symbols_fts")? {
+        let query_tokens = split_identifier_tokens(query_trimmed);
+        if let Some(fts_query) = build_fts_token_query(&query_tokens) {
+            let lane_limit = (needed + seen_ids.len()) as i64;
+            let sql = format!(
+                "SELECT {SELECT_SYMBOL_COLUMNS_ALIASED}
+                 FROM symbols_fts f
+                 JOIN symbols s ON s.rowid = f.rowid
+                 WHERE symbols_fts MATCH ?1
+                   AND (?2 IS NULL OR (?2 = 'function' AND s.kind IN ('function', 'arrow_function', 'function_expression', 'method')) OR s.kind = ?2)
+                   AND (?3 IS NULL OR s.semantic_role = ?3)
+                   AND (?4 IS NULL OR s.is_exported = ?4)
+                 ORDER BY s.is_exported DESC, s.name ASC, s.file_id ASC, s.start_offset ASC
+                 LIMIT ?5"
+            );
+            let mut stmt = conn.prepare_cached(&sql)?;
+            let rows = stmt.query_map(
+                params![
+                    fts_query,
+                    options.kind,
+                    options.semantic_role,
+                    exported_only,
+                    lane_limit
+                ],
+                map_symbol_row,
+            )?;
+            push_tiered_rows(rows, 3, "token", &mut seen_ids, &mut ranked)?;
+        }
+    }
+
+    ranked.sort_by(|(tier_a, a), (tier_b, b)| {
+        tier_a
+            .cmp(tier_b)
+            .then_with(|| b.is_exported.cmp(&a.is_exported))
+            .then_with(|| a.name.cmp(&b.name))
+            .then_with(|| a.file_id.cmp(&b.file_id))
+            .then_with(|| a.start_offset.cmp(&b.start_offset))
+    });
+
+    Ok(ranked
+        .into_iter()
+        .skip(offset as usize)
+        .take(limit as usize)
+        .map(|(_, rec)| rec)
+        .collect())
 }
 
 pub fn list_symbols_by_kind_internal(
@@ -786,7 +1010,11 @@ pub fn list_symbols_by_kind_internal(
         .unwrap_or(DEFAULT_LIST_LIMIT)
         .clamp(1, MAX_LIST_LIMIT) as i64;
     let offset = options.offset.unwrap_or(0) as i64;
-    let exported_only = options.exported_only.map(|b| if b { 1i64 } else { 0i64 });
+    let exported_only = if options.exported_only.unwrap_or(false) {
+        Some(1i64)
+    } else {
+        None
+    };
 
     let lease = instance.readers.acquire()?;
     let conn = lease.conn();

@@ -40,6 +40,7 @@ export async function runSymbolsCommand({ subcommand, restArgs, conn, projectId,
         projectId: project.projectId ?? null,
         totalMatched: raw.totalMatched ?? 0,
         matches: raw.matches ?? [],
+        ...(Array.isArray(raw.availableKinds) ? { availableKinds: raw.availableKinds } : {}),
         metadata: {
           source: "codetraxis",
           indexed: Boolean(project.ready),

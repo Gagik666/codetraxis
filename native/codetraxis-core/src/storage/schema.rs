@@ -155,6 +155,8 @@ CREATE TABLE IF NOT EXISTS symbols (
     file_id INTEGER NOT NULL REFERENCES files(file_id) ON DELETE CASCADE,
     parent_symbol_id TEXT,
     name TEXT NOT NULL,
+    name_lower TEXT NOT NULL DEFAULT '',
+    name_tokens TEXT NOT NULL DEFAULT '',
     qualified_name TEXT NOT NULL,
     kind TEXT NOT NULL CHECK (kind IN (
         'function', 'arrow_function', 'class', 'method', 'constructor',
@@ -188,6 +190,9 @@ CREATE INDEX IF NOT EXISTS idx_symbols_file
 
 CREATE INDEX IF NOT EXISTS idx_symbols_name
     ON symbols(name);
+
+CREATE INDEX IF NOT EXISTS idx_symbols_name_lower
+    ON symbols(name_lower);
 
 CREATE INDEX IF NOT EXISTS idx_symbols_kind
     ON symbols(kind, semantic_role);
@@ -785,6 +790,40 @@ CREATE TRIGGER IF NOT EXISTS trg_ku_after_update AFTER UPDATE ON knowledge_units
 END;
 "#;
 
+pub const MIGRATE_V8_TO_V9_SQL: &str = r#"
+ALTER TABLE symbols ADD COLUMN name_lower TEXT NOT NULL DEFAULT '';
+ALTER TABLE symbols ADD COLUMN name_tokens TEXT NOT NULL DEFAULT '';
+
+CREATE INDEX IF NOT EXISTS idx_symbols_name_lower
+    ON symbols(name_lower);
+"#;
+
+pub const SYMBOLS_FTS5_DDL: &str = r#"
+CREATE VIRTUAL TABLE IF NOT EXISTS symbols_fts USING fts5(
+    name_tokens,
+    content='symbols',
+    content_rowid='rowid',
+    tokenize='unicode61 tokenchars ''_$'''
+);
+
+CREATE TRIGGER IF NOT EXISTS trg_symbols_before_delete BEFORE DELETE ON symbols BEGIN
+    INSERT INTO symbols_fts(symbols_fts, rowid, name_tokens)
+    VALUES('delete', old.rowid, old.name_tokens);
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_symbols_after_insert AFTER INSERT ON symbols BEGIN
+    INSERT INTO symbols_fts(rowid, name_tokens)
+    VALUES(new.rowid, new.name_tokens);
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_symbols_after_update AFTER UPDATE ON symbols BEGIN
+    INSERT INTO symbols_fts(symbols_fts, rowid, name_tokens)
+    VALUES('delete', old.rowid, old.name_tokens);
+    INSERT INTO symbols_fts(rowid, name_tokens)
+    VALUES(new.rowid, new.name_tokens);
+END;
+"#;
+
 pub const MIGRATE_V1_TO_V2_SQL: &str = r#"
 CREATE TABLE index_stage_state_v2 (
     stage_id TEXT PRIMARY KEY,
@@ -878,5 +917,26 @@ pub fn ensure_knowledge_fts5(conn: &Connection) -> Result<bool, StorageError> {
         return Ok(false);
     }
     conn.execute_batch(KNOWLEDGE_FTS5_DDL)?;
+    Ok(true)
+}
+
+pub fn ensure_symbols_fts5(
+    conn: &Connection,
+    rebuild_if_populated: bool,
+) -> Result<bool, StorageError> {
+    if !check_fts5_available(conn)? {
+        return Ok(false);
+    }
+    conn.execute_batch(SYMBOLS_FTS5_DDL)?;
+    if rebuild_if_populated {
+        let has_rows: i64 = conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM symbols LIMIT 1)",
+            [],
+            |row| row.get(0),
+        )?;
+        if has_rows == 1 {
+            conn.execute_batch("INSERT INTO symbols_fts(symbols_fts) VALUES('rebuild');")?;
+        }
+    }
     Ok(true)
 }

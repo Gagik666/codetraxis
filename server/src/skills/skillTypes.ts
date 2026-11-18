@@ -236,7 +236,7 @@ export const FindSymbolRequestSchema = z.object({
   kind: z.string().max(64).optional(),
   semanticRole: z.string().max(64).optional(),
   exportedOnly: z.boolean().optional(),
-  limit: z.number().int().min(1).max(100).optional(),
+  limit: z.number().int().min(1).max(1000).optional(),
 });
 
 export const FileContextRequestSchema = z.object({

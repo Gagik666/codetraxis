@@ -1,7 +1,7 @@
 use napi_derive::napi;
 
-pub const CURRENT_SCHEMA_VERSION: u32 = 8;
-pub const STORAGE_ENGINE_VERSION: &str = "codetraxis-storage/8 (sqlite-wal)";
+pub const CURRENT_SCHEMA_VERSION: u32 = 9;
+pub const STORAGE_ENGINE_VERSION: &str = "codetraxis-storage/9 (sqlite-wal)";
 pub const MAX_KNOWLEDGE_BATCH_UNITS: usize = 20_000;
 pub const DEFAULT_KNOWLEDGE_SEARCH_LIMIT: u32 = 30;
 pub const MAX_KNOWLEDGE_SEARCH_LIMIT: u32 = 200;
@@ -691,6 +691,7 @@ pub struct StoredSymbolRecord {
     pub extractor_version: u32,
     pub input_fingerprint: String,
     pub extracted_at_ms: i64,
+    pub match_tier: Option<String>,
 }
 
 #[napi(object)]

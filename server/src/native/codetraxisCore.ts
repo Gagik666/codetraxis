@@ -586,6 +586,7 @@ export interface StoredSymbolRecord {
   extractorVersion: number;
   inputFingerprint: string;
   extractedAtMs: number;
+  matchTier?: string | null;
 }
 
 export interface StoredModuleImportRecord {

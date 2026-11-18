@@ -2,10 +2,11 @@ use rusqlite::{params, Connection, TransactionBehavior};
 
 use crate::storage::errors::StorageError;
 use crate::storage::schema::{
-    ensure_knowledge_fts5, MIGRATE_V1_TO_V2_SQL, MIGRATE_V2_TO_V3_SQL, MIGRATE_V3_TO_V4_SQL,
-    MIGRATE_V4_TO_V5_SQL, MIGRATE_V5_TO_V6_SQL, MIGRATE_V6_TO_V7_SQL, MIGRATE_V7_TO_V8_SQL,
-    SCHEMA_V1_DDL,
+    ensure_knowledge_fts5, ensure_symbols_fts5, MIGRATE_V1_TO_V2_SQL, MIGRATE_V2_TO_V3_SQL,
+    MIGRATE_V3_TO_V4_SQL, MIGRATE_V4_TO_V5_SQL, MIGRATE_V5_TO_V6_SQL, MIGRATE_V6_TO_V7_SQL,
+    MIGRATE_V7_TO_V8_SQL, MIGRATE_V8_TO_V9_SQL, SCHEMA_V1_DDL,
 };
+use crate::storage::symbol_repository::normalize_symbol_search_fields;
 use crate::storage::types::{CURRENT_SCHEMA_VERSION, STORAGE_ENGINE_VERSION};
 
 #[derive(Clone, Debug)]
@@ -105,12 +106,22 @@ pub fn initialize_and_migrate(
             "INSERT INTO schema_migrations (version, description, applied_at_ms)
              VALUES (?1, ?2, ?3)",
             params![
-                CURRENT_SCHEMA_VERSION,
+                8u32,
                 "Add knowledge_units and optional FTS5 index for Phase 7 AI Knowledge Layer",
                 now_ms
             ],
         )?;
+        tx.execute(
+            "INSERT INTO schema_migrations (version, description, applied_at_ms)
+             VALUES (?1, ?2, ?3)",
+            params![
+                CURRENT_SCHEMA_VERSION,
+                "Add indexed name_lower, name_tokens, and FTS5 symbol search indexes",
+                now_ms
+            ],
+        )?;
         let _ = ensure_knowledge_fts5(&tx)?;
+        let _ = ensure_symbols_fts5(&tx, false)?;
         tx.execute(
             "INSERT INTO storage_metadata (
                 id, schema_version, storage_engine_version, project_id, canonical_root,
@@ -492,8 +503,82 @@ pub fn initialize_and_migrate(
                 "INSERT OR IGNORE INTO schema_migrations (version, description, applied_at_ms)
                  VALUES (?1, ?2, ?3)",
                 params![
-                    CURRENT_SCHEMA_VERSION,
+                    8u32,
                     "Add knowledge_units and optional FTS5 index for Phase 7 AI Knowledge Layer",
+                    now_ms
+                ],
+            )?;
+            tx.execute(
+                "UPDATE storage_metadata
+                 SET schema_version = ?1,
+                     storage_engine_version = ?2,
+                     last_migration_at_ms = ?3,
+                     updated_at_ms = ?3
+                 WHERE id = 1",
+                params![8u32, STORAGE_ENGINE_VERSION, now_ms],
+            )?;
+            tx.pragma_update(None, "user_version", 8u32)?;
+        }
+        tx.commit()?;
+        current_version = 8;
+    }
+
+    if current_version == 8 {
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        {
+            let existing_root: String = tx.query_row(
+                "SELECT canonical_root FROM storage_metadata WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )?;
+            let existing_project_id: String = tx.query_row(
+                "SELECT project_id FROM storage_metadata WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )?;
+            if existing_project_id != project_id {
+                return Err(StorageError::MetadataMismatch {
+                    field: "project_id",
+                    expected: project_id.to_string(),
+                    actual: existing_project_id,
+                });
+            }
+            if existing_root != canonical_root {
+                return Err(StorageError::MetadataMismatch {
+                    field: "canonical_root",
+                    expected: canonical_root.to_string(),
+                    actual: existing_root,
+                });
+            }
+
+            tx.execute_batch(MIGRATE_V8_TO_V9_SQL)?;
+
+            let rows_to_backfill: Vec<(i64, String)> = {
+                let mut stmt = tx.prepare("SELECT rowid, name FROM symbols")?;
+                let mapped = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+                let mut items = Vec::new();
+                for item in mapped {
+                    items.push(item?);
+                }
+                items
+            };
+            {
+                let mut upd = tx.prepare_cached(
+                    "UPDATE symbols SET name_lower = ?1, name_tokens = ?2 WHERE rowid = ?3",
+                )?;
+                for (rowid, sym_name) in rows_to_backfill {
+                    let (name_lower, name_tokens) = normalize_symbol_search_fields(&sym_name);
+                    upd.execute(params![name_lower, name_tokens, rowid])?;
+                }
+            }
+
+            let _ = ensure_symbols_fts5(&tx, true)?;
+            tx.execute(
+                "INSERT OR IGNORE INTO schema_migrations (version, description, applied_at_ms)
+                 VALUES (?1, ?2, ?3)",
+                params![
+                    CURRENT_SCHEMA_VERSION,
+                    "Add indexed name_lower, name_tokens, and FTS5 symbol search indexes",
                     now_ms
                 ],
             )?;

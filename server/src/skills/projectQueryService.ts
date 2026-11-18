@@ -405,6 +405,18 @@ function sanitizeContextPack(rawPack: Record<string, unknown>) {
   };
 }
 
+function matchesSymbolKindFilter(actualKind: string, requestedKind: string): boolean {
+  if (requestedKind === "function") {
+    return (
+      actualKind === "function" ||
+      actualKind === "arrow_function" ||
+      actualKind === "function_expression" ||
+      actualKind === "method"
+    );
+  }
+  return actualKind === requestedKind;
+}
+
 function summarizeSymbolRecord(
   sym: StoredSymbolRecord,
   fileInfo?: { relativePath: string; language: string | null; fileRole: string | null }
@@ -423,6 +435,7 @@ function summarizeSymbolRecord(
     isDefaultExport: sym.isDefaultExport,
     isAsync: sym.isAsync,
     visibility: sym.visibility,
+    matchTier: sym.matchTier ?? null,
   };
 }
 
@@ -827,26 +840,46 @@ export class ProjectQueryService {
       );
     }
 
-    const effectiveLimit = options.limit ?? 25;
+    const effectiveLimit = Math.max(1, Math.min(1000, options.limit ?? 25));
+    const nativeLimit = Math.min(1000, effectiveLimit + 10);
     let records: StoredSymbolRecord[] = [];
     if (cleanQuery) {
       records = await findSymbolsByName(resolved.canonicalRoot, {
         name: cleanQuery,
         exact: options.exact ?? false,
-        limit: Math.min(100, effectiveLimit * 2),
+        kind: options.kind,
+        semanticRole: options.semanticRole,
+        exportedOnly: options.exportedOnly ? true : undefined,
+        limit: nativeLimit,
+      });
+    } else if (options.kind === "function") {
+      const perKind = await Promise.all(
+        (["function", "arrow_function", "method"] as const).map((k) =>
+          listSymbolsByKind(resolved.canonicalRoot, {
+            kind: k,
+            semanticRole: options.semanticRole,
+            exportedOnly: options.exportedOnly ? true : undefined,
+            limit: nativeLimit,
+            offset: 0,
+          })
+        )
+      );
+      records = perKind.flat().sort((a, b) => {
+        if (a.isExported !== b.isExported) return a.isExported ? -1 : 1;
+        return a.name.localeCompare(b.name);
       });
     } else {
       records = await listSymbolsByKind(resolved.canonicalRoot, {
         kind: options.kind ?? "function",
         semanticRole: options.semanticRole,
-        exportedOnly: options.exportedOnly,
-        limit: Math.min(100, effectiveLimit * 2),
+        exportedOnly: options.exportedOnly ? true : undefined,
+        limit: nativeLimit,
         offset: 0,
       });
     }
 
     const filtered = records.filter((rec) => {
-      if (options.kind && rec.kind !== options.kind) return false;
+      if (options.kind && !matchesSymbolKindFilter(rec.kind, options.kind)) return false;
       if (options.semanticRole && rec.semanticRole !== options.semanticRole) return false;
       if (options.exportedOnly && !rec.isExported) return false;
       return true;
@@ -865,10 +898,34 @@ export class ProjectQueryService {
       .slice(0, effectiveLimit)
       .map((r) => summarizeSymbolRecord(r, pathMap.get(r.fileId)));
 
+    let availableKinds: string[] | undefined;
+    if (visible.length === 0 && options.kind && cleanQuery) {
+      const unfiltered = await findSymbolsByName(resolved.canonicalRoot, {
+        name: cleanQuery,
+        exact: options.exact ?? false,
+        semanticRole: options.semanticRole,
+        exportedOnly: options.exportedOnly ? true : undefined,
+        limit: 100,
+      });
+      const unfilteredPaths = await resolveFileIdRelativePathMap(
+        resolved.canonicalRoot,
+        unfiltered.map((r) => r.fileId)
+      );
+      const kindSet = new Set<string>();
+      for (const r of unfiltered) {
+        const info = unfilteredPaths.get(r.fileId);
+        if (!info || !isSensitivePath(info.relativePath)) {
+          kindSet.add(r.kind);
+        }
+      }
+      availableKinds = Array.from(kindSet).sort();
+    }
+
     return {
       project: resolved.summary,
       totalMatched: visible.length,
       matches: visible,
+      ...(availableKinds ? { availableKinds } : {}),
     };
   }
 

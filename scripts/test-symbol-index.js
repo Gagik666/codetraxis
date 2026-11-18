@@ -304,7 +304,7 @@ async function testIdentitySearchPaginationAndIncremental(dataDir) {
   try {
     const file1 = path.join(projectA, "src/calc.ts");
     const file2 = path.join(projectA, "src/other.ts");
-    writeFileSyncEnsure(file1, `export function compute(val: number) {\n  const inner = val + 1;\n  return inner;\n}\n`);
+    writeFileSyncEnsure(file1, `export function compute(val: number) {\n  const inner = val + 1;\n  return inner;\n}\nconst arrowCompute = (x: number) => x + 1;\n`);
     writeFileSyncEnsure(file2, `export function compute(val: string) {\n  return val;\n}\n`);
     writeFileSyncEnsure(path.join(projectB, "src/iso.ts"), `export const isolatedSymbol = 1;\n`);
 
@@ -328,6 +328,13 @@ async function testIdentitySearchPaginationAndIncremental(dataDir) {
 
     const prefixRes = await core.findSymbolsByName(projectA, { name: "comp", exact: false, limit: 1, offset: 0 });
     assert.equal(prefixRes.length, 1);
+    assert.equal(prefixRes[0].matchTier, "prefix");
+    const nocaseRes = await core.findSymbolsByName(projectA, { name: "COMPUTE", exact: false, exportedOnly: true, limit: 10 });
+    assert.equal(nocaseRes.length, 2);
+    assert.equal(nocaseRes[0].matchTier, "exact_nocase");
+    const tokenFuncRes = await core.findSymbolsByName(projectA, { name: "compute", exact: false, kind: "function", limit: 10 });
+    assert.ok(tokenFuncRes.some((s) => s.name === "arrowCompute" && s.matchTier === "token" && s.kind === "arrow_function"), "kind=function should match arrow_function");
+    assert.equal(tokenFuncRes.filter((s) => s.matchTier === "exact_case").length, 2);
     const kindRes = await core.listSymbolsByKind(projectA, { kind: "function", exportedOnly: true });
     assert.equal(kindRes.length, 2);
     const expSyms = await core.listExportedSymbols(projectA);
