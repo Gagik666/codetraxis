@@ -15,10 +15,14 @@ const {
   createFileClassificationStage,
   createSourceParsingStage,
   createSymbolIndexStage,
+  createDependencyIndexStage,
+  createProjectGraphStage,
+  createKnowledgeIndexStage,
   PROJECT_DISCOVERY_STAGE_ID,
   FILE_CLASSIFICATION_STAGE_ID,
   SOURCE_PARSING_STAGE_ID,
   SYMBOL_INDEX_STAGE_ID,
+  KNOWLEDGE_INDEX_STAGE_ID,
 } = require("../server/dist/utils/indexer");
 
 function makeTempDir(label) {
@@ -539,6 +543,111 @@ async function testRecoveryCancellationAndLifecycle(dataDir) {
   console.log("OK");
 }
 
+async function testExportPropagationPatternsAndBarrels(dataDir) {
+  process.stdout.write("5. Testing isExported propagation (export{}, export default{}, export const actions={}, barrel re-exports)... ");
+  const projectRoot = makeTempDir("export-prop");
+  try {
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/sliceModule.ts"),
+      `
+function alphaNamed() { return 1; }
+const betaNamed = 2;
+const privateUnused = 99;
+
+const { createRecord, deleteRecord } = makeStoreSlice();
+function makeStoreSlice() {
+  return { actions: { createRecord: () => {}, deleteRecord: () => {} } };
+}
+export const actions = { createRecord, deleteRecord };
+
+const nestedFn = () => "ok";
+const innerGroup = { nestedFn };
+export const publicGroup = { innerGroup };
+
+const defaultA = () => 10;
+const defaultB = () => 20;
+export { alphaNamed, betaNamed as renamedBeta };
+export default { defaultA, aliasB: defaultB };
+`
+    );
+
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/barrelTarget.ts"),
+      `
+export const directExport = 1;
+const barrelViaDefaultObj = () => "via-default-obj";
+const barrelViaNamedReexport = () => "via-named";
+const staysPrivate = () => "private";
+export { barrelViaDefaultObj, barrelViaNamedReexport };
+export function usedEverywhere() { return staysPrivate(); }
+`
+    );
+
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/barrelIndex.ts"),
+      `
+import { barrelViaDefaultObj } from "./barrelTarget";
+export { barrelViaNamedReexport } from "./barrelTarget";
+export default { barrelViaDefaultObj };
+`
+    );
+
+    const manager = new IndexPipelineManager({ dataDir });
+    manager.registerStages([
+      createProjectDiscoveryStage(),
+      createFileClassificationStage(),
+      createSourceParsingStage(),
+      createSymbolIndexStage(),
+      createDependencyIndexStage(),
+      createProjectGraphStage(),
+      createKnowledgeIndexStage(),
+    ]);
+    await manager.startProjectIndexing(projectRoot, { revision: 1 });
+    const status = await manager.waitForProjectIdle(projectRoot);
+    assert.equal(status.stages[KNOWLEDGE_INDEX_STAGE_ID].status, "completed");
+
+    const sliceRec = await core.getFileByPath(projectRoot, "src/sliceModule.ts");
+    const sliceSyms = await core.getSymbolsByFileId(projectRoot, sliceRec.fileId, { limit: 100 });
+    const sliceByName = new Map(sliceSyms.map((s) => [s.name, s]));
+
+    assert.equal(sliceByName.get("alphaNamed")?.isExported, true);
+    assert.equal(sliceByName.get("betaNamed")?.isExported, true);
+    assert.equal(sliceByName.get("createRecord")?.isExported, true);
+    assert.equal(sliceByName.get("deleteRecord")?.isExported, true);
+    assert.equal(sliceByName.get("actions")?.isExported, true);
+    assert.equal(sliceByName.get("nestedFn")?.isExported, true);
+    assert.equal(sliceByName.get("innerGroup")?.isExported, true);
+    assert.equal(sliceByName.get("publicGroup")?.isExported, true);
+    assert.equal(sliceByName.get("defaultA")?.isExported, true);
+    assert.equal(sliceByName.get("defaultB")?.isExported, true);
+    assert.equal(sliceByName.get("privateUnused")?.isExported, false);
+
+    // Barrel exports propagation into barrelIndex exports & target knowledge units
+    const barrelRec = await core.getFileByPath(projectRoot, "src/barrelIndex.ts");
+    const barrelExps = await core.getExportsByFileId(projectRoot, barrelRec.fileId, { limit: 100 });
+    assert.ok(
+      barrelExps.some((e) => e.localName === "barrelViaDefaultObj"),
+      "barrelIndex should record re-exported imported identifier from export default { ... }"
+    );
+
+    const targetRec = await core.getFileByPath(projectRoot, "src/barrelTarget.ts");
+    const targetSyms = await core.getSymbolsByFileId(projectRoot, targetRec.fileId, { limit: 100 });
+    const privSym = targetSyms.find((s) => s.name === "staysPrivate");
+    assert.equal(privSym?.isExported, false);
+    const kuPrivate = await core.getKnowledgeUnitsByEntity(projectRoot, "symbol", privSym.symbolId);
+    assert.equal(JSON.parse(kuPrivate[0].metadataJson).isExported, false);
+
+    const viaObjSym = targetSyms.find((s) => s.name === "barrelViaDefaultObj");
+    const kuViaObj = await core.getKnowledgeUnitsByEntity(projectRoot, "symbol", viaObjSym.symbolId);
+    assert.equal(JSON.parse(kuViaObj[0].metadataJson).isExported, true);
+
+    await manager.shutdownPipeline();
+  } finally {
+    rmSafe(projectRoot);
+  }
+  console.log("OK");
+}
+
 async function main() {
   const dataDir = makeTempDir("appdata");
   try {
@@ -546,6 +655,7 @@ async function main() {
     await testImportsExportsAndLinks(dataDir);
     await testIdentitySearchPaginationAndIncremental(dataDir);
     await testRecoveryCancellationAndLifecycle(dataDir);
+    await testExportPropagationPatternsAndBarrels(dataDir);
     console.log("\nALL PHASE 5.6 SYMBOL INDEX TESTS PASSED!");
   } finally {
     await core.closeAllProjectStorages().catch(() => {});

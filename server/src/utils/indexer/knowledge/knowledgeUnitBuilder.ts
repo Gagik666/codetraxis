@@ -114,6 +114,14 @@ export async function buildKnowledgeUnitsForFileBatch(
 
   const parseByFileId = new Map<number, StoredParseResultRecord>();
   for (const p of parseResults) parseByFileId.set(p.fileId, p);
+  const importerExportsCache = new Map<number, StoredModuleExportRecord[]>();
+  const getCachedFileExports = async (fid: number): Promise<StoredModuleExportRecord[]> => {
+    const cached = importerExportsCache.get(fid);
+    if (cached) return cached;
+    const loaded = await storage.getExportsByFileId(fid, { limit: 200 });
+    importerExportsCache.set(fid, loaded);
+    return loaded;
+  };
 
   for (const file of files) {
     if (signal?.aborted) break;
@@ -227,6 +235,8 @@ export async function buildKnowledgeUnitsForFileBatch(
     let syms: StoredSymbolRecord[] = [];
     let exps: StoredModuleExportRecord[] = [];
     let deps: StoredDependencyRecord[] = [];
+    const barrelExportedNames = new Set<string>();
+    let barrelDefaultExported = false;
 
     if (isCodeLike) {
       [syms, exps, deps] = await Promise.all([
@@ -234,6 +244,39 @@ export async function buildKnowledgeUnitsForFileBatch(
         storage.getExportsByFileId(file.fileId, { limit: 150 }),
         storage.getFileDependencies(file.fileId, { limit: 200 }),
       ]);
+      if (syms.some((s) => s.parentSymbolId === null && !s.isExported)) {
+        const revDeps = await storage.getFileDependents(file.fileId, {
+          limit: 100,
+          includeTypeOnly: true,
+        });
+        for (const rd of revDeps) {
+          if (rd.dependencyKind === "re_export_named" && rd.importedName) {
+            if (rd.importedName === "default") {
+              barrelDefaultExported = true;
+            } else {
+              barrelExportedNames.add(rd.importedName);
+            }
+          } else if (
+            rd.dependencyKind === "static_import" ||
+            rd.dependencyKind === "type_import"
+          ) {
+            const impExps = await getCachedFileExports(rd.importerFileId);
+            const reExported = impExps.some(
+              (e) =>
+                !e.sourceSpecifier &&
+                e.localName &&
+                (e.localName === rd.localName || e.localName === rd.importedName)
+            );
+            if (reExported) {
+              if (rd.importedName === "default") {
+                barrelDefaultExported = true;
+              } else if (rd.importedName) {
+                barrelExportedNames.add(rd.importedName);
+              }
+            }
+          }
+        }
+      }
     }
 
     for (const d of deps) {
@@ -370,13 +413,17 @@ export async function buildKnowledgeUnitsForFileBatch(
 
     // Symbol units
     for (const sym of syms) {
+      const effectiveIsExported =
+        sym.isExported ||
+        (sym.parentSymbolId === null &&
+          (barrelExportedNames.has(sym.name) || (barrelDefaultExported && sym.isDefaultExport)));
       const symSearchable = clipText(
         [
           expandIdentifierTokens(sym.name),
           sym.qualifiedName !== sym.name ? expandIdentifierTokens(sym.qualifiedName) : "",
           sym.kind,
           sym.semanticRole ?? "",
-          sym.isExported ? "exported" : "",
+          effectiveIsExported ? "exported" : "",
           expandIdentifierTokens(file.relativePath),
         ]
           .filter(Boolean)
@@ -384,7 +431,7 @@ export async function buildKnowledgeUnitsForFileBatch(
         1_024
       );
       const symSummary = clipText(
-        `${sym.isExported ? "exported " : ""}${sym.semanticRole ? `${sym.semanticRole} ` : ""}${sym.kind} ${sym.qualifiedName} in ${file.relativePath}:${sym.startLine}-${sym.endLine}`,
+        `${effectiveIsExported ? "exported " : ""}${sym.semanticRole ? `${sym.semanticRole} ` : ""}${sym.kind} ${sym.qualifiedName} in ${file.relativePath}:${sym.startLine}-${sym.endLine}`,
         300
       );
       const symMeta = {
@@ -395,7 +442,7 @@ export async function buildKnowledgeUnitsForFileBatch(
         semanticRole: sym.semanticRole,
         qualifiedName: sym.qualifiedName,
         parentSymbolId: sym.parentSymbolId,
-        isExported: sym.isExported,
+        isExported: effectiveIsExported,
         isDefaultExport: sym.isDefaultExport,
         language: sym.language,
         startLine: sym.startLine,
@@ -421,7 +468,9 @@ export async function buildKnowledgeUnitsForFileBatch(
           parseContentHash: parseRec?.contentHash ?? null,
         }),
         knowledgeVersion: KNOWLEDGE_MODEL_VERSION,
-        inputFingerprint: sha256Short(`${sym.symbolId}:${sym.inputFingerprint}:${file.relativePath}`),
+        inputFingerprint: sha256Short(
+          `${sym.symbolId}:${sym.inputFingerprint}:${effectiveIsExported ? 1 : 0}:${file.relativePath}`
+        ),
       });
     }
   }

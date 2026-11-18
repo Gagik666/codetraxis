@@ -210,6 +210,68 @@ function extractSimpleName(node: NormalizedAstNode | null | undefined): string |
   return null;
 }
 
+function unwrapTypeWrapperExpression(node: NormalizedAstNode): NormalizedAstNode {
+  let cur = node;
+  for (let i = 0; i < 8; i++) {
+    if (
+      cur.t === "TSAsExpression" ||
+      cur.t === "TSSatisfiesExpression" ||
+      cur.t === "TSTypeAssertion" ||
+      cur.t === "TSNonNullExpression" ||
+      cur.t === "ParenthesizedExpression"
+    ) {
+      const inner = getFirstChildByKey(cur, "expression");
+      if (!inner) break;
+      cur = inner;
+      continue;
+    }
+    break;
+  }
+  return cur;
+}
+
+/**
+ * Collects identifier names referenced as values (including shorthands, nested object literals,
+ * and spread arguments) inside an object literal or simple identifier export expression.
+ */
+function collectExportedExpressionIdentifierRefs(
+  exprNode: NormalizedAstNode,
+  out: Set<string>
+): void {
+  const stack: NormalizedAstNode[] = [exprNode];
+  while (stack.length > 0) {
+    const cur = unwrapTypeWrapperExpression(stack.pop()!);
+    if (cur.t === "Identifier" && typeof cur.n === "string" && cur.n.length > 0) {
+      out.add(cur.n);
+      continue;
+    }
+    if (cur.t === "ObjectExpression") {
+      const props = getChildrenByKey(cur, "properties");
+      for (let i = props.length - 1; i >= 0; i--) {
+        const prop = props[i];
+        if (!prop) continue;
+        if (prop.t === "ObjectProperty") {
+          const val = getFirstChildByKey(prop, "value");
+          if (val) {
+            stack.push(val);
+          } else if (prop.m?.shorthand) {
+            const key = getFirstChildByKey(prop, "key");
+            if (key?.t === "Identifier" && key.n) out.add(key.n);
+          }
+        } else if (prop.t === "SpreadElement") {
+          const arg = getFirstChildByKey(prop, "argument");
+          if (arg) stack.push(arg);
+        }
+      }
+      continue;
+    }
+    if (cur.t === "MemberExpression") {
+      const obj = getFirstChildByKey(cur, "object");
+      if (obj) stack.push(obj);
+    }
+  }
+}
+
 function normalizeVisibility(raw: unknown): SymbolVisibility | null {
   if (raw === "public" || raw === "protected" || raw === "private") {
     return raw;
@@ -490,7 +552,10 @@ export function extractSymbolsFromAst(
   fileId: number
 ): SymbolExtractionResult {
   const symbols: MutableSymbolRecord[] = [];
-  const topLevelByName = new Map<string, MutableSymbolRecord>();
+  const topLevelByName = new Map<string, MutableSymbolRecord[]>();
+  const objectRefsByVarName = new Map<string, Set<string>>();
+  const exportedObjectLiteralRefs = new Set<string>();
+  const importedLocalNames = new Set<string>();
   const imports: ModuleImportInput[] = [];
   const exportsList: ModuleExportInput[] = [];
 
@@ -578,8 +643,13 @@ export function extractSymbolsFromAst(
     }
 
     symbols.push(record);
-    if (scope.parentSymbolId === null && !topLevelByName.has(input.name)) {
-      topLevelByName.set(input.name, record);
+    if (scope.parentSymbolId === null) {
+      const list = topLevelByName.get(input.name);
+      if (list) {
+        list.push(record);
+      } else {
+        topLevelByName.set(input.name, [record]);
+      }
     }
     return record;
   }
@@ -632,6 +702,7 @@ export function extractSymbolsFromAst(
       const specSpan = extractNodeSpan(spec);
       if (spec.t === "ImportDefaultSpecifier") {
         const localName = extractSimpleName(getFirstChildByKey(spec, "local"));
+        if (localName) importedLocalNames.add(localName);
         const importId = computeImportId(
           projectId,
           fileId,
@@ -653,6 +724,7 @@ export function extractSymbolsFromAst(
         });
       } else if (spec.t === "ImportNamespaceSpecifier") {
         const localName = extractSimpleName(getFirstChildByKey(spec, "local"));
+        if (localName) importedLocalNames.add(localName);
         const importId = computeImportId(
           projectId,
           fileId,
@@ -675,6 +747,7 @@ export function extractSymbolsFromAst(
       } else if (spec.t === "ImportSpecifier") {
         const importedName = extractSimpleName(getFirstChildByKey(spec, "imported"));
         const localName = extractSimpleName(getFirstChildByKey(spec, "local")) ?? importedName;
+        if (localName) importedLocalNames.add(localName);
         const isTypeOnly =
           declTypeOnly ||
           spec.m?.importKind === "type" ||
@@ -933,7 +1006,8 @@ export function extractSymbolsFromAst(
           },
         });
       } else {
-        const localName = extractSimpleName(decl);
+        const unwrappedDecl = unwrapTypeWrapperExpression(decl);
+        const localName = extractSimpleName(unwrappedDecl);
         const span = extractNodeSpan(node);
         exportsList.push({
           exportId: computeExportId(
@@ -954,6 +1028,32 @@ export function extractSymbolsFromAst(
           isTypeOnly: false,
           ...span,
         });
+        const refs = new Set<string>();
+        collectExportedExpressionIdentifierRefs(unwrappedDecl, refs);
+        for (const ref of refs) {
+          exportedObjectLiteralRefs.add(ref);
+          if (importedLocalNames.has(ref) && ref !== localName) {
+            exportsList.push({
+              exportId: computeExportId(
+                projectId,
+                fileId,
+                "named",
+                ref,
+                ref,
+                null,
+                false,
+                exportOrd++
+              ),
+              exportedName: ref,
+              localName: ref,
+              localSymbolId: null,
+              sourceSpecifier: null,
+              exportKind: "named",
+              isTypeOnly: false,
+              ...span,
+            });
+          }
+        }
       }
       continue;
     }
@@ -1199,6 +1299,21 @@ export function extractSymbolsFromAst(
               isTypeOnly: Boolean(expCtx?.isTypeOnly),
               ...expSpan,
             });
+          }
+        }
+        if (
+          currentScope().parentSymbolId === null &&
+          idNode.t === "Identifier" &&
+          idNode.n &&
+          initNode
+        ) {
+          const unwrappedInit = unwrapTypeWrapperExpression(initNode);
+          if (unwrappedInit.t === "ObjectExpression") {
+            const refs = new Set<string>();
+            collectExportedExpressionIdentifierRefs(unwrappedInit, refs);
+            if (refs.size > 0) {
+              objectRefsByVarName.set(idNode.n, refs);
+            }
           }
         }
         if (initNode) {
@@ -1621,17 +1736,89 @@ export function extractSymbolsFromAst(
     }
   }
 
-  // Reconcile delayed exports (`export { Foo }`, `export default MyComp`) with local symbol records
+  // Reconcile delayed exports (`export { Foo }`, `export default MyComp`,
+  // `export default { a, b }`, and `export const actions = { a, b }`) via fixed-point propagation
+  const exportedNames = new Set<string>();
+  for (const sym of symbols) {
+    if (sym.parentSymbolId === null && sym.isExported) {
+      exportedNames.add(sym.name);
+    }
+  }
   for (const exp of exportsList) {
-    if (!exp.sourceSpecifier && !exp.localSymbolId && exp.localName) {
-      const localSym = topLevelByName.get(exp.localName);
-      if (localSym) {
-        exp.localSymbolId = localSym.symbolId;
-        localSym.isExported = true;
-        if (exp.exportKind === "default") {
-          localSym.isDefaultExport = true;
+    if (!exp.sourceSpecifier && exp.localName) {
+      exportedNames.add(exp.localName);
+      if (!exp.localSymbolId) {
+        const localSyms = topLevelByName.get(exp.localName);
+        if (localSyms && localSyms.length > 0) {
+          exp.localSymbolId = localSyms[0].symbolId;
+          for (const ls of localSyms) {
+            ls.isExported = true;
+            if (exp.exportKind === "default") {
+              ls.isDefaultExport = true;
+            }
+          }
         }
       }
+    }
+  }
+  for (const ref of exportedObjectLiteralRefs) {
+    exportedNames.add(ref);
+  }
+
+  // Fixed-point propagation through top-level object literals (`export const actions = { a, b }`,
+  // `const obj = { a }; export { obj }`, `export default { obj }`)
+  const propagationQueue = Array.from(exportedNames);
+  const recordedImportedReexports = new Set<string>(
+    exportsList
+      .filter((e) => !e.sourceSpecifier && e.localName)
+      .map((e) => e.localName!)
+  );
+  while (propagationQueue.length > 0) {
+    const curName = propagationQueue.pop()!;
+    const refs = objectRefsByVarName.get(curName);
+    if (!refs) continue;
+    for (const ref of refs) {
+      if (!exportedNames.has(ref)) {
+        exportedNames.add(ref);
+        propagationQueue.push(ref);
+      }
+      if (importedLocalNames.has(ref) && !recordedImportedReexports.has(ref)) {
+        recordedImportedReexports.add(ref);
+        const targetVarSyms = topLevelByName.get(curName);
+        const spanObj = targetVarSyms?.[0];
+        exportsList.push({
+          exportId: computeExportId(
+            projectId,
+            fileId,
+            "named",
+            ref,
+            ref,
+            null,
+            false,
+            exportOrd++
+          ),
+          exportedName: ref,
+          localName: ref,
+          localSymbolId: null,
+          sourceSpecifier: null,
+          exportKind: "named",
+          isTypeOnly: false,
+          startOffset: spanObj?.startOffset ?? 0,
+          endOffset: spanObj?.endOffset ?? 0,
+          startLine: spanObj?.startLine ?? 1,
+          startColumn: spanObj?.startColumn ?? 0,
+          endLine: spanObj?.endLine ?? 1,
+          endColumn: spanObj?.endColumn ?? 0,
+        });
+      }
+    }
+  }
+
+  for (const name of exportedNames) {
+    const matchedSyms = topLevelByName.get(name);
+    if (!matchedSyms) continue;
+    for (const sym of matchedSyms) {
+      sym.isExported = true;
     }
   }
 
