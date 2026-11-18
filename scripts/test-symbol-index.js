@@ -23,7 +23,12 @@ const {
   SOURCE_PARSING_STAGE_ID,
   SYMBOL_INDEX_STAGE_ID,
   KNOWLEDGE_INDEX_STAGE_ID,
+  decodeAstDocument,
 } = require("../server/dist/utils/indexer");
+const {
+  extractReferencesFromAst,
+  resolveExtractedReferences,
+} = require("../server/dist/utils/indexer/symbols/referenceExtractor");
 
 function makeTempDir(label) {
   return fs.mkdtempSync(path.join(os.tmpdir(), `codetraxis-p56-${label}-`));
@@ -648,6 +653,455 @@ export default { barrelViaDefaultObj };
   console.log("OK");
 }
 
+async function testInMemoryReferenceExtractionAndBarrels(dataDir) {
+  process.stdout.write("6. Testing in-memory reference extraction (barrels, default objects, cycles, ambiguity & negatives)... ");
+  const projectRoot = makeTempDir("ref-barrels");
+  try {
+    writeFileSyncEnsure(
+      path.join(projectRoot, "tsconfig.json"),
+      JSON.stringify({ compilerOptions: { target: "ES2020", module: "ESNext", jsx: "react-jsx" } })
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "package.json"),
+      JSON.stringify({ name: "synthetic-ref-fixture", dependencies: { "ext-pkg": "^1.0.0" } })
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/modAlpha/state.state.ts"),
+      `const storeObj = {
+  actions: { saveEntry: (v: string) => v },
+  reducer: (s = 0) => s,
+};
+const { saveEntry } = storeObj.actions;
+export const actions = { saveEntry };
+export const reducer = storeObj.reducer;
+export function helperAlpha() { return 1; }
+`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/modAlpha/queries.query.ts"),
+      `const findRecord = (id: string) => id;
+export default {
+  findRecord,
+};
+`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/modAlpha/index.ts"),
+      `import { actions, reducer } from "./state.state";
+import queries from "./queries.query";
+export * as alphaNs from "./state.state";
+export default { actions, reducer, queries };
+`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/modBeta/service.ts"),
+      `export function computeValue(x: number) { return x * 2; }
+`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/modGamma/service.ts"),
+      `export function computeValue(x: number) { return x * 3; }
+export function sharedHelper() { return "gamma"; }
+`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/modGamma/peer.ts"),
+      `export function sharedHelper() { return "peer"; }
+`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/ambigBarrel.ts"),
+      `export * from "./modGamma/service";
+export * from "./modGamma/peer";
+`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/cycleA.ts"),
+      `export * from "./cycleB";
+export { computeValue } from "./modBeta/service";
+`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/cycleB.ts"),
+      `export * from "./cycleA";
+`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/hubBarrel.ts"),
+      `import alphaMod, { alphaNs } from "./modAlpha";
+import * as betaNs from "./modBeta/service";
+const findViaAlias = alphaMod.queries.findRecord;
+export { alphaMod, alphaNs, betaNs, findViaAlias };
+export { computeValue as gammaCompute } from "./modGamma/service";
+`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/consumer.ts"),
+      `import { alphaMod, alphaNs, betaNs, findViaAlias, gammaCompute } from "./hubBarrel";
+import { sharedHelper } from "./ambigBarrel";
+import { computeValue as cycCompute, missingCycle } from "./cycleA";
+import extLib from "ext-pkg";
+
+export function runAll(alphaModParam: any, dynKey: string) {
+  const r1 = alphaMod.actions.saveEntry("ok");
+  const r2 = alphaMod.queries.findRecord("k");
+  const r3 = findViaAlias("k2");
+  const r4 = alphaNs.helperAlpha();
+  const r5 = betaNs.computeValue(2);
+  const r6 = gammaCompute(3);
+  const r7 = cycCompute(4);
+  const amb = sharedHelper();
+  const missCyclic = missingCycle();
+  const dyn = (alphaMod.actions as any)[dynKey]("x");
+  const nonExist = (alphaMod.actions as any).doesNotExist();
+  const shadowed = alphaModParam.actions.saveEntry("bad");
+  const extCall = extLib.run();
+  const localObj = { get: () => 1 };
+  const loc = localObj.get();
+  const builtinVal = Math.round(1.5);
+  return { r1, r2, r3, r4, r5, r6, r7, amb, missCyclic, dyn, nonExist, shadowed, extCall, loc, builtinVal };
+}
+`
+    );
+
+    const manager = new IndexPipelineManager({ dataDir });
+    manager.registerStages([
+      createProjectDiscoveryStage(),
+      createFileClassificationStage(),
+      createSourceParsingStage(),
+      createSymbolIndexStage(),
+      createDependencyIndexStage(),
+    ]);
+    await manager.startProjectIndexing(projectRoot, { revision: 1 });
+    await manager.waitForProjectIdle(projectRoot);
+
+    const allFiles = await core.listFilesCursor(projectRoot, { afterFileId: 0, limit: 500 });
+    const filePathById = new Map();
+    const fileIdByPath = new Map();
+    const symbolsByFileId = new Map();
+    const depsByImporterFileId = new Map();
+    const exportsByFileId = new Map();
+    const docsByFileId = new Map();
+
+    for (const f of allFiles) {
+      if (f.entryType !== "file") continue;
+      filePathById.set(f.fileId, f.relativePath);
+      fileIdByPath.set(f.relativePath, f.fileId);
+      const [syms, deps, exps, art] = await Promise.all([
+        core.getSymbolsByFileId(projectRoot, f.fileId, { limit: 200 }),
+        core.getFileDependencies(projectRoot, f.fileId, { includeTypeOnly: true, limit: 200 }),
+        core.getExportsByFileId(projectRoot, f.fileId, { limit: 200 }),
+        core.getAstArtifactByFileId(projectRoot, f.fileId),
+      ]);
+      symbolsByFileId.set(f.fileId, syms);
+      depsByImporterFileId.set(f.fileId, deps);
+      exportsByFileId.set(f.fileId, exps);
+      if (art) docsByFileId.set(f.fileId, decodeAstDocument(art.payload, art.compression));
+    }
+
+    const consumerId = fileIdByPath.get("src/consumer.ts");
+    const refs = extractReferencesFromAst(
+      docsByFileId.get(consumerId),
+      consumerId,
+      symbolsByFileId.get(consumerId)
+    );
+    const resolved = resolveExtractedReferences(refs, {
+      symbolsByFileId,
+      depsByImporterFileId,
+      exportsByFileId,
+      docsByFileId,
+      filePathById,
+      fileIdByPath,
+    });
+
+    const findRef = (sourceName, qualifierName) =>
+      resolved.find((r) => r.sourceName === sourceName && (qualifierName === undefined || r.qualifierName === qualifierName));
+
+    // Nested default-object & compound stem (.state, .query) through barrel
+    const saveRef = findRef("saveEntry", "alphaMod.actions");
+    assert.equal(saveRef?.status, "resolved");
+    assert.equal(filePathById.get(saveRef?.targetFileId), "src/modAlpha/state.state.ts");
+
+    const findRecRef = findRef("findRecord", "alphaMod.queries");
+    assert.equal(findRecRef?.status, "resolved");
+    assert.equal(filePathById.get(findRecRef?.targetFileId), "src/modAlpha/queries.query.ts");
+
+    // Alias chain through barrel (`const findViaAlias = alphaMod.queries.findRecord`)
+    const aliasRef = findRef("findViaAlias", null);
+    assert.equal(aliasRef?.status, "resolved");
+    assert.equal(filePathById.get(aliasRef?.targetFileId), "src/modAlpha/queries.query.ts");
+    assert.equal(aliasRef?.targetSymbolName, "findRecord");
+
+    // `export * as ns` + `import * as ns` namespace calls + same-named disambiguation
+    const nsAlpha = findRef("helperAlpha", "alphaNs");
+    assert.equal(nsAlpha?.status, "resolved");
+    assert.equal(filePathById.get(nsAlpha?.targetFileId), "src/modAlpha/state.state.ts");
+
+    const nsBeta = findRef("computeValue", "betaNs");
+    assert.equal(nsBeta?.status, "resolved");
+    assert.equal(filePathById.get(nsBeta?.targetFileId), "src/modBeta/service.ts");
+
+    const aliasedGamma = findRef("gammaCompute", null);
+    assert.equal(aliasedGamma?.status, "resolved");
+    assert.equal(filePathById.get(aliasedGamma?.targetFileId), "src/modGamma/service.ts");
+
+    // Cyclic barrel termination + positive hit through cycleA -> modBeta
+    const cycPos = findRef("cycCompute", null);
+    assert.equal(cycPos?.status, "resolved");
+    assert.equal(filePathById.get(cycPos?.targetFileId), "src/modBeta/service.ts");
+
+    const cycMiss = findRef("missingCycle", null);
+    assert.equal(cycMiss?.status, "unresolved");
+
+    // Ambiguous `export *` must NOT silently pick a single target
+    const ambRef = findRef("sharedHelper", null);
+    assert.equal(ambRef?.status, "ambiguous");
+    assert.equal(ambRef?.targetSymbolId, null);
+
+    // Nonexistent static object property & dynamic computed property must stay unresolved
+    assert.equal(findRef("doesNotExist", "alphaMod.actions")?.status, "unresolved");
+    assert.equal(resolved.some((r) => r.sourceName === "dynKey" && r.status === "resolved"), false);
+
+    // Negative / shadowed / local-obj / external / builtin calls must stay unresolved
+    const shadowedRef = findRef("saveEntry", "alphaModParam.actions");
+    assert.equal(shadowedRef?.status, "unresolved");
+    assert.equal(findRef("run", "extLib")?.status, "unresolved");
+    assert.equal(findRef("get", "localObj")?.status, "unresolved");
+    assert.equal(findRef("round", "Math")?.status, "unresolved");
+
+    await manager.shutdownPipeline();
+  } finally {
+    rmSafe(projectRoot);
+  }
+  console.log("OK");
+}
+
+async function testRelationshipSemanticsAndCallbackClassification(dataDir) {
+  process.stdout.write(
+    "Test 7: Relationship semantics audit (binds_handler vs calls_symbol vs renders_component vs dispatches_thunk + 4 callback target classes)... "
+  );
+  const projectRoot = makeTempDir("project-rel-semantics");
+  try {
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/handlers.ts"),
+      `export function handleSubmit() { return true; }
+export const renderItem = () => null;
+export const handleInlineSubmit = () => 1;
+export const getHandler = () => () => {};
+export function fetchData() { return () => Promise.resolve(); }
+export const selectItems = (s: any) => s.items;
+`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/components.tsx"),
+      `import React from "react";
+export function HomeScreen() { return <div />; }
+export function Button(_props: { onPress?: any; renderItem?: any; component?: any }) { return <button />; }
+`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/types.ts"),
+      `export interface PropSignatures {
+  onTypeSig: () => void;
+}
+`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/dupA.ts"),
+      `export function dupHandler() { return 1; }
+`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/dupB.ts"),
+      `export function dupHandler() { return 2; }
+`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/dupBarrel.ts"),
+      `export * from "./dupA";
+export * from "./dupB";
+`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/screen.tsx"),
+      `import React from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { handleSubmit, renderItem, handleInlineSubmit, getHandler, fetchData, selectItems } from "./handlers";
+import { HomeScreen, Button } from "./components";
+import type { PropSignatures } from "./types";
+import { dupHandler } from "./dupBarrel";
+
+interface ScreenProps {
+  onPress: () => void;
+  onSigOnly?: () => void;
+}
+
+export function ProfileScreen({ onPress }: ScreenProps) {
+  const dispatch = useDispatch();
+  const items = useSelector(selectItems);
+  const localImpl = () => {
+    dispatch(fetchData());
+  };
+  const varCb = getHandler();
+
+  return (
+    <>
+      <HomeScreen />
+      <Button onPress={handleSubmit} />
+      <Button renderItem={renderItem} />
+      <Button component={HomeScreen} />
+      <Button onPress={() => handleInlineSubmit()} />
+      <Button onPress={localImpl} />
+      <Button onPress={onPress} />
+      <Button onPress={varCb} />
+      <Button onPress={dupHandler} />
+      <Button onPress={unknownMissingCb} />
+      <Button onPress={onSigOnly} />
+    </>
+  );
+}
+`
+    );
+
+    const manager = new IndexPipelineManager({ dataDir });
+    manager.registerStages([
+      createProjectDiscoveryStage(),
+      createFileClassificationStage(),
+      createSourceParsingStage(),
+      createSymbolIndexStage(),
+      createDependencyIndexStage(),
+    ]);
+    await manager.startProjectIndexing(projectRoot, { revision: 1 });
+    await manager.waitForProjectIdle(projectRoot);
+
+    const allFiles = await core.listFilesCursor(projectRoot, { afterFileId: 0, limit: 500 });
+    const filePathById = new Map();
+    const fileIdByPath = new Map();
+    const symbolsByFileId = new Map();
+    const depsByImporterFileId = new Map();
+    const exportsByFileId = new Map();
+    const docsByFileId = new Map();
+
+    for (const f of allFiles) {
+      if (f.entryType !== "file") continue;
+      filePathById.set(f.fileId, f.relativePath);
+      fileIdByPath.set(f.relativePath, f.fileId);
+      const [syms, deps, exps, art] = await Promise.all([
+        core.getSymbolsByFileId(projectRoot, f.fileId, { limit: 200 }),
+        core.getFileDependencies(projectRoot, f.fileId, { includeTypeOnly: true, limit: 200 }),
+        core.getExportsByFileId(projectRoot, f.fileId, { limit: 200 }),
+        core.getAstArtifactByFileId(projectRoot, f.fileId),
+      ]);
+      symbolsByFileId.set(f.fileId, syms);
+      depsByImporterFileId.set(f.fileId, deps);
+      exportsByFileId.set(f.fileId, exps);
+      if (art) docsByFileId.set(f.fileId, decodeAstDocument(art.payload, art.compression));
+    }
+
+    const screenId = fileIdByPath.get("src/screen.tsx");
+    const refs = extractReferencesFromAst(
+      docsByFileId.get(screenId),
+      screenId,
+      symbolsByFileId.get(screenId)
+    );
+    const resolved = resolveExtractedReferences(refs, {
+      symbolsByFileId,
+      depsByImporterFileId,
+      exportsByFileId,
+      docsByFileId,
+      filePathById,
+      fileIdByPath,
+    });
+
+    const findBySourceAndKind = (sourceName, refKind) =>
+      resolved.filter((r) => r.sourceName === sourceName && (!refKind || r.refKind === refKind));
+
+    // 1. `<Button onPress={handleSubmit} />` MUST be binds_handler, NEVER calls_symbol
+    assert.equal(findBySourceAndKind("handleSubmit", "calls_symbol").length, 0);
+    const bindSubmit = findBySourceAndKind("handleSubmit", "binds_handler")[0];
+    assert.ok(bindSubmit);
+    assert.equal(bindSubmit.status, "resolved");
+    assert.equal(bindSubmit.targetResolutionKind, "function_implementation");
+    assert.equal(filePathById.get(bindSubmit.targetFileId), "src/handlers.ts");
+
+    // 2. `renderItem={renderItem}` MUST be binds_handler resolving to function_implementation
+    const bindRender = findBySourceAndKind("renderItem", "binds_handler")[0];
+    assert.ok(bindRender);
+    assert.equal(bindRender.status, "resolved");
+    assert.equal(bindRender.targetResolutionKind, "function_implementation");
+
+    // 3. `component={HomeScreen}` MUST be references_symbol (NOT calls_symbol, NOT binds_handler)
+    //    and `<HomeScreen />` MUST be renders_component
+    assert.equal(findBySourceAndKind("HomeScreen", "calls_symbol").length, 0);
+    assert.equal(findBySourceAndKind("HomeScreen", "binds_handler").length, 0);
+    assert.equal(findBySourceAndKind("HomeScreen", "references_symbol").length, 1);
+    assert.equal(findBySourceAndKind("HomeScreen", "renders_component").length, 1);
+
+    // 4. Inline arrow `onPress={() => handleInlineSubmit()}` emits BOTH:
+    //    - a `binds_handler` edge linking `onPress` to the anonymous inline callback (`inline_callback`, NO invented named symbol), AND
+    //    - an actual `calls_symbol` edge for the inner syntactic invocation `handleInlineSubmit()`
+    assert.equal(findBySourceAndKind("handleInlineSubmit", "calls_symbol").length, 1);
+    assert.equal(findBySourceAndKind("handleInlineSubmit", "binds_handler").length, 0);
+    assert.equal(findBySourceAndKind("handleInlineSubmit", "calls_symbol")[0].targetResolutionKind, "function_implementation");
+    const inlineBind = findBySourceAndKind("onPress", "binds_handler").find(
+      (r) => r.provenance === "jsx_inline_callback"
+    );
+    assert.ok(inlineBind, "Expected inline JSX callback binds_handler relationship for onPress");
+    assert.equal(inlineBind.callbackPropName, "onPress");
+    assert.equal(inlineBind.status, "unresolved");
+    assert.equal(inlineBind.targetResolutionKind, "inline_callback");
+    assert.equal(inlineBind.targetSymbolId, null);
+    assert.equal(
+      (symbolsByFileId.get(screenId) || []).some((s) => s.name.includes("inline") || s.name.includes("anonymous")),
+      false,
+      "Must NOT invent a named symbol node for an anonymous inline JSX callback"
+    );
+
+    // 5. `useSelector(selectItems)` -> references_symbol for selectItems; `dispatch(fetchData())` -> dispatches_thunk
+    assert.equal(findBySourceAndKind("selectItems", "references_symbol").length, 1);
+    assert.equal(findBySourceAndKind("selectItems", "calls_symbol").length, 0);
+    assert.equal(findBySourceAndKind("fetchData", "dispatches_thunk").length, 1);
+    assert.equal(findBySourceAndKind("fetchData", "calls_symbol").length, 0);
+    assert.equal(findBySourceAndKind("dispatch", "calls_symbol").length, 0);
+
+    // 6. All callback binding target resolution categories
+    // (a) Local arrow function inside component -> function_implementation
+    const bindLocalImpl = findBySourceAndKind("localImpl", "binds_handler")[0];
+    assert.equal(bindLocalImpl?.status, "resolved");
+    assert.equal(bindLocalImpl?.targetResolutionKind, "function_implementation");
+
+    // (b) Destructured prop `{ onPress }: ScreenProps` & local `varCb = getHandler()` -> local_variable (NOT resolved to ScreenProps.onPress!)
+    const bindDestructuredProp = findBySourceAndKind("onPress", "binds_handler").find(
+      (r) => r.provenance === "jsx_callback"
+    );
+    assert.equal(bindDestructuredProp?.status, "unresolved");
+    assert.equal(bindDestructuredProp?.targetResolutionKind, "local_variable");
+
+    const bindVarCb = findBySourceAndKind("varCb", "binds_handler")[0];
+    assert.equal(bindVarCb?.status, "unresolved");
+    assert.equal(bindVarCb?.targetResolutionKind, "local_variable");
+
+    // (c) TS interface property signature `onSigOnly` -> type_signature (never falsely resolved)
+    const bindTypeSig = findBySourceAndKind("onSigOnly", "binds_handler")[0];
+    assert.equal(bindTypeSig?.status, "unresolved");
+    assert.equal(bindTypeSig?.targetResolutionKind, "type_signature");
+
+    // (d) Unresolved & ambiguous callback targets -> unresolved_or_ambiguous
+    const bindMissing = findBySourceAndKind("unknownMissingCb", "binds_handler")[0];
+    assert.equal(bindMissing?.status, "unresolved");
+    assert.equal(bindMissing?.targetResolutionKind, "unresolved_or_ambiguous");
+
+    const bindDup = findBySourceAndKind("dupHandler", "binds_handler")[0];
+    assert.equal(bindDup?.status, "ambiguous");
+    assert.equal(bindDup?.targetResolutionKind, "unresolved_or_ambiguous");
+
+    await manager.shutdownPipeline();
+  } finally {
+    rmSafe(projectRoot);
+  }
+  console.log("OK");
+}
+
 async function main() {
   const dataDir = makeTempDir("appdata");
   try {
@@ -656,6 +1110,8 @@ async function main() {
     await testIdentitySearchPaginationAndIncremental(dataDir);
     await testRecoveryCancellationAndLifecycle(dataDir);
     await testExportPropagationPatternsAndBarrels(dataDir);
+    await testInMemoryReferenceExtractionAndBarrels(dataDir);
+    await testRelationshipSemanticsAndCallbackClassification(dataDir);
     console.log("\nALL PHASE 5.6 SYMBOL INDEX TESTS PASSED!");
   } finally {
     await core.closeAllProjectStorages().catch(() => {});
