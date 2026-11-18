@@ -1,6 +1,8 @@
 import path from "node:path";
 import {
   findSymbolsByName,
+  getAstArtifactByFileId,
+  getExportsByFileId,
   getFileDependencies,
   getFileDependents,
   getGraphEdges,
@@ -9,20 +11,33 @@ import {
   getGraphNodeByEntity,
   getStorageStats,
   getSymbolNameFileFrequencies,
+  getSymbolsByFileId,
   getSymbolsInFile,
   getFilesRelatedToSymbol,
   getFileByPath,
   getKnowledgeIndexStats,
   getKnowledgeUnit,
   getKnowledgeUnitsByEntity,
+  listFilesCursor,
   searchKnowledgeUnits,
   type GraphEdge,
+  type GraphEdgeType,
   type GraphNode,
   type KnowledgeSearchHit,
+  type StoredDependencyRecord,
   type StoredKnowledgeUnitRecord,
+  type StoredModuleExportRecord,
+  type StoredSymbolRecord,
 } from "../../../native/codetraxisCore";
 import type { IndexPipelineManager } from "../indexPipelineManager";
 import type { StageStorageFacade } from "../stageTypes";
+import { decodeAstDocument, type NormalizedAstDocument } from "../parsers/parserTypes";
+import {
+  extractReferencesFromAst,
+  resolveExtractedReferences,
+  type ExtractedRefKind,
+  type ResolvedAstReference,
+} from "../symbols/referenceExtractor";
 import {
   CONTEXT_PACK_SCHEMA_VERSION,
   DEFAULT_GRAPH_DEPTH,
@@ -46,7 +61,9 @@ import {
   type ContextCitation,
   type ContextPack,
   type ContextRelationshipEntry,
+  type ContextTokenBreakdown,
   type ContextUnitEntry,
+  type GraphEvidenceEntry,
   type KnowledgeScoreBreakdown,
   type KnowledgeSearchCandidate,
   type KnowledgeSearchRequestOptions,
@@ -58,7 +75,12 @@ import {
   type TokenCounter,
 } from "./knowledgeTypes";
 import { readVerifiedRedactedExcerpt } from "./sourceExcerptReader";
-import { deriveRelevantFiles, MAX_RELEVANT_FILES } from "./relevantFiles";
+import {
+  ADDITIONAL_SYMBOL_FILE_BONUS,
+  deriveRelevantFiles,
+  MAX_EXTRA_SYMBOL_BONUSES,
+  MAX_RELEVANT_FILES,
+} from "./relevantFiles";
 import { ApproxCharTokenCounter, normalizeSearchQuery } from "./tokenizer";
 import { isSensitivePath } from "../../security/secretRedactor";
 
@@ -97,6 +119,114 @@ const MAX_COMBINED_SPECIFICITY_FACTOR = 1.0;
 const MAX_IMPORT_EXPANSION_ANCHORS = 4;
 const MAX_IMPORT_FANOUT_PER_DIR = 6;
 const MAX_IMPORT_NEIGHBORS_PER_ANCHOR = 8;
+const IMPORT_NEIGHBOR_DECAY = 0.65;
+
+// Phase A candidate-retrieval experimental constants (flag-gated, off by default)
+const TEST_FILE_DEMOTE_FACTOR = 0.45;
+const MAX_SYMBOLS_PER_FILE_IN_WINDOW = 4;
+
+// Phase C in-memory expansion constants (flag-gated, off by default; never tuned on frozen NMF)
+const MAX_REF_EXPANSION_ANCHORS = 4;
+const MAX_REF_HOP1_PER_ANCHOR = 6;
+const MAX_REF_HOP2_PER_BRANCH = 3;
+const REF_CALL_HOP1_DECAY = 0.72;
+const REF_DATA_HOP1_DECAY = 0.62;
+const REF_HOP2_DECAY = 0.67;
+
+// Two-layer ContextPack & relevance-aware hub policy constants (flag-gated, off by default)
+const MAX_TWO_LAYER_EVIDENCE_ITEMS = 12;
+const MAX_TWO_LAYER_TOKEN_SHARE = 0.2;
+const HUB_DEGREE_PIVOT = 6;
+const MIN_DEGREE_FACTOR = 0.2;
+const UNANCHORED_RENDER_HUB_DROP_DEGREE = 12;
+const MAX_OUTGOING_PER_ANCHOR = 8;
+const EDGE_TYPE_FANIN_LIMITS: Record<ExtractedRefKind, number> = {
+  dispatches_thunk: 10,
+  calls_symbol: 8,
+  references_symbol: 8,
+  binds_handler: 6,
+  renders_component: 4,
+};
+
+function getExpTwoLayerGraph(): boolean {
+  return process.env.CODETRAXIS_EXP_TWO_LAYER_GRAPH === "1";
+}
+
+function getExpHubPolicy(): boolean {
+  return process.env.CODETRAXIS_EXP_HUB_POLICY === "1";
+}
+
+function getConfiguredGraphTokenBound(maxTokens: number, optBound?: number): number {
+  const envRaw = Number(process.env.CODETRAXIS_TWO_LAYER_MAX_GRAPH_TOKENS ?? "0");
+  const fallback = Math.floor(maxTokens * MAX_TWO_LAYER_TOKEN_SHARE);
+  const raw =
+    typeof optBound === "number" && Number.isFinite(optBound)
+      ? optBound
+      : Number.isFinite(envRaw) && envRaw > 0
+        ? envRaw
+        : fallback;
+  return clamp(Math.trunc(raw), 0, maxTokens);
+}
+
+function scoreResolvedConfidence(reason: string): number {
+  switch (reason) {
+    case "resolved_import":
+    case "resolved_import_overload":
+    case "resolved_local":
+      return 0.95;
+    case "resolved_barrel_reexport":
+    case "resolved_object_property":
+      return 0.9;
+    case "resolved_namespace_member":
+    case "resolved_alias_chain":
+      return 0.85;
+    default:
+      return 0.8;
+  }
+}
+
+function getExpFileWindow(): boolean {
+  return process.env.CODETRAXIS_EXP_FILE_WINDOW === "1";
+}
+
+function getExpFileWindowRawLimit(limit: number): number {
+  const override = Number(process.env.CODETRAXIS_EXP_FILE_WINDOW_RAW_LIMIT ?? "0");
+  if (Number.isFinite(override) && override > 0) {
+    return Math.min(200, Math.max(limit * 4, Math.trunc(override)));
+  }
+  return Math.min(120, limit * 4);
+}
+
+function getExpDemoteTests(): boolean {
+  return process.env.CODETRAXIS_EXP_DEMOTE_TESTS === "1";
+}
+
+function getExpCorrectedImport(): boolean {
+  return process.env.CODETRAXIS_EXP_CORRECTED_IMPORT === "1";
+}
+
+function getExpSymbolRefGraph(): boolean {
+  return process.env.CODETRAXIS_EXP_SYMBOL_REF_GRAPH === "1";
+}
+
+function isTestOrSnapshotPath(relPath: string): boolean {
+  return /(?:^|\/)(?:__tests__|__snapshots__|tests?|specs?)(?:\/|$)|\.(?:test|spec)\.[^/]+$|\.snap$/i.test(
+    relPath
+  );
+}
+
+function queryConcernsTests(query: string): boolean {
+  return /\b(?:tests?|specs?|jest|vitest|mocha|snapshots?|snap|coverage|mocks?)\b/i.test(query);
+}
+
+function getDiagSpecMode(): string {
+  return process.env.CODETRAXIS_DIAG_SPEC_MODE || "all";
+}
+
+function getImportReserveSlots(): number {
+  const raw = Number(process.env.CODETRAXIS_IMPORT_RESERVE_SLOTS ?? "0");
+  return Number.isFinite(raw) ? Math.max(0, Math.min(4, Math.trunc(raw))) : 0;
+}
 
 function isBarrelOrTypeHubPath(relPath: string): boolean {
   const base = path.posix.basename(relPath).toLowerCase();
@@ -135,8 +265,12 @@ function applySymbolSpecificityWeighting(
     idfFactor = clampFloat(rawIdf, IDF_FLOOR, IDF_CEILING);
   }
 
+  const diagSpecMode = getDiagSpecMode();
+  const disableNonExported = diagSpecMode === "no_non_exported" || diagSpecMode === "neither";
+  const disableVariableKind = diagSpecMode === "no_variable_kind" || diagSpecMode === "neither";
+
   const isExported = Boolean(meta.isExported);
-  const exportMultiplier = isExported ? 1.0 : NON_EXPORTED_MULTIPLIER;
+  const exportMultiplier = disableNonExported || isExported ? 1.0 : NON_EXPORTED_MULTIPLIER;
 
   const kind = typeof meta.kind === "string" ? meta.kind : "";
   let kindMultiplier = 1.0;
@@ -146,7 +280,7 @@ function applySymbolSpecificityWeighting(
     kindReason = "low_value_kind_downweight";
   } else if (kind === "interface" || kind === "type_alias") {
     kindMultiplier = TYPE_DECL_KIND_MULTIPLIER;
-  } else if (kind === "variable" || kind === "constant") {
+  } else if (!disableVariableKind && (kind === "variable" || kind === "constant")) {
     kindMultiplier = VARIABLE_KIND_MULTIPLIER;
   }
 
@@ -231,14 +365,16 @@ class BoundedLruCache<V> {
 }
 
 function resolveBudget(opts?: ContextBudgetOptions): ResolvedContextBudget {
+  const maxTokens = clamp(opts?.maxTokens ?? DEFAULT_TOKEN_BUDGET, 200, HARD_MAX_TOKEN_BUDGET);
   return {
-    maxTokens: clamp(opts?.maxTokens ?? DEFAULT_TOKEN_BUDGET, 200, HARD_MAX_TOKEN_BUDGET),
+    maxTokens,
     maxFiles: clamp(opts?.maxFiles ?? DEFAULT_MAX_FILES, 1, HARD_MAX_FILES),
     maxSymbols: clamp(opts?.maxSymbols ?? DEFAULT_MAX_SYMBOLS, 1, HARD_MAX_SYMBOLS),
     maxExcerpts: clamp(opts?.maxExcerpts ?? DEFAULT_MAX_EXCERPTS, 1, HARD_MAX_EXCERPTS),
     maxDocExcerpts: clamp(opts?.maxDocExcerpts ?? DEFAULT_MAX_DOC_EXCERPTS, 0, HARD_MAX_DOC_EXCERPTS),
     maxGraphDepth: clamp(opts?.maxGraphDepth ?? DEFAULT_GRAPH_DEPTH, 0, HARD_MAX_GRAPH_DEPTH),
     maxGraphEdges: clamp(opts?.maxGraphEdges ?? DEFAULT_MAX_GRAPH_EDGES, 0, HARD_MAX_GRAPH_EDGES),
+    maxGraphTokens: getConfiguredGraphTokenBound(maxTokens, opts?.maxGraphTokens),
     maxBytesRead: clamp(opts?.maxBytesRead ?? DEFAULT_MAX_BYTES_READ, 4_096, HARD_MAX_BYTES_READ),
     allowStaleFallback: Boolean(opts?.allowStaleFallback),
   };
@@ -362,6 +498,18 @@ export class ProjectKnowledgeService {
   private readonly searchCache = new BoundedLruCache<KnowledgeSearchResult>(128, 2 * 1024 * 1024);
   private readonly contextPackCache = new BoundedLruCache<ContextPack>(64, 4 * 1024 * 1024);
   private readonly symbolDfCache = new BoundedLruCache<number>(4096, 512 * 1024);
+  private inMemoryRefIndex: {
+    revisionKey: string;
+    outByFileId: Map<number, ResolvedAstReference[]>;
+    inByFileId: Map<number, ResolvedAstReference[]>;
+    inBySymbolId: Map<string, ResolvedAstReference[]>;
+    targetInFileDegreeBySymbolId: Map<string, number>;
+    targetInFileDegreeByFileId: Map<number, number>;
+    depsByImporterFileId: Map<number, StoredDependencyRecord[]>;
+    filePathById: Map<number, string>;
+    fileIdByPath: Map<string, number>;
+    buildMs: number;
+  } | null = null;
 
   constructor(
     private readonly projectRoot: string,
@@ -373,6 +521,500 @@ export class ProjectKnowledgeService {
     this.searchCache.clear();
     this.contextPackCache.clear();
     this.symbolDfCache.clear();
+    this.inMemoryRefIndex = null;
+  }
+
+  private async getOrBuildInMemoryRefIndex(revisionKey: string) {
+    if (this.inMemoryRefIndex && this.inMemoryRefIndex.revisionKey === revisionKey) {
+      return this.inMemoryRefIndex;
+    }
+    const t0 = performance.now();
+    const allFiles: Array<{ fileId: number; entryType: string; relativePath: string }> = [];
+    let afterFileId = 0;
+    for (;;) {
+      const page = await listFilesCursor(this.projectRoot, { afterFileId, limit: 2000 });
+      if (page.length === 0) break;
+      for (const f of page) allFiles.push(f);
+      afterFileId = page[page.length - 1]!.fileId;
+    }
+
+    const filePathById = new Map<number, string>();
+    const fileIdByPath = new Map<string, number>();
+    for (const f of allFiles) {
+      if (f.entryType !== "file") continue;
+      filePathById.set(f.fileId, f.relativePath);
+      fileIdByPath.set(f.relativePath, f.fileId);
+    }
+
+    const symbolsByFileId = new Map<number, StoredSymbolRecord[]>();
+    const depsByImporterFileId = new Map<number, StoredDependencyRecord[]>();
+    const exportsByFileId = new Map<number, StoredModuleExportRecord[]>();
+    const docsByFileId = new Map<number, NormalizedAstDocument>();
+    const extractedAll = [];
+
+    for (const f of allFiles) {
+      if (f.entryType !== "file") continue;
+      const [syms, deps, exps, art] = await Promise.all([
+        getSymbolsByFileId(this.projectRoot, f.fileId, { limit: 500 }),
+        getFileDependencies(this.projectRoot, f.fileId, { includeTypeOnly: true, limit: 200 }),
+        getExportsByFileId(this.projectRoot, f.fileId, { limit: 200 }),
+        getAstArtifactByFileId(this.projectRoot, f.fileId),
+      ]);
+      symbolsByFileId.set(f.fileId, syms);
+      depsByImporterFileId.set(f.fileId, deps);
+      exportsByFileId.set(f.fileId, exps);
+      if (art) {
+        const doc = decodeAstDocument(art.payload, art.compression);
+        docsByFileId.set(f.fileId, doc);
+        const refs = extractReferencesFromAst(doc, f.fileId, syms);
+        for (const r of refs) extractedAll.push(r);
+      }
+    }
+
+    const resolvedAll = resolveExtractedReferences(extractedAll, {
+      symbolsByFileId,
+      depsByImporterFileId,
+      exportsByFileId,
+      docsByFileId,
+      filePathById,
+      fileIdByPath,
+    });
+
+    const outByFileId = new Map<number, ResolvedAstReference[]>();
+    const inByFileId = new Map<number, ResolvedAstReference[]>();
+    const inBySymbolId = new Map<string, ResolvedAstReference[]>();
+    const callerFilesBySymbolId = new Map<string, Set<number>>();
+    const callerFilesByTargetFileId = new Map<number, Set<number>>();
+    const dedup = new Set<string>();
+
+    for (const r of resolvedAll) {
+      // Strictly exclude ambiguous, unresolved, missing-target, and same-file self-loops
+      if (r.status !== "resolved" || r.targetFileId == null || r.targetSymbolId == null) continue;
+      if (r.targetFileId === r.fileId) continue;
+
+      let symCallers = callerFilesBySymbolId.get(r.targetSymbolId);
+      if (!symCallers) {
+        symCallers = new Set<number>();
+        callerFilesBySymbolId.set(r.targetSymbolId, symCallers);
+      }
+      symCallers.add(r.fileId);
+
+      let fileCallers = callerFilesByTargetFileId.get(r.targetFileId);
+      if (!fileCallers) {
+        fileCallers = new Set<number>();
+        callerFilesByTargetFileId.set(r.targetFileId, fileCallers);
+      }
+      fileCallers.add(r.fileId);
+
+      const key = `${r.fileId}|${r.refKind}|${r.targetFileId}|${r.targetSymbolId}`;
+      if (dedup.has(key)) continue;
+      dedup.add(key);
+
+      let outList = outByFileId.get(r.fileId);
+      if (!outList) {
+        outList = [];
+        outByFileId.set(r.fileId, outList);
+      }
+      outList.push(r);
+
+      let inList = inByFileId.get(r.targetFileId);
+      if (!inList) {
+        inList = [];
+        inByFileId.set(r.targetFileId, inList);
+      }
+      inList.push(r);
+
+      let inSymList = inBySymbolId.get(r.targetSymbolId);
+      if (!inSymList) {
+        inSymList = [];
+        inBySymbolId.set(r.targetSymbolId, inSymList);
+      }
+      inSymList.push(r);
+    }
+
+    const targetInFileDegreeBySymbolId = new Map<string, number>();
+    for (const [sid, set] of callerFilesBySymbolId.entries()) {
+      targetInFileDegreeBySymbolId.set(sid, set.size);
+    }
+    const targetInFileDegreeByFileId = new Map<number, number>();
+    for (const [fid, set] of callerFilesByTargetFileId.entries()) {
+      targetInFileDegreeByFileId.set(fid, set.size);
+    }
+
+    const buildMs = Number((performance.now() - t0).toFixed(2));
+    this.inMemoryRefIndex = {
+      revisionKey,
+      outByFileId,
+      inByFileId,
+      inBySymbolId,
+      targetInFileDegreeBySymbolId,
+      targetInFileDegreeByFileId,
+      depsByImporterFileId,
+      filePathById,
+      fileIdByPath,
+      buildMs,
+    };
+    return this.inMemoryRefIndex;
+  }
+
+  private async buildTwoLayerGraphEvidence(params: {
+    revisionKey: string;
+    query: string;
+    meaningfulTokens: string[];
+    candidates: KnowledgeSearchCandidate[];
+    budget: ResolvedContextBudget;
+    counter: TokenCounter;
+    hubPolicyEnabled: boolean;
+  }): Promise<{
+    candidateItems: GraphEvidenceEntry[];
+    totalCandidateTokens: number;
+    droppedCounts: Record<string, number>;
+  }> {
+    const {
+      revisionKey,
+      query,
+      meaningfulTokens,
+      candidates,
+      budget,
+      counter,
+      hubPolicyEnabled,
+    } = params;
+    const refIdx = await this.getOrBuildInMemoryRefIndex(revisionKey);
+    const queryAboutTests = queryConcernsTests(query);
+    const queryTokensLower = new Set(meaningfulTokens.map((t) => t.toLowerCase()));
+    const droppedCounts: Record<string, number> = {};
+    const drop = (reason: string) => {
+      droppedCounts[reason] = (droppedCounts[reason] ?? 0) + 1;
+    };
+
+    const sortedCands = candidates
+      .slice()
+      .sort((a, b) => b.relevanceScore - a.relevanceScore || a.unit.unitId.localeCompare(b.unit.unitId));
+
+    const anchorFiles: Array<{
+      fileId: number;
+      score: number;
+      symIds: string[];
+      symNames: Set<string>;
+    }> = [];
+    const anchorByFid = new Map<number, (typeof anchorFiles)[number]>();
+    const explicitAnchorSymIds = new Set<string>();
+    const explicitAnchorSymNamesLower = new Set<string>();
+    const explicitAnchorFids = new Set<number>();
+
+    for (const c of sortedCands) {
+      const fid = c.unit.fileId;
+      const rel = c.unit.relativePath ?? "";
+      if (fid == null || isSensitivePath(rel) || isBarrelOrTypeHubPath(rel)) continue;
+      if (!queryAboutTests && isTestOrSnapshotPath(rel)) continue;
+
+      const isLexicalOrExplicitAnchor =
+        Boolean(c.isAnchor) || c.scoreBreakdown.exactScore > 0 || c.scoreBreakdown.lexicalScore > 0;
+      if (isLexicalOrExplicitAnchor) {
+        explicitAnchorFids.add(fid);
+        if (c.unit.unitType === "symbol") {
+          explicitAnchorSymIds.add(c.unit.entityId);
+          explicitAnchorSymNamesLower.add(c.unit.title.toLowerCase());
+        }
+      }
+
+      let entry = anchorByFid.get(fid);
+      if (!entry) {
+        if (anchorFiles.length >= MAX_REF_EXPANSION_ANCHORS) continue;
+        entry = {
+          fileId: fid,
+          score: c.relevanceScore,
+          symIds: [],
+          symNames: new Set<string>(),
+        };
+        anchorByFid.set(fid, entry);
+        anchorFiles.push(entry);
+      } else if (c.relevanceScore > entry.score) {
+        entry.score = c.relevanceScore;
+      }
+
+      if (c.unit.unitType === "symbol") {
+        entry.symIds.push(c.unit.entityId);
+        entry.symNames.add(c.unit.title);
+      }
+    }
+
+    const isQueryAnchorTarget = (r: ResolvedAstReference): boolean => {
+      if (r.targetSymbolId && explicitAnchorSymIds.has(r.targetSymbolId)) return true;
+      if (r.targetFileId != null && explicitAnchorFids.has(r.targetFileId)) return true;
+      const symLower = (r.targetSymbolName ?? r.sourceName).toLowerCase();
+      return explicitAnchorSymNamesLower.has(symLower) || queryTokensLower.has(symLower);
+    };
+
+    const scoreEdge = (
+      r: ResolvedAstReference,
+      anchorScore: number,
+      hop: number,
+      exactAnchorSymCaller: boolean
+    ): { ok: boolean; score: number; inDegree: number; selectionReason: string } => {
+      const srcPath = refIdx.filePathById.get(r.fileId) ?? "";
+      const tgtPath = refIdx.filePathById.get(r.targetFileId!) ?? "";
+      if (!srcPath || !tgtPath || isSensitivePath(srcPath) || isSensitivePath(tgtPath)) {
+        drop("dropped:sensitive_or_missing_path");
+        return { ok: false, score: 0, inDegree: 0, selectionReason: "" };
+      }
+      if (isBarrelOrTypeHubPath(srcPath) || isBarrelOrTypeHubPath(tgtPath)) {
+        drop("dropped:barrel_or_type_hub");
+        return { ok: false, score: 0, inDegree: 0, selectionReason: "" };
+      }
+      if (!queryAboutTests && (isTestOrSnapshotPath(srcPath) || isTestOrSnapshotPath(tgtPath))) {
+        drop("dropped:test_file_for_non_test_query");
+        return { ok: false, score: 0, inDegree: 0, selectionReason: "" };
+      }
+
+      const inDegree = r.targetSymbolId
+        ? refIdx.targetInFileDegreeBySymbolId.get(r.targetSymbolId) ?? 1
+        : refIdx.targetInFileDegreeByFileId.get(r.targetFileId!) ?? 1;
+
+      const queryTarget = isQueryAnchorTarget(r);
+      const baseDecay =
+        r.refKind === "references_symbol" || r.refKind === "binds_handler"
+          ? REF_DATA_HOP1_DECAY
+          : REF_CALL_HOP1_DECAY;
+      const hopDecay = hop === 1 ? baseDecay : baseDecay * REF_HOP2_DECAY;
+
+      if (!hubPolicyEnabled) {
+        return {
+          ok: true,
+          score: Number((anchorScore * hopDecay).toFixed(2)),
+          inDegree,
+          selectionReason: hop === 1 ? "included:uncontrolled_hop1" : "included:uncontrolled_hop2",
+        };
+      }
+
+      if (
+        r.refKind === "renders_component" &&
+        inDegree > UNANCHORED_RENDER_HUB_DROP_DEGREE &&
+        !queryTarget
+      ) {
+        drop("dropped:high_indegree_unanchored_render_hub");
+        return { ok: false, score: 0, inDegree, selectionReason: "" };
+      }
+
+      let degreeFactor = 1.0;
+      if (inDegree > HUB_DEGREE_PIVOT && !queryTarget) {
+        degreeFactor = Math.max(
+          MIN_DEGREE_FACTOR,
+          1 / (1 + Math.log2(inDegree / HUB_DEGREE_PIVOT))
+        );
+      }
+
+      const anchorBoost = exactAnchorSymCaller
+        ? 1.25
+        : queryTarget
+          ? 1.15
+          : 1.0;
+
+      const reasonTag = exactAnchorSymCaller
+        ? "included:exact_anchor_symbol_caller"
+        : queryTarget && inDegree > HUB_DEGREE_PIVOT
+          ? "included:query_anchor_high_degree_target"
+          : hop === 1
+            ? "included:hop1_domain_ref"
+            : "included:hop2_domain_ref";
+
+      return {
+        ok: true,
+        score: Number((anchorScore * hopDecay * degreeFactor * anchorBoost).toFixed(2)),
+        inDegree,
+        selectionReason: reasonTag,
+      };
+    };
+
+    const collected = new Map<
+      string,
+      {
+        ref: ResolvedAstReference;
+        hop: number;
+        inDegree: number;
+        relevanceScore: number;
+        selectionReason: string;
+      }
+    >();
+
+    const tryRecord = (
+      r: ResolvedAstReference,
+      hop: number,
+      scored: { ok: boolean; score: number; inDegree: number; selectionReason: string }
+    ): boolean => {
+      if (!scored.ok) return false;
+      const dedupKey = `${r.fileId}:${r.targetFileId}:${r.refKind}:${r.targetSymbolId}`;
+      const prev = collected.get(dedupKey);
+      if (prev) {
+        drop("dropped:duplicate_relationship");
+        if (scored.score > prev.relevanceScore) {
+          prev.relevanceScore = scored.score;
+          prev.selectionReason = scored.selectionReason;
+          prev.hop = Math.min(prev.hop, hop);
+        }
+        return false;
+      }
+      collected.set(dedupKey, {
+        ref: r,
+        hop,
+        inDegree: scored.inDegree,
+        relevanceScore: scored.score,
+        selectionReason: scored.selectionReason,
+      });
+      return true;
+    };
+
+    for (const af of anchorFiles) {
+      const hop1Targets: Array<{ targetFid: number; score: number }> = [];
+
+      // 1. Outgoing edges from anchor file (bounded per anchor)
+      const outRaw = (refIdx.outByFileId.get(af.fileId) ?? [])
+        .map((r) => {
+          const matchesAnchorFromSym = r.fromSymbolName != null && af.symNames.has(r.fromSymbolName);
+          const sc = scoreEdge(r, af.score * (matchesAnchorFromSym ? 1.1 : 1.0), 1, false);
+          return { r, sc };
+        })
+        .filter((x) => x.sc.ok)
+        .sort((a, b) => b.sc.score - a.sc.score || a.r.line - b.r.line);
+
+      let outUsed = 0;
+      const outLimit = hubPolicyEnabled ? MAX_OUTGOING_PER_ANCHOR : 6;
+      for (const item of outRaw) {
+        if (outUsed >= outLimit) {
+          drop("dropped:outgoing_fanout_limit");
+          continue;
+        }
+        outUsed++;
+        if (tryRecord(item.r, 1, item.sc)) {
+          hop1Targets.push({ targetFid: item.r.targetFileId!, score: item.sc.score });
+        }
+      }
+
+      // 2. Incoming edges: query exact target symbols FIRST without arbitrary slice(0, 6)
+      const incomingCandidates: Array<{ r: ResolvedAstReference; exactSym: boolean }> = [];
+      const seenIncomingIds = new Set<string>();
+      const pushIncoming = (r: ResolvedAstReference, exactSym: boolean) => {
+        const k = `${r.fileId}:${r.refKind}:${r.targetSymbolId}`;
+        if (seenIncomingIds.has(k)) return;
+        seenIncomingIds.add(k);
+        incomingCandidates.push({ r, exactSym });
+      };
+
+      if (hubPolicyEnabled) {
+        for (const symId of af.symIds) {
+          for (const r of refIdx.inBySymbolId.get(symId) ?? []) {
+            pushIncoming(r, true);
+          }
+        }
+        for (const r of refIdx.inByFileId.get(af.fileId) ?? []) {
+          pushIncoming(r, false);
+        }
+      } else {
+        for (const r of (refIdx.inByFileId.get(af.fileId) ?? []).slice(0, 6)) {
+          pushIncoming(r, false);
+        }
+      }
+
+      const inScored = incomingCandidates
+        .map(({ r, exactSym }) => ({
+          r,
+          sc: scoreEdge(r, af.score, 1, exactSym),
+        }))
+        .filter((x) => x.sc.ok)
+        .sort((a, b) => b.sc.score - a.sc.score || a.r.line - b.r.line);
+
+      const fanInByType: Record<ExtractedRefKind, number> = {
+        calls_symbol: 0,
+        references_symbol: 0,
+        binds_handler: 0,
+        renders_component: 0,
+        dispatches_thunk: 0,
+      };
+      for (const item of inScored) {
+        const cap = hubPolicyEnabled ? EDGE_TYPE_FANIN_LIMITS[item.r.refKind] : 6;
+        if (fanInByType[item.r.refKind] >= cap) {
+          drop(`dropped:edge_type_fanin_limit:${item.r.refKind}`);
+          continue;
+        }
+        fanInByType[item.r.refKind]++;
+        tryRecord(item.r, 1, item.sc);
+      }
+
+      // 3. Hop-2 outgoing edges from top Hop-1 targets
+      for (const h1 of hop1Targets.slice(0, MAX_REF_HOP2_PER_BRANCH)) {
+        const h2Raw = (refIdx.outByFileId.get(h1.targetFid) ?? [])
+          .filter((r) => r.targetFileId !== af.fileId)
+          .map((r) => ({ r, sc: scoreEdge(r, h1.score, 2, false) }))
+          .filter((x) => x.sc.ok)
+          .sort((a, b) => b.sc.score - a.sc.score || a.r.line - b.r.line);
+
+        let h2Used = 0;
+        for (const item of h2Raw) {
+          if (h2Used >= MAX_REF_HOP2_PER_BRANCH) {
+            drop("dropped:hop2_branch_limit");
+            break;
+          }
+          h2Used++;
+          tryRecord(item.r, 2, item.sc);
+        }
+      }
+    }
+
+    const ranked = Array.from(collected.values()).sort(
+      (a, b) =>
+        b.relevanceScore - a.relevanceScore ||
+        a.hop - b.hop ||
+        a.ref.line - b.ref.line
+    );
+
+    const maxItems = Math.min(MAX_TWO_LAYER_EVIDENCE_ITEMS, Math.max(4, budget.maxGraphEdges));
+    const candidateItems: GraphEvidenceEntry[] = [];
+    let totalCandidateTokens = 0;
+
+    for (const item of ranked) {
+      if (candidateItems.length >= maxItems) {
+        drop("dropped:max_graph_evidence_items");
+        break;
+      }
+      const r = item.ref;
+      const sourceFile = refIdx.filePathById.get(r.fileId) ?? "";
+      const targetFile = refIdx.filePathById.get(r.targetFileId!) ?? "";
+      const targetSymbol = r.targetSymbolName ?? r.sourceName;
+      const confidence = scoreResolvedConfidence(r.reason);
+      const compactSerialized = JSON.stringify({
+        sourceFile,
+        lineRange: { startLine: r.line, endLine: r.line },
+        fromSymbol: r.fromSymbolName,
+        targetFile,
+        targetSymbol,
+        edgeType: r.refKind,
+        resolutionReason: r.reason,
+        confidence,
+        hop: item.hop,
+        selectionReason: item.selectionReason,
+      });
+      const estTok = counter.countTokens(compactSerialized);
+      totalCandidateTokens += estTok;
+      candidateItems.push({
+        evidenceId: `ge:${r.fileId}:${r.line}:${r.refKind}:${r.targetSymbolId}`,
+        sourceFile,
+        lineRange: { startLine: r.line, endLine: r.line },
+        fromSymbol: r.fromSymbolName,
+        targetFile,
+        targetSymbol,
+        targetSymbolId: r.targetSymbolId!,
+        edgeType: r.refKind,
+        resolutionReason: r.reason,
+        confidence,
+        hop: item.hop,
+        targetInDegree: item.inDegree,
+        relevanceScore: item.relevanceScore,
+        selectionReason: item.selectionReason,
+        estimatedTokens: estTok,
+      });
+    }
+
+    return { candidateItems, totalCandidateTokens, droppedCounts };
   }
 
   public getCacheStats() {
@@ -462,6 +1104,13 @@ export class ProjectKnowledgeService {
     const maxGraphDepth = clamp(options.maxGraphDepth ?? 1, 0, 2);
 
     const importExpansionBaseline = process.env.CODETRAXIS_IMPORT_EXPANSION_BASELINE === "1";
+    const importReserveSlots = getImportReserveSlots();
+    const diagSpecMode = getDiagSpecMode();
+    const expFileWindow = getExpFileWindow();
+    const expFileWindowRawLimit = expFileWindow ? getExpFileWindowRawLimit(limit) : Math.min(120, limit * 4);
+    const expDemoteTests = getExpDemoteTests();
+    const expCorrectedImport = getExpCorrectedImport();
+    const expSymbolRefGraph = getExpSymbolRefGraph();
 
     const { projectId, revisionKey, projectIndexRevision, totalFileCount } =
       await this.getStorageFacade();
@@ -478,6 +1127,13 @@ export class ProjectKnowledgeService {
       includeDocumentation: options.includeDocumentation ?? true,
       includePackages: options.includePackages ?? true,
       importExpansionBaseline,
+      importReserveSlots,
+      diagSpecMode,
+      expFileWindow,
+      expFileWindowRawLimit,
+      expDemoteTests,
+      expCorrectedImport,
+      expSymbolRefGraph,
     });
     const cached = this.searchCache.get(cacheKey);
     if (cached) {
@@ -492,7 +1148,7 @@ export class ProjectKnowledgeService {
       ftsQuery: norm.ftsQuery || undefined,
       likeTerms: likeTerms.length > 0 ? likeTerms : undefined,
       unitTypes: options.unitTypes,
-      limit: Math.min(120, limit * 4),
+      limit: expFileWindow ? expFileWindowRawLimit : Math.min(120, limit * 4),
     });
 
     const candidatesByEntity = new Map<string, KnowledgeSearchCandidate>();
@@ -586,14 +1242,16 @@ export class ProjectKnowledgeService {
           rootNodeId: gNode.nodeId,
           depth: maxGraphDepth,
           direction: "both",
-          edgeTypes: [
-            "declares_symbol",
-            "contains_symbol",
-            "imports_module",
-            "reexports_module",
-            "imports_symbol",
-            "depends_on_package",
-          ],
+          edgeTypes: expSymbolRefGraph
+            ? ["declares_symbol", "contains_symbol"]
+            : [
+                "declares_symbol",
+                "contains_symbol",
+                "imports_module",
+                "reexports_module",
+                "imports_symbol",
+                "depends_on_package",
+              ],
           maxNodes: 25,
           maxEdges: 40,
         });
@@ -649,6 +1307,20 @@ export class ProjectKnowledgeService {
       }
     }
 
+    if (expDemoteTests && !queryConcernsTests(query)) {
+      for (const [k, cand] of candidatesByEntity.entries()) {
+        if (cand.isAnchor) continue;
+        const relPath = cand.unit.relativePath ?? "";
+        if (relPath && isTestOrSnapshotPath(relPath)) {
+          candidatesByEntity.set(k, {
+            ...cand,
+            relevanceScore: Number((cand.relevanceScore * TEST_FILE_DEMOTE_FACTOR).toFixed(2)),
+            relevanceReasons: Array.from(new Set([...cand.relevanceReasons, "test_file_demoted"])),
+          });
+        }
+      }
+    }
+
     const sorted = Array.from(candidatesByEntity.values()).sort((a, b) => {
       if (b.relevanceScore !== a.relevanceScore) {
         return b.relevanceScore - a.relevanceScore;
@@ -656,7 +1328,76 @@ export class ProjectKnowledgeService {
       return a.unit.unitId.localeCompare(b.unit.unitId);
     });
 
-    const lexicalSlice = sorted.slice(0, limit);
+    const distinctFilesBeforeSet = new Set<number>();
+    for (const c of sorted) {
+      if (c.unit.fileId != null) distinctFilesBeforeSet.add(c.unit.fileId);
+    }
+    const candidateFilesBeforeWindow = distinctFilesBeforeSet.size;
+
+    let lexicalSlice: KnowledgeSearchCandidate[];
+    if (expFileWindow) {
+      const buckets = new Map<
+        string,
+        {
+          fileKey: string;
+          relPath: string;
+          units: KnowledgeSearchCandidate[];
+          symbolScores: number[];
+          maxScore: number;
+        }
+      >();
+      for (const c of sorted) {
+        const key = c.unit.fileId != null ? `f:${c.unit.fileId}` : `u:${c.unit.unitId}`;
+        let b = buckets.get(key);
+        if (!b) {
+          b = {
+            fileKey: key,
+            relPath: c.unit.relativePath ?? c.unit.title,
+            units: [],
+            symbolScores: [],
+            maxScore: 0,
+          };
+          buckets.set(key, b);
+        }
+        b.units.push(c);
+        if (c.relevanceScore > b.maxScore) b.maxScore = c.relevanceScore;
+        if (c.unit.unitType === "symbol") b.symbolScores.push(c.relevanceScore);
+      }
+
+      const rankedBuckets = Array.from(buckets.values())
+        .map((b) => {
+          const extraSyms = Math.min(MAX_EXTRA_SYMBOL_BONUSES, Math.max(0, b.symbolScores.length - 1));
+          const aggScore = Number((b.maxScore + extraSyms * ADDITIONAL_SYMBOL_FILE_BONUS).toFixed(2));
+          return { ...b, aggScore };
+        })
+        .sort((a, b) => {
+          if (b.aggScore !== a.aggScore) return b.aggScore - a.aggScore;
+          if (b.symbolScores.length !== a.symbolScores.length) {
+            return b.symbolScores.length - a.symbolScores.length;
+          }
+          return a.relPath < b.relPath ? -1 : a.relPath > b.relPath ? 1 : 0;
+        });
+
+      const selectedBuckets = rankedBuckets.slice(0, limit);
+      const flattened: KnowledgeSearchCandidate[] = [];
+      for (const b of selectedBuckets) {
+        let symCount = 0;
+        for (const u of b.units) {
+          if (u.unit.unitType === "symbol") {
+            if (symCount >= MAX_SYMBOLS_PER_FILE_IN_WINDOW) continue;
+            symCount++;
+          }
+          flattened.push(u);
+        }
+      }
+      flattened.sort((a, b) => {
+        if (b.relevanceScore !== a.relevanceScore) return b.relevanceScore - a.relevanceScore;
+        return a.unit.unitId.localeCompare(b.unit.unitId);
+      });
+      lexicalSlice = flattened;
+    } else {
+      lexicalSlice = sorted.slice(0, limit);
+    }
     let finalCandidates = lexicalSlice;
 
     // Step 2 prototype (flag-gated, off by default): expand 1 hop along imports_module /
@@ -664,10 +1405,15 @@ export class ProjectKnowledgeService {
     // lexical anchors and append expanded files strictly AFTER the lexical candidates.
     if (importExpansionBaseline && lexicalSlice.length > 0) {
       const anchorFileIds: number[] = [];
+      const anchorScoreByFileId = new Map<number, number>();
       const seenAnchors = new Set<number>();
       for (const c of lexicalSlice) {
-        if (anchorFileIds.length >= MAX_IMPORT_EXPANSION_ANCHORS) break;
         const fid = c.unit.fileId;
+        if (fid != null) {
+          const prev = anchorScoreByFileId.get(fid) ?? 0;
+          if (c.relevanceScore > prev) anchorScoreByFileId.set(fid, c.relevanceScore);
+        }
+        if (anchorFileIds.length >= MAX_IMPORT_EXPANSION_ANCHORS) continue;
         const rel = c.unit.relativePath ?? "";
         if (fid == null || seenAnchors.has(fid)) continue;
         if (isSensitivePath(rel) || isBarrelOrTypeHubPath(rel)) continue;
@@ -680,8 +1426,6 @@ export class ProjectKnowledgeService {
         if (c.unit.fileId != null) existingFileIds.add(c.unit.fileId);
       }
 
-      const minLexicalScore =
-        lexicalSlice.length > 0 ? lexicalSlice[lexicalSlice.length - 1].relevanceScore : 10;
       const expandedNeighbors: KnowledgeSearchCandidate[] = [];
       const seenNeighborFiles = new Set<number>();
 
@@ -704,6 +1448,7 @@ export class ProjectKnowledgeService {
 
       for (const anchorFid of anchorFileIds) {
         if (options.signal?.aborted) break;
+        const anchorBaseScore = anchorScoreByFileId.get(anchorFid) ?? 100;
         const [outDeps, inDeps] = await Promise.all([
           getFileDependencies(this.projectRoot, anchorFid, {
             includeTypeOnly: false,
@@ -747,8 +1492,9 @@ export class ProjectKnowledgeService {
 
           seenNeighborFiles.add(nid);
           addedForAnchor++;
+          // Fixed score decay (0.65x of parent anchor score, monotonic order tie-broken by -0.01/item)
           const score = Number(
-            Math.max(0.1, minLexicalScore - 0.5 - expandedNeighbors.length * 0.01).toFixed(2)
+            Math.max(0.1, anchorBaseScore * IMPORT_NEIGHBOR_DECAY - expandedNeighbors.length * 0.01).toFixed(2)
           );
           expandedNeighbors.push({
             unit: fileUnit,
@@ -765,10 +1511,397 @@ export class ProjectKnowledgeService {
       }
 
       if (expandedNeighbors.length > 0) {
-        finalCandidates = [...lexicalSlice, ...expandedNeighbors];
+        finalCandidates = [...lexicalSlice, ...expandedNeighbors].sort((a, b) => {
+          if (b.relevanceScore !== a.relevanceScore) return b.relevanceScore - a.relevanceScore;
+          return a.unit.unitId.localeCompare(b.unit.unitId);
+        });
       }
     }
 
+    // Phase C comparator 2 (flag-gated): corrected import expansion (no reserve eviction,
+    // resolves compound-stem relative imports in-memory, excludes test noise if non-test query,
+    // allows score upgrades without blocking files outside top-40 lexicalSlice).
+    if (expCorrectedImport && !expSymbolRefGraph && lexicalSlice.length > 0) {
+      const refIdx = await this.getOrBuildInMemoryRefIndex(revisionKey);
+      const queryAboutTests = queryConcernsTests(query);
+      const anchorFileIds: number[] = [];
+      const anchorScoreByFileId = new Map<number, number>();
+      for (const c of lexicalSlice) {
+        const fid = c.unit.fileId;
+        if (fid != null) {
+          const prev = anchorScoreByFileId.get(fid) ?? 0;
+          if (c.relevanceScore > prev) anchorScoreByFileId.set(fid, c.relevanceScore);
+        }
+        if (anchorFileIds.length >= MAX_IMPORT_EXPANSION_ANCHORS) continue;
+        const rel = c.unit.relativePath ?? "";
+        if (fid == null || anchorFileIds.includes(fid)) continue;
+        if (isSensitivePath(rel) || isBarrelOrTypeHubPath(rel)) continue;
+        if (!queryAboutTests && isTestOrSnapshotPath(rel)) continue;
+        anchorFileIds.push(fid);
+      }
+
+      // Build augmented bidirectional adjacency (including compound dotted relative imports resolved in-memory)
+      const outMap = new Map<number, number[]>();
+      const inMap = new Map<number, number[]>();
+      const pushAdj = (map: Map<number, number[]>, k: number, v: number) => {
+        let arr = map.get(k);
+        if (!arr) {
+          arr = [];
+          map.set(k, arr);
+        }
+        if (!arr.includes(v)) arr.push(v);
+      };
+      for (const [impFid, deps] of refIdx.depsByImporterFileId.entries()) {
+        for (const d of deps) {
+          if (d.isTypeOnly) continue;
+          const tid =
+            d.resolutionStatus === "resolved_internal" && d.targetFileId != null
+              ? d.targetFileId
+              : null;
+          if (tid != null && tid !== impFid) {
+            pushAdj(outMap, impFid, tid);
+            pushAdj(inMap, tid, impFid);
+          }
+        }
+      }
+
+      const bestByFileId = new Map<number, KnowledgeSearchCandidate>();
+      for (const c of finalCandidates) {
+        if (c.unit.fileId == null) continue;
+        const prev = bestByFileId.get(c.unit.fileId);
+        if (!prev || c.relevanceScore > prev.relevanceScore) {
+          bestByFileId.set(c.unit.fileId, c);
+        }
+      }
+
+      const addedOrBoosted = new Map<number, { score: number; reason: RelevanceReason }>();
+      for (const anchorFid of anchorFileIds) {
+        const anchorBase = anchorScoreByFileId.get(anchorFid) ?? 100;
+        const rawPeers = [
+          ...(outMap.get(anchorFid) ?? []).slice(0, MAX_IMPORT_FANOUT_PER_DIR),
+          ...(inMap.get(anchorFid) ?? []).slice(0, MAX_IMPORT_FANOUT_PER_DIR),
+        ];
+        // Unwrap 1 hop through barrel files so `ducks/index.ts` forwards to concrete slice files
+        const resolvedPeers: number[] = [];
+        for (const pid of rawPeers) {
+          const prel = refIdx.filePathById.get(pid) ?? "";
+          if (isBarrelOrTypeHubPath(prel)) {
+            for (const sub of (outMap.get(pid) ?? []).slice(0, 4)) {
+              if (sub !== anchorFid && !resolvedPeers.includes(sub)) resolvedPeers.push(sub);
+            }
+          } else if (!resolvedPeers.includes(pid)) {
+            resolvedPeers.push(pid);
+          }
+        }
+
+        let added = 0;
+        for (const nid of resolvedPeers) {
+          if (added >= MAX_IMPORT_NEIGHBORS_PER_ANCHOR) break;
+          const nrel = refIdx.filePathById.get(nid) ?? "";
+          if (!nrel || isSensitivePath(nrel) || isBarrelOrTypeHubPath(nrel)) continue;
+          if (!queryAboutTests && isTestOrSnapshotPath(nrel)) continue;
+          const existingScore = bestByFileId.get(nid)?.relevanceScore ?? 0;
+          const candidateScore = Number(
+            Math.max(0.1, anchorBase * IMPORT_NEIGHBOR_DECAY - added * 0.01).toFixed(2)
+          );
+          if (candidateScore > existingScore && candidateScore > (addedOrBoosted.get(nid)?.score ?? 0)) {
+            addedOrBoosted.set(nid, { score: candidateScore, reason: "import_neighbor" });
+            added++;
+          }
+        }
+      }
+
+      if (addedOrBoosted.size > 0) {
+        const extraUnits: KnowledgeSearchCandidate[] = [];
+        for (const [fid, info] of addedOrBoosted.entries()) {
+          const fUnits = await getKnowledgeUnitsByEntity(this.projectRoot, "file", String(fid));
+          const fileUnit = fUnits[0];
+          if (!fileUnit) continue;
+          extraUnits.push({
+            unit: fileUnit,
+            relevanceScore: info.score,
+            relevanceReasons: [info.reason],
+            scoreBreakdown: {
+              exactScore: 0,
+              lexicalScore: 0,
+              structuralScore: info.score,
+              kindWeight: 8,
+            },
+          });
+        }
+        finalCandidates = [...finalCandidates, ...extraUnits].sort((a, b) => {
+          if (b.relevanceScore !== a.relevanceScore) return b.relevanceScore - a.relevanceScore;
+          return a.unit.unitId.localeCompare(b.unit.unitId);
+        });
+      }
+    }
+
+    // Phase C comparator 3 (flag-gated): high-confidence in-memory symbol-reference expansion
+    // (does NOT mix imports_module with calls_symbol; excludes ambiguous & unresolved refs).
+    let inMemoryRefRelationships: ContextRelationshipEntry[] | undefined;
+    if (expSymbolRefGraph && lexicalSlice.length > 0) {
+      const refIdx = await this.getOrBuildInMemoryRefIndex(revisionKey);
+      const queryAboutTests = queryConcernsTests(query);
+
+      const anchorFiles: Array<{
+        fileId: number;
+        score: number;
+        topSymbolNames: Set<string>;
+      }> = [];
+      const anchorIdxByFid = new Map<number, number>();
+      for (const c of lexicalSlice) {
+        const fid = c.unit.fileId;
+        const rel = c.unit.relativePath ?? "";
+        if (fid == null || isSensitivePath(rel) || isBarrelOrTypeHubPath(rel)) continue;
+        if (!queryAboutTests && isTestOrSnapshotPath(rel)) continue;
+        const existIdx = anchorIdxByFid.get(fid);
+        if (existIdx !== undefined) {
+          const af = anchorFiles[existIdx]!;
+          if (c.relevanceScore > af.score) af.score = c.relevanceScore;
+          if (c.unit.unitType === "symbol") af.topSymbolNames.add(c.unit.title);
+          continue;
+        }
+        if (anchorFiles.length >= MAX_REF_EXPANSION_ANCHORS) continue;
+        anchorIdxByFid.set(fid, anchorFiles.length);
+        const topSymbolNames = new Set<string>();
+        if (c.unit.unitType === "symbol") topSymbolNames.add(c.unit.title);
+        anchorFiles.push({ fileId: fid, score: c.relevanceScore, topSymbolNames });
+      }
+
+      const existingScoreByFile = new Map<number, number>();
+      for (const c of finalCandidates) {
+        if (c.unit.fileId == null) continue;
+        const prev = existingScoreByFile.get(c.unit.fileId) ?? 0;
+        if (c.relevanceScore > prev) existingScoreByFile.set(c.unit.fileId, c.relevanceScore);
+      }
+
+      const traversedEdges: Array<{
+        edge: ContextRelationshipEntry;
+        priorityScore: number;
+      }> = [];
+      const seenRelKeys = new Set<string>();
+      const candidateBoostByEntity = new Map<
+        string,
+        { entityType: "symbol" | "file"; entityId: string; fileId: number; score: number; reason: RelevanceReason }
+      >();
+
+      const recordBoost = (
+        entityType: "symbol" | "file",
+        entityId: string,
+        fileId: number,
+        score: number,
+        reason: RelevanceReason
+      ) => {
+        const key = `${entityType}:${entityId}`;
+        const prev = candidateBoostByEntity.get(key);
+        if (!prev || score > prev.score) {
+          candidateBoostByEntity.set(key, { entityType, entityId, fileId, score, reason });
+        }
+      };
+
+      const edgeSortScore = (r: ResolvedAstReference, matchesAnchorSym: boolean): number => {
+        const base =
+          r.refKind === "dispatches_thunk"
+            ? 4
+            : r.refKind === "calls_symbol" || r.refKind === "renders_component"
+              ? 3
+              : 1;
+        return base + (matchesAnchorSym ? 3 : 0);
+      };
+
+      for (const af of anchorFiles) {
+        const hop1Edges: Array<{
+          ref: ResolvedAstReference;
+          neighborFid: number;
+          isOutgoing: boolean;
+          score: number;
+        }> = [];
+
+        const outRefs = (refIdx.outByFileId.get(af.fileId) ?? [])
+          .filter((r) => {
+            const trel = refIdx.filePathById.get(r.targetFileId!) ?? "";
+            return trel && !isSensitivePath(trel) && !isBarrelOrTypeHubPath(trel) && (queryAboutTests || !isTestOrSnapshotPath(trel));
+          })
+          .sort((a, b) => {
+            const aMatch = a.fromSymbolName != null && af.topSymbolNames.has(a.fromSymbolName);
+            const bMatch = b.fromSymbolName != null && af.topSymbolNames.has(b.fromSymbolName);
+            return edgeSortScore(b, bMatch) - edgeSortScore(a, aMatch);
+          });
+
+        const inRefs = (refIdx.inByFileId.get(af.fileId) ?? [])
+          .filter((r) => {
+            const srel = refIdx.filePathById.get(r.fileId) ?? "";
+            return srel && !isSensitivePath(srel) && !isBarrelOrTypeHubPath(srel) && (queryAboutTests || !isTestOrSnapshotPath(srel));
+          })
+          .sort((a, b) => {
+            const aMatch = a.targetSymbolName != null && af.topSymbolNames.has(a.targetSymbolName);
+            const bMatch = b.targetSymbolName != null && af.topSymbolNames.has(b.targetSymbolName);
+            return edgeSortScore(b, bMatch) - edgeSortScore(a, aMatch);
+          });
+
+        const pickedNeighbors = new Set<number>();
+        const mergeDir = [...outRefs.slice(0, MAX_REF_HOP1_PER_ANCHOR), ...inRefs.slice(0, MAX_REF_HOP1_PER_ANCHOR)]
+          .sort((a, b) => {
+            const aIsOut = a.fileId === af.fileId;
+            const bIsOut = b.fileId === af.fileId;
+            const aSym = aIsOut ? a.fromSymbolName : a.targetSymbolName;
+            const bSym = bIsOut ? b.fromSymbolName : b.targetSymbolName;
+            return (
+              edgeSortScore(b, Boolean(bSym && af.topSymbolNames.has(bSym))) -
+              edgeSortScore(a, Boolean(aSym && af.topSymbolNames.has(aSym)))
+            );
+          });
+
+        for (const r of mergeDir) {
+          const isOutgoing = r.fileId === af.fileId;
+          const neighborFid = isOutgoing ? r.targetFileId! : r.fileId;
+          if (pickedNeighbors.has(neighborFid)) {
+            // Still capture high-confidence edge metadata if both endpoints are kept
+            const relKey = `${r.fileId}:${r.targetFileId}:${r.refKind}:${r.targetSymbolId}`;
+            if (!seenRelKeys.has(relKey)) {
+              seenRelKeys.add(relKey);
+              traversedEdges.push({
+                edge: {
+                  edgeId: `ref:${relKey}`,
+                  fromNodeId: `file:${r.fileId}`,
+                  toNodeId: `file:${r.targetFileId}`,
+                  edgeType: r.refKind,
+                  sourceRecordId: r.targetSymbolId,
+                  sourceSpecifier: `${r.fromSymbolName ?? "*"} -> ${r.targetSymbolName ?? r.sourceName}`,
+                  resolutionStatus: "resolved",
+                  diagnostic: `${r.reason}@L${r.line}`,
+                },
+                priorityScore: Number((af.score * REF_CALL_HOP1_DECAY).toFixed(2)),
+              });
+            }
+            continue;
+          }
+          if (pickedNeighbors.size >= MAX_REF_HOP1_PER_ANCHOR) continue;
+          pickedNeighbors.add(neighborFid);
+
+          const decay =
+            r.refKind === "references_symbol" ? REF_DATA_HOP1_DECAY : REF_CALL_HOP1_DECAY;
+          const hop1Score = Number(
+            Math.max(0.1, af.score * decay - hop1Edges.length * 0.01).toFixed(2)
+          );
+          hop1Edges.push({ ref: r, neighborFid, isOutgoing, score: hop1Score });
+
+          const relKey = `${r.fileId}:${r.targetFileId}:${r.refKind}:${r.targetSymbolId}`;
+          if (!seenRelKeys.has(relKey)) {
+            seenRelKeys.add(relKey);
+            traversedEdges.push({
+              edge: {
+                edgeId: `ref:${relKey}`,
+                fromNodeId: `file:${r.fileId}`,
+                toNodeId: `file:${r.targetFileId}`,
+                edgeType: r.refKind,
+                sourceRecordId: r.targetSymbolId,
+                sourceSpecifier: `${r.fromSymbolName ?? "*"} -> ${r.targetSymbolName ?? r.sourceName}`,
+                resolutionStatus: "resolved",
+                diagnostic: `${r.reason}@L${r.line}`,
+              },
+              priorityScore: hop1Score,
+            });
+          }
+
+          const existingFileScore = existingScoreByFile.get(neighborFid) ?? 0;
+          if (hop1Score > existingFileScore) {
+            if (isOutgoing && r.targetSymbolId) {
+              recordBoost("symbol", r.targetSymbolId, neighborFid, hop1Score, "symbol_ref_neighbor");
+            } else {
+              recordBoost("file", String(neighborFid), neighborFid, hop1Score, "symbol_ref_caller");
+            }
+          }
+        }
+
+        // Hop 2 traversal from top Hop-1 targets
+        for (const h1 of hop1Edges.slice(0, MAX_REF_HOP2_PER_BRANCH)) {
+          const h2Candidates = [
+            ...(refIdx.outByFileId.get(h1.neighborFid) ?? []),
+            ...(refIdx.inByFileId.get(h1.neighborFid) ?? []),
+          ]
+            .filter((r) => {
+              const otherFid = r.fileId === h1.neighborFid ? r.targetFileId! : r.fileId;
+              if (otherFid === af.fileId || otherFid === h1.neighborFid) return false;
+              const orel = refIdx.filePathById.get(otherFid) ?? "";
+              return orel && !isSensitivePath(orel) && !isBarrelOrTypeHubPath(orel) && (queryAboutTests || !isTestOrSnapshotPath(orel));
+            })
+            .slice(0, MAX_REF_HOP2_PER_BRANCH);
+
+          let h2Count = 0;
+          for (const r2 of h2Candidates) {
+            const isOut2 = r2.fileId === h1.neighborFid;
+            const hop2Fid = isOut2 ? r2.targetFileId! : r2.fileId;
+            const hop2Score = Number(
+              Math.max(0.1, h1.score * REF_HOP2_DECAY - h2Count * 0.01).toFixed(2)
+            );
+            h2Count++;
+
+            const relKey2 = `${r2.fileId}:${r2.targetFileId}:${r2.refKind}:${r2.targetSymbolId}`;
+            if (!seenRelKeys.has(relKey2)) {
+              seenRelKeys.add(relKey2);
+              traversedEdges.push({
+                edge: {
+                  edgeId: `ref:${relKey2}`,
+                  fromNodeId: `file:${r2.fileId}`,
+                  toNodeId: `file:${r2.targetFileId}`,
+                  edgeType: r2.refKind,
+                  sourceRecordId: r2.targetSymbolId,
+                  sourceSpecifier: `${r2.fromSymbolName ?? "*"} -> ${r2.targetSymbolName ?? r2.sourceName}`,
+                  resolutionStatus: "resolved",
+                  diagnostic: `${r2.reason}@L${r2.line}`,
+                },
+                priorityScore: hop2Score,
+              });
+            }
+
+            const existingH2Score = existingScoreByFile.get(hop2Fid) ?? 0;
+            if (hop2Score > existingH2Score) {
+              if (isOut2 && r2.targetSymbolId) {
+                recordBoost("symbol", r2.targetSymbolId, hop2Fid, hop2Score, "symbol_ref_neighbor");
+              } else {
+                recordBoost("file", String(hop2Fid), hop2Fid, hop2Score, "symbol_ref_caller");
+              }
+            }
+          }
+        }
+      }
+
+      if (candidateBoostByEntity.size > 0) {
+        const extraUnits: KnowledgeSearchCandidate[] = [];
+        for (const item of candidateBoostByEntity.values()) {
+          const fetched = await getKnowledgeUnitsByEntity(this.projectRoot, item.entityType, item.entityId);
+          const u = fetched[0];
+          if (!u) continue;
+          extraUnits.push({
+            unit: u,
+            relevanceScore: item.score,
+            relevanceReasons: [item.reason],
+            scoreBreakdown: {
+              exactScore: 0,
+              lexicalScore: 0,
+              structuralScore: item.score,
+              kindWeight: item.entityType === "symbol" ? 15 : 8,
+            },
+          });
+        }
+        if (extraUnits.length > 0) {
+          finalCandidates = [...finalCandidates, ...extraUnits].sort((a, b) => {
+            if (b.relevanceScore !== a.relevanceScore) return b.relevanceScore - a.relevanceScore;
+            return a.unit.unitId.localeCompare(b.unit.unitId);
+          });
+        }
+      }
+
+      traversedEdges.sort((a, b) => b.priorityScore - a.priorityScore || a.edge.edgeId.localeCompare(b.edge.edgeId));
+      inMemoryRefRelationships = traversedEdges.map((x) => x.edge);
+    }
+
+    const distinctFilesAfterSet = new Set<number>();
+    for (const c of finalCandidates) {
+      if (c.unit.fileId != null) distinctFilesAfterSet.add(c.unit.fileId);
+    }
+    const candidateFilesAfterWindow = distinctFilesAfterSet.size;
     const totalCandidates = finalCandidates.length > lexicalSlice.length ? sorted.length + (finalCandidates.length - lexicalSlice.length) : sorted.length;
     const candidates = finalCandidates;
     const result: KnowledgeSearchResult = {
@@ -780,6 +1913,9 @@ export class ProjectKnowledgeService {
       candidates,
       cacheHit: false,
       durationMs: Number((performance.now() - started).toFixed(2)),
+      candidateFilesBeforeWindow,
+      candidateFilesAfterWindow,
+      ...(inMemoryRefRelationships ? { inMemoryRefRelationships } : {}),
     };
 
     this.searchCache.set(cacheKey, result, JSON.stringify(result).length);
@@ -986,6 +2122,15 @@ export class ProjectKnowledgeService {
       unitTypes: options.unitTypes ?? null,
       counterName: counter.name,
       importExpansionBaseline: process.env.CODETRAXIS_IMPORT_EXPANSION_BASELINE === "1",
+      importReserveSlots: getImportReserveSlots(),
+      diagSpecMode: getDiagSpecMode(),
+      expFileWindow: getExpFileWindow(),
+      expFileWindowRawLimit: getExpFileWindow() ? getExpFileWindowRawLimit(40) : null,
+      expDemoteTests: getExpDemoteTests(),
+      expCorrectedImport: getExpCorrectedImport(),
+      expSymbolRefGraph: getExpSymbolRefGraph(),
+      expTwoLayerGraph: getExpTwoLayerGraph(),
+      expHubPolicy: getExpHubPolicy(),
     });
     if (!options.tokenCounter) {
       const cached = this.contextPackCache.get(cacheKey);
@@ -1030,6 +2175,27 @@ export class ProjectKnowledgeService {
       }
     }
 
+    const candidates = Array.from(mergedByEntity.values());
+    let twoLayerPlan:
+      | {
+          candidateItems: GraphEvidenceEntry[];
+          totalCandidateTokens: number;
+          droppedCounts: Record<string, number>;
+        }
+      | undefined;
+
+    if (getExpTwoLayerGraph()) {
+      twoLayerPlan = await this.buildTwoLayerGraphEvidence({
+        revisionKey,
+        query,
+        meaningfulTokens: norm.meaningfulTokens,
+        candidates,
+        budget,
+        counter,
+        hubPolicyEnabled: getExpHubPolicy(),
+      });
+    }
+
     return this.assembleContextPack({
       started,
       projectId,
@@ -1040,10 +2206,14 @@ export class ProjectKnowledgeService {
       budget,
       counter,
       storage,
-      candidates: Array.from(mergedByEntity.values()),
+      candidates,
       initialWarnings: anchorRes.warnings,
       cacheKey: options.tokenCounter ? null : cacheKey,
       signal: options.signal,
+      candidateFilesBeforeWindow: searchRes.candidateFilesBeforeWindow,
+      candidateFilesAfterWindow: searchRes.candidateFilesAfterWindow,
+      inMemoryRefRelationships: searchRes.inMemoryRefRelationships,
+      twoLayerPlan,
     });
   }
 
@@ -1238,6 +2408,14 @@ export class ProjectKnowledgeService {
     initialWarnings?: string[];
     cacheKey: string | null;
     signal?: AbortSignal;
+    candidateFilesBeforeWindow?: number;
+    candidateFilesAfterWindow?: number;
+    inMemoryRefRelationships?: ContextRelationshipEntry[];
+    twoLayerPlan?: {
+      candidateItems: GraphEvidenceEntry[];
+      totalCandidateTokens: number;
+      droppedCounts: Record<string, number>;
+    };
   }): Promise<ContextPack> {
     const {
       started,
@@ -1253,6 +2431,10 @@ export class ProjectKnowledgeService {
       initialWarnings,
       cacheKey,
       signal,
+      candidateFilesBeforeWindow,
+      candidateFilesAfterWindow,
+      inMemoryRefRelationships,
+      twoLayerPlan,
     } = params;
 
     const units: ContextUnitEntry[] = [];
@@ -1268,12 +2450,18 @@ export class ProjectKnowledgeService {
     const redactionCats = new Set<string>();
 
     let estimatedTokenCount = 0;
+    let sourceTokens = 0;
+    let relationshipTokens = 0;
+    let graphEvidenceTokens = 0;
     let bytesRead = 0;
     let redactedExcerpts = 0;
     let totalRedactions = 0;
     let excludedSensitiveFiles = 0;
     let docExcerptsCount = 0;
-    const maxUnitBudget = Math.max(120, Math.floor(budget.maxTokens * 0.45));
+    const maxUnitBudget = Math.max(
+      120,
+      Math.floor(budget.maxTokens * 0.45)
+    );
     const maxRelBudget = Math.max(160, Math.floor(budget.maxTokens * 0.65));
 
     // Derive relevantFiles from the full ranked non-sensitive candidate set BEFORE token-budget
@@ -1285,26 +2473,54 @@ export class ProjectKnowledgeService {
         typeof meta.artifactKind === "string" ? meta.artifactKind : null
       );
     });
-    const preBudgetRelevantFiles = deriveRelevantFiles(
-      nonSensitiveCandidates.map((c) => ({
-        unitType: c.unit.unitType,
-        fileId: c.unit.fileId,
-        relativePath: c.unit.relativePath,
-        relevanceScore: c.relevanceScore,
-        relevanceReasons: c.relevanceReasons,
-        summaryText: c.unit.summaryText,
-      })),
-      nonSensitiveCandidates
-        .filter((c) => c.unit.unitType === "symbol")
-        .map((c) => ({
+    const toRelevantUnits = (list: KnowledgeSearchCandidate[], cap: number) =>
+      deriveRelevantFiles(
+        list.map((c) => ({
           unitType: c.unit.unitType,
           fileId: c.unit.fileId,
           relativePath: c.unit.relativePath,
           relevanceScore: c.relevanceScore,
+          relevanceReasons: c.relevanceReasons,
+          summaryText: c.unit.summaryText,
         })),
-      [],
-      MAX_RELEVANT_FILES
-    );
+        list
+          .filter((c) => c.unit.unitType === "symbol")
+          .map((c) => ({
+            unitType: c.unit.unitType,
+            fileId: c.unit.fileId,
+            relativePath: c.unit.relativePath,
+            relevanceScore: c.relevanceScore,
+          })),
+        [],
+        cap
+      );
+    const importReserveSlots =
+      process.env.CODETRAXIS_IMPORT_EXPANSION_BASELINE === "1" ? getImportReserveSlots() : 0;
+    let preBudgetRelevantFiles = toRelevantUnits(nonSensitiveCandidates, MAX_RELEVANT_FILES);
+    if (importReserveSlots > 0) {
+      const baseCands = nonSensitiveCandidates.filter(
+        (c) => !c.relevanceReasons.includes("import_neighbor")
+      );
+      const neighborCands = nonSensitiveCandidates.filter((c) =>
+        c.relevanceReasons.includes("import_neighbor")
+      );
+      if (neighborCands.length > 0) {
+        const baseRanked = toRelevantUnits(baseCands, MAX_RELEVANT_FILES);
+        const neighborRanked = toRelevantUnits(neighborCands, importReserveSlots);
+        const keepBaseCount = Math.max(0, MAX_RELEVANT_FILES - neighborRanked.length);
+        const pickedBase = baseRanked.slice(0, keepBaseCount);
+        const pickedSet = new Set(pickedBase.map((f) => f.relativePath));
+        const pickedNeighbors = neighborRanked.filter((f) => !pickedSet.has(f.relativePath));
+        for (const f of pickedNeighbors) pickedSet.add(f.relativePath);
+        const remainderBase = baseRanked
+          .slice(keepBaseCount)
+          .filter((f) => !pickedSet.has(f.relativePath));
+        preBudgetRelevantFiles = [...pickedBase, ...pickedNeighbors, ...remainderBase].slice(
+          0,
+          MAX_RELEVANT_FILES
+        );
+      }
+    }
 
     // Step 1: Select prioritized Knowledge Units within count & reserved unit budget limits
     for (const cand of candidates) {
@@ -1367,6 +2583,7 @@ export class ProjectKnowledgeService {
       }
 
       estimatedTokenCount += unitTokens;
+      sourceTokens += unitTokens;
       if (u.fileId !== null) includedFileIds.add(u.fileId);
       if (u.unitType === "symbol") includedSymbolIds.add(u.entityId);
 
@@ -1407,7 +2624,41 @@ export class ProjectKnowledgeService {
     }
 
     // Step 2: Gather bounded graph relationships around top matched units
-    if (budget.maxGraphEdges > 0) {
+    // Under Two-Layer Graph Evidence mode, relationships stays empty (no imports_module mixing)
+    // and separate structured Graph Evidence carries resolved symbol references cleanly.
+    if (twoLayerPlan) {
+      // Two-Layer mode omits raw `imports_module` relationships in Step 2 so Step 4 admits Graph Evidence strictly from remaining budget
+    } else if (budget.maxGraphEdges > 0 && inMemoryRefRelationships) {
+      for (const e of inMemoryRefRelationships) {
+        if (signal?.aborted) break;
+        if (seenEdgeIds.has(e.edgeId)) continue;
+        if (relationships.length >= budget.maxGraphEdges) {
+          omittedItems.push({
+            entityType: "relationship",
+            entityId: e.edgeId,
+            title: `${e.edgeType}:${e.sourceSpecifier ?? e.edgeId}`,
+            relativePath: null,
+            reason: "max_graph_edges_limit_reached",
+          });
+          break;
+        }
+        const relTokens = counter.countTokens(`${e.fromNodeId}->${e.toNodeId ?? "unresolved"}:${e.edgeType}`);
+        if (estimatedTokenCount + relTokens > maxRelBudget) {
+          omittedItems.push({
+            entityType: "relationship",
+            entityId: e.edgeId,
+            title: `${e.edgeType}:${e.sourceSpecifier ?? e.edgeId}`,
+            relativePath: null,
+            reason: "token_budget_reserved_for_excerpts",
+          });
+          break;
+        }
+        seenEdgeIds.add(e.edgeId);
+        estimatedTokenCount += relTokens;
+        relationshipTokens += relTokens;
+        relationships.push(e);
+      }
+    } else if (budget.maxGraphEdges > 0) {
       for (const entry of units.slice(0, 10)) {
         if (signal?.aborted) break;
         if (relationships.length >= budget.maxGraphEdges) break;
@@ -1452,6 +2703,7 @@ export class ProjectKnowledgeService {
           }
           seenEdgeIds.add(e.edgeId);
           estimatedTokenCount += relTokens;
+          relationshipTokens += relTokens;
           relationships.push({
             edgeId: e.edgeId,
             fromNodeId: e.fromNodeId,
@@ -1466,7 +2718,28 @@ export class ProjectKnowledgeService {
       }
     }
 
-    // Step 3: Read & verify bounded source and documentation excerpts in priority order
+    // Step 3: Read & verify bounded source and documentation excerpts in priority order.
+    // Under Two-Layer Graph mode, protect minimum source evidence (first/best excerpt per focus/top-2 primary anchor
+    // and the sole implementation excerpt); subsequent excerpts yield to the configurable Graph Evidence reserve.
+    const primaryAnchorFileIds = new Set<number>();
+    for (const entry of units) {
+      if (entry.fileId === null || !entry.relativePath) continue;
+      if (entry.unitType === "directory" || entry.unitType === "project_overview" || entry.unitType === "external_package") {
+        continue;
+      }
+      const isFocusAnchor = entry.relevanceReasons.some(
+        (r) => r === "focus_path_anchor" || r === "focus_symbol_anchor"
+      );
+      if (isFocusAnchor || primaryAnchorFileIds.size < 2) {
+        primaryAnchorFileIds.add(entry.fileId);
+      }
+    }
+    const coveredPrimaryFiles = new Set<number>();
+    const desiredGraphReserve =
+      twoLayerPlan && twoLayerPlan.candidateItems.length > 0 && budget.maxGraphTokens > 0
+        ? Math.min(budget.maxGraphTokens, twoLayerPlan.totalCandidateTokens)
+        : 0;
+
     for (const entry of units) {
       if (signal?.aborted) break;
       if (entry.fileId === null || !entry.relativePath) continue;
@@ -1583,19 +2856,36 @@ export class ProjectKnowledgeService {
       }
 
       const excerptTokens = counter.countTokens(outcome.text);
-      if (estimatedTokenCount + excerptTokens > budget.maxTokens) {
+      const isMinimumPrimaryOrSoleExcerpt =
+        excerpts.length === 0 ||
+        (entry.fileId != null &&
+          primaryAnchorFileIds.has(entry.fileId) &&
+          !coveredPrimaryFiles.has(entry.fileId));
+      const excerptBudgetCeiling =
+        desiredGraphReserve > 0 && !isMinimumPrimaryOrSoleExcerpt
+          ? Math.max(0, budget.maxTokens - desiredGraphReserve)
+          : budget.maxTokens;
+      if (estimatedTokenCount + excerptTokens > excerptBudgetCeiling) {
         // Never slice mid-declaration: omit whole excerpt with explicit reason
         omittedItems.push({
           entityType: entry.entityType,
           entityId: entry.entityId,
           title: entry.title,
           relativePath: entry.relativePath,
-          reason: "token_budget_exceeded_for_excerpt",
+          reason:
+            estimatedTokenCount + excerptTokens <= budget.maxTokens
+              ? "token_budget_reserved_for_graph_evidence"
+              : "token_budget_exceeded_for_excerpt",
         });
         continue;
       }
 
+      if (entry.fileId != null && primaryAnchorFileIds.has(entry.fileId)) {
+        coveredPrimaryFiles.add(entry.fileId);
+      }
+
       estimatedTokenCount += excerptTokens;
+      sourceTokens += excerptTokens;
       existingRanges.push({ start: outcome.startLine, end: outcome.endLine });
       seenLineRangesByFile.set(entry.fileId, existingRanges);
       if (isDoc) docExcerptsCount++;
@@ -1618,6 +2908,26 @@ export class ProjectKnowledgeService {
         stale: outcome.stale,
         redaction: outcome.redaction,
       });
+    }
+
+    // Step 4: Under Two-Layer mode, admit bounded Graph Evidence ONLY from remaining token budget
+    let graphEvidence: GraphEvidenceEntry[] | undefined;
+    let graphEvidenceDroppedCounts: Record<string, number> | undefined;
+    if (twoLayerPlan) {
+      const remainingBudget = Math.max(0, budget.maxTokens - estimatedTokenCount);
+      const graphBudgetCap = Math.min(budget.maxGraphTokens, remainingBudget);
+      graphEvidence = [];
+      graphEvidenceDroppedCounts = { ...twoLayerPlan.droppedCounts };
+      for (const item of twoLayerPlan.candidateItems) {
+        if (graphEvidenceTokens + item.estimatedTokens > graphBudgetCap) {
+          graphEvidenceDroppedCounts["dropped:token_budget_exceeded"] =
+            (graphEvidenceDroppedCounts["dropped:token_budget_exceeded"] ?? 0) + 1;
+          continue;
+        }
+        graphEvidenceTokens += item.estimatedTokens;
+        estimatedTokenCount += item.estimatedTokens;
+        graphEvidence.push(item);
+      }
     }
 
     const pack: ContextPack = {
@@ -1654,6 +2964,20 @@ export class ProjectKnowledgeService {
       },
       cacheHit: false,
       durationMs: Number((performance.now() - started).toFixed(2)),
+      ...(candidateFilesBeforeWindow !== undefined ? { candidateFilesBeforeWindow } : {}),
+      ...(candidateFilesAfterWindow !== undefined ? { candidateFilesAfterWindow } : {}),
+      ...(graphEvidence
+        ? {
+            graphEvidence,
+            graphEvidenceDroppedCounts,
+          }
+        : {}),
+      tokenBreakdown: {
+        sourceTokens,
+        graphEvidenceTokens,
+        relationshipTokens,
+        totalEstimatedTokens: estimatedTokenCount,
+      } satisfies ContextTokenBreakdown,
     };
 
     if (cacheKey) {

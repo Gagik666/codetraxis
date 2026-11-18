@@ -362,11 +362,85 @@ async function testIncrementalKnowledgeInvalidation() {
   }
 }
 
+async function testTwoLayerAdaptiveBudgetAndHubPolicy() {
+  const tmp = makeTempDir("twolayer");
+  const projectRoot = path.join(tmp, "repo");
+  const dataDir = path.join(tmp, "appdata");
+  fs.mkdirSync(projectRoot, { recursive: true });
+  fs.mkdirSync(dataDir, { recursive: true });
+
+  const bodyLines = Array.from({ length: 16 }, (_, i) => `  const step${i} = payload.amount + ${i};`).join("\n");
+  writeFileSyncEnsure(
+    path.join(projectRoot, "src/domain/invoiceProcessor.ts"),
+    `import { postInvoice } from "../api/invoiceApi";
+export async function processInvoicePayment(payload: { amount: number }) {
+${bodyLines}
+  return await postInvoice({ total: payload.amount });
+}
+`
+  );
+  writeFileSyncEnsure(
+    path.join(projectRoot, "src/api/invoiceApi.ts"),
+    `export async function postInvoice(body: { total: number }) { return { ok: true, ...body }; }\n`
+  );
+  writeFileSyncEnsure(
+    path.join(projectRoot, "src/screens/CheckoutScreen.tsx"),
+    `import { processInvoicePayment } from "../domain/invoiceProcessor";
+export async function handlePayClick(amount: number) {
+  return await processInvoicePayment({ amount });
+}
+`
+  );
+
+  const controller = new ProjectLifecycleController();
+  try {
+    const handle = await controller.openProject(projectRoot, undefined, { dataDir });
+    await handle.startupPromise;
+    await controller.pipelineManager.waitForProjectIdle(handle.canonicalRoot, 20000);
+    const svc = controller.getKnowledgeService(projectRoot);
+
+    // 1. Default flags OFF -> graphEvidence omitted cleanly
+    delete process.env.CODETRAXIS_EXP_TWO_LAYER_GRAPH;
+    delete process.env.CODETRAXIS_EXP_HUB_POLICY;
+    const defPack = await svc.buildProjectContext("processInvoicePayment", { maxTokens: 2000 });
+    assert.equal(defPack.graphEvidence, undefined);
+
+    // 2. Two-Layer ON + tight budget protects sole primary implementation excerpt and obeys strict maxTokens
+    process.env.CODETRAXIS_EXP_TWO_LAYER_GRAPH = "1";
+    process.env.CODETRAXIS_EXP_HUB_POLICY = "1";
+    svc.clearCaches();
+    const tightPack = await svc.buildProjectContext("processInvoicePayment", { maxTokens: 650 });
+    assert.ok(tightPack.excerpts.some((e) => e.text.includes("processInvoicePayment")));
+    assert.ok(tightPack.tokenBreakdown.totalEstimatedTokens <= 650);
+
+    // 3. Normal budget with configurable maxGraphTokens keeps source excerpts first and adds GraphEvidence within remaining budget
+    svc.clearCaches();
+    const normalPack = await svc.buildProjectContext("processInvoicePayment postInvoice", {
+      maxTokens: 2000,
+      maxGraphTokens: 260,
+    });
+    assert.ok((normalPack.graphEvidence || []).length >= 1);
+    assert.ok(normalPack.tokenBreakdown.graphEvidenceTokens <= 260);
+    assert.ok(normalPack.tokenBreakdown.totalEstimatedTokens <= 2000);
+    assert.deepEqual(
+      normalPack.relevantFiles.map((f) => f.relativePath),
+      defPack.relevantFiles.map((f) => f.relativePath)
+    );
+  } finally {
+    delete process.env.CODETRAXIS_EXP_TWO_LAYER_GRAPH;
+    delete process.env.CODETRAXIS_EXP_HUB_POLICY;
+    await controller.shutdown();
+    rmSafe(tmp);
+  }
+}
+
 (async () => {
   await testUnitsSearchAndContextAssembly();
   console.log("PASS testUnitsSearchAndContextAssembly");
   await testIncrementalKnowledgeInvalidation();
   console.log("PASS testIncrementalKnowledgeInvalidation");
+  await testTwoLayerAdaptiveBudgetAndHubPolicy();
+  console.log("PASS testTwoLayerAdaptiveBudgetAndHubPolicy");
   console.log("ALL Phase 7 AI Knowledge Layer tests PASSED");
 })().catch((err) => {
   console.error("FAIL:", err);

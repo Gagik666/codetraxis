@@ -352,6 +352,9 @@ function sanitizeContextPack(rawPack: Record<string, unknown>) {
     relevantFiles?: DerivedRelevantFile[];
     units?: Array<Record<string, unknown>>;
     relationships?: Array<Record<string, unknown>>;
+    graphEvidence?: Array<Record<string, unknown>>;
+    graphEvidenceDroppedCounts?: Record<string, number>;
+    tokenBreakdown?: Record<string, unknown>;
     excerpts?: Array<Record<string, unknown>>;
     citations?: Array<Record<string, unknown>>;
     omittedItems?: Array<Record<string, unknown>>;
@@ -431,6 +434,11 @@ function sanitizeContextPack(rawPack: Record<string, unknown>) {
     redactionSummary: pack.redactionSummary,
     cacheHit: pack.cacheHit,
     durationMs: pack.durationMs,
+    ...(pack.graphEvidence !== undefined ? { graphEvidence: pack.graphEvidence } : {}),
+    ...(pack.graphEvidenceDroppedCounts !== undefined
+      ? { graphEvidenceDroppedCounts: pack.graphEvidenceDroppedCounts }
+      : {}),
+    ...(pack.tokenBreakdown !== undefined ? { tokenBreakdown: pack.tokenBreakdown } : {}),
   };
 }
 

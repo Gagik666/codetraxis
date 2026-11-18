@@ -46,6 +46,9 @@ export type RelevanceReason =
   | "ambiguous"
   | "non_exported_downweight"
   | "low_value_kind_downweight"
+  | "test_file_demoted"
+  | "symbol_ref_neighbor"
+  | "symbol_ref_caller"
   | `specificity:${string}`;
 
 export interface TokenCounter {
@@ -118,6 +121,12 @@ export interface KnowledgeSearchResult {
   candidates: KnowledgeSearchCandidate[];
   cacheHit: boolean;
   durationMs: number;
+  candidateFilesBeforeWindow?: number;
+  candidateFilesAfterWindow?: number;
+  inMemoryRefRelationships?: ContextRelationshipEntry[];
+  graphEvidence?: GraphEvidenceEntry[];
+  graphEvidenceDroppedCounts?: Record<string, number>;
+  tokenBreakdown?: ContextTokenBreakdown;
 }
 
 export interface ContextBudgetOptions {
@@ -130,6 +139,7 @@ export interface ContextBudgetOptions {
   maxDocExcerpts?: number;
   maxGraphDepth?: number;
   maxGraphEdges?: number;
+  maxGraphTokens?: number;
   maxBytesRead?: number;
   allowStaleFallback?: boolean;
   unitTypes?: KnowledgeUnitType[];
@@ -145,6 +155,7 @@ export interface ResolvedContextBudget {
   maxDocExcerpts: number;
   maxGraphDepth: number;
   maxGraphEdges: number;
+  maxGraphTokens: number;
   maxBytesRead: number;
   allowStaleFallback: boolean;
 }
@@ -169,7 +180,13 @@ export interface ContextRelationshipEntry {
   edgeId: string;
   fromNodeId: string;
   toNodeId: string | null;
-  edgeType: GraphEdgeType;
+  edgeType:
+    | GraphEdgeType
+    | "calls_symbol"
+    | "references_symbol"
+    | "binds_handler"
+    | "renders_component"
+    | "dispatches_thunk";
   sourceRecordId: string | null;
   sourceSpecifier: string | null;
   resolutionStatus: string | null;
@@ -214,6 +231,36 @@ export interface OmittedContextItem {
   reason: string;
 }
 
+export interface GraphEvidenceEntry {
+  evidenceId: string;
+  sourceFile: string;
+  lineRange: { startLine: number; endLine: number };
+  fromSymbol: string | null;
+  targetFile: string;
+  targetSymbol: string;
+  targetSymbolId: string;
+  edgeType:
+    | "calls_symbol"
+    | "references_symbol"
+    | "binds_handler"
+    | "renders_component"
+    | "dispatches_thunk";
+  resolutionReason: string;
+  confidence: number;
+  hop: number;
+  targetInDegree: number;
+  relevanceScore: number;
+  selectionReason: string;
+  estimatedTokens: number;
+}
+
+export interface ContextTokenBreakdown {
+  sourceTokens: number;
+  graphEvidenceTokens: number;
+  relationshipTokens: number;
+  totalEstimatedTokens: number;
+}
+
 export interface ContextPack {
   schemaVersion: number;
   projectId: string;
@@ -248,4 +295,10 @@ export interface ContextPack {
   };
   cacheHit: boolean;
   durationMs: number;
+  candidateFilesBeforeWindow?: number;
+  candidateFilesAfterWindow?: number;
+  inMemoryRefRelationships?: ContextRelationshipEntry[];
+  graphEvidence?: GraphEvidenceEntry[];
+  graphEvidenceDroppedCounts?: Record<string, number>;
+  tokenBreakdown?: ContextTokenBreakdown;
 }

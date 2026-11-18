@@ -54,9 +54,23 @@ export async function runContextCommand({ subcommand, restArgs, conn, projectId,
     }));
 
   const dependencies = Array.isArray(pack.relationships) ? pack.relationships : [];
+  const rawGraphEvidence = Array.isArray(pack.graphEvidence) ? pack.graphEvidence : null;
   const rawExcerpts = Array.isArray(pack.excerpts) ? pack.excerpts : [];
   const emittedSymbols = compact ? relevantSymbols.slice(0, 12) : relevantSymbols;
   const emittedExcerpts = compact ? rawExcerpts.slice(0, 4) : rawExcerpts;
+  const emittedGraphEvidence = rawGraphEvidence
+    ? (compact ? rawGraphEvidence.slice(0, 10) : rawGraphEvidence).map((g) => ({
+        sourceFile: g.sourceFile,
+        lineRange: g.lineRange,
+        fromSymbol: g.fromSymbol,
+        targetFile: g.targetFile,
+        targetSymbol: g.targetSymbol,
+        edgeType: g.edgeType,
+        resolutionReason: g.resolutionReason,
+        confidence: g.confidence,
+        ...(compact ? {} : { targetSymbolId: g.targetSymbolId, hop: g.hop, selectionReason: g.selectionReason }),
+      }))
+    : null;
   const rawRelevantFiles = Array.isArray(pack.relevantFiles)
     ? pack.relevantFiles.slice(0, MAX_RELEVANT_FILES)
     : [];
@@ -75,6 +89,7 @@ export async function runContextCommand({ subcommand, restArgs, conn, projectId,
         relevantFiles,
         relevantSymbols: emittedSymbols.map(({ fileId: _fileId, ...rest }) => rest),
         graphRelationships: compact ? dependencies.slice(0, 10) : dependencies,
+        ...(emittedGraphEvidence !== null ? { graphEvidence: emittedGraphEvidence } : {}),
         excerpts: emittedExcerpts,
         ...(explain ? { citations: pack.citations ?? [] } : {}),
         ...(compact
@@ -95,6 +110,8 @@ export async function runContextCommand({ subcommand, restArgs, conn, projectId,
         stale: Boolean(project.stale),
         tokenBudget: pack.tokenBudget ?? maxTokens,
         estimatedTokens: pack.estimatedTokenCount ?? null,
+        ...(pack.tokenBreakdown ? { tokenBreakdown: pack.tokenBreakdown } : {}),
+        ...(pack.graphEvidenceDroppedCounts ? { graphEvidenceDroppedCounts: pack.graphEvidenceDroppedCounts } : {}),
         cacheHit: pack.cacheHit ?? null,
       },
     },
