@@ -241,9 +241,7 @@ async function testUnifiedCliAndRuntimeCapture() {
       "b1 must derive declaring file src/auth/tokenService.ts from relevantSymbols"
     );
 
-    const { deriveRelevantFiles, MAX_RELEVANT_FILES } = await import(
-      pathToFileURL(path.resolve(__dirname, "../codetraxisAgent/ai/cli/commands/context.mjs")).href
-    );
+    const { deriveRelevantFiles, MAX_RELEVANT_FILES } = require("../server/dist/skills");
     const syntheticDerived = deriveRelevantFiles(
       [],
       Array.from({ length: 10 }, (_, idx) => ({

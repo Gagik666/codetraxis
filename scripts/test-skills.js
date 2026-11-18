@@ -699,6 +699,32 @@ async function testLocalApiSecurityCliAndIntegration() {
     assert.ok(cliContext.data.context.citations.length > 0);
     assert.ok(!JSON.stringify(cliContext).includes("super_secret_env_999"));
 
+    // API-level check: POST /context returns server-derived ContextPack.relevantFiles even when unitTypes=["symbol"]
+    const apiSymCtxRes = await fetch(`${baseUrl}/context`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        projectId,
+        query: "verifyToken",
+        unitTypes: ["symbol"],
+        maxTokens: 2000,
+      }),
+    });
+    assert.equal(apiSymCtxRes.status, 200);
+    const apiSymCtxBody = await apiSymCtxRes.json();
+    assert.ok(
+      Array.isArray(apiSymCtxBody.contextPack.relevantFiles) &&
+        apiSymCtxBody.contextPack.relevantFiles.length > 0 &&
+        apiSymCtxBody.contextPack.relevantFiles.length <= 8,
+      "Local API ContextPack must expose server-derived relevantFiles (1..8)"
+    );
+    assert.ok(
+      apiSymCtxBody.contextPack.relevantFiles.some((f) => f.relativePath === "src/auth/tokenService.ts")
+    );
+
     // Copied Skill with mismatched projectId must fail strictly!
     const badBinding = await runQueryCli(queryScript, ["status", "--project-id", "other_project_999"], cliEnv);
     assert.equal(badBinding.status, 5);
