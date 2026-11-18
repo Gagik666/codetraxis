@@ -657,6 +657,11 @@ export interface SymbolPageOptions {
   offset?: number;
 }
 
+export interface SymbolNameFrequencyRecord {
+  nameLower: string;
+  distinctFileCount: number;
+}
+
 export type DependencyKind =
   | "static_import"
   | "side_effect_import"
@@ -1186,6 +1191,10 @@ interface NativeBinding {
     projectRoot: string,
     options: SymbolSearchOptions
   ): Promise<StoredSymbolRecord[]>;
+  getSymbolNameFileFrequencies(
+    projectRoot: string,
+    namesLower: string[]
+  ): Promise<SymbolNameFrequencyRecord[]>;
   listSymbolsByKind(
     projectRoot: string,
     options: SymbolKindQueryOptions
@@ -1904,6 +1913,13 @@ export async function findSymbolsByName(
   options: SymbolSearchOptions
 ): Promise<StoredSymbolRecord[]> {
   return requireStorageBinding().findSymbolsByName(projectRoot, options);
+}
+
+export async function getSymbolNameFileFrequencies(
+  projectRoot: string,
+  namesLower: string[]
+): Promise<SymbolNameFrequencyRecord[]> {
+  return requireStorageBinding().getSymbolNameFileFrequencies(projectRoot, namesLower);
 }
 
 export async function listSymbolsByKind(

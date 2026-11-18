@@ -5,6 +5,7 @@ import {
   getGraphNode,
   getGraphNodeByEntity,
   getStorageStats,
+  getSymbolNameFileFrequencies,
   getSymbolsInFile,
   getFilesRelatedToSymbol,
   getFileByPath,
@@ -68,6 +69,88 @@ const ANCHOR_FILE_SCORE = 300;
 const ANCHOR_SYMBOL_SCORE = 310;
 const ANCHOR_AMBIGUOUS_SYMBOL_SCORE = 260;
 const ANCHOR_DECLARING_FILE_SCORE = 240;
+
+// Fixed data-driven specificity constants for Commit b3 (locked prior to eval):
+// - Bounded candidate batch for symbol DF lookup (max 200 unique names).
+// - Smooth IDF over distinct file counts (unscaled when df <= 2, clamped to [0.25, 1.0]).
+// - Existing index signal multipliers (no word list):
+//   * non-exported symbol: 0.72
+//   * low-value structural kinds (parameter, property, enum_member): 0.55
+//   * type-only declarations (interface, type_alias): 0.85
+//   * value variables/constants (non-component/hook): 0.90
+//   * semanticRole component/custom_hook boost: 1.10
+const MAX_SYMBOL_DF_QUERY_NAMES = 200;
+const IDF_UNSCALED_DF_THRESHOLD = 2;
+const IDF_FLOOR = 0.25;
+const IDF_CEILING = 1.0;
+const NON_EXPORTED_MULTIPLIER = 0.72;
+const LOW_VALUE_KIND_MULTIPLIER = 0.55;
+const TYPE_DECL_KIND_MULTIPLIER = 0.85;
+const VARIABLE_KIND_MULTIPLIER = 0.9;
+const SEMANTIC_ROLE_BOOST_MULTIPLIER = 1.1;
+const MIN_COMBINED_SPECIFICITY_FACTOR = 0.15;
+const MAX_COMBINED_SPECIFICITY_FACTOR = 1.1;
+
+function clampFloat(n: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, n));
+}
+
+function applySymbolSpecificityWeighting(
+  cand: KnowledgeSearchCandidate,
+  dfFiles: number,
+  totalProjectFiles: number
+): KnowledgeSearchCandidate {
+  if (cand.unit.unitType !== "symbol" || cand.isAnchor) {
+    return cand;
+  }
+  const meta = safeJsonParse(cand.unit.metadataJson);
+  const nFiles = Math.max(2, totalProjectFiles);
+
+  let idfFactor = 1.0;
+  if (dfFiles > IDF_UNSCALED_DF_THRESHOLD) {
+    const denom = Math.log((nFiles + 1) / 2);
+    const rawIdf = denom > 0 ? Math.log((nFiles + 1) / (dfFiles + 1)) / denom : 1.0;
+    idfFactor = clampFloat(rawIdf, IDF_FLOOR, IDF_CEILING);
+  }
+
+  const isExported = Boolean(meta.isExported);
+  const exportMultiplier = isExported ? 1.0 : NON_EXPORTED_MULTIPLIER;
+
+  const semanticRole = typeof meta.semanticRole === "string" ? meta.semanticRole : "";
+  const kind = typeof meta.kind === "string" ? meta.kind : "";
+  let kindMultiplier = 1.0;
+  let kindReason: RelevanceReason | null = null;
+  if (semanticRole === "component" || semanticRole === "custom_hook") {
+    kindMultiplier = SEMANTIC_ROLE_BOOST_MULTIPLIER;
+    kindReason = "semantic_role_boost";
+  } else if (kind === "parameter" || kind === "property" || kind === "enum_member") {
+    kindMultiplier = LOW_VALUE_KIND_MULTIPLIER;
+    kindReason = "low_value_kind_downweight";
+  } else if (kind === "interface" || kind === "type_alias") {
+    kindMultiplier = TYPE_DECL_KIND_MULTIPLIER;
+  } else if (kind === "variable" || kind === "constant") {
+    kindMultiplier = VARIABLE_KIND_MULTIPLIER;
+  }
+
+  const combinedFactor = Number(
+    clampFloat(
+      idfFactor * exportMultiplier * kindMultiplier,
+      MIN_COMBINED_SPECIFICITY_FACTOR,
+      MAX_COMBINED_SPECIFICITY_FACTOR
+    ).toFixed(2)
+  );
+
+  const reasons = new Set<RelevanceReason>(cand.relevanceReasons);
+  reasons.add(`specificity:${combinedFactor.toFixed(2)}`);
+  if (!isExported) reasons.add("non_exported_downweight");
+  if (kindReason) reasons.add(kindReason);
+
+  return {
+    ...cand,
+    relevanceScore: Number((cand.relevanceScore * combinedFactor).toFixed(2)),
+    relevanceReasons: Array.from(reasons),
+  };
+}
 
 function clamp(n: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, Math.trunc(n)));
@@ -260,6 +343,7 @@ export class ProjectKnowledgeService {
   private readonly unitCache = new BoundedLruCache<StoredKnowledgeUnitRecord>(512, 2 * 1024 * 1024);
   private readonly searchCache = new BoundedLruCache<KnowledgeSearchResult>(128, 2 * 1024 * 1024);
   private readonly contextPackCache = new BoundedLruCache<ContextPack>(64, 4 * 1024 * 1024);
+  private readonly symbolDfCache = new BoundedLruCache<number>(4096, 512 * 1024);
 
   constructor(
     private readonly projectRoot: string,
@@ -270,6 +354,7 @@ export class ProjectKnowledgeService {
     this.unitCache.clear();
     this.searchCache.clear();
     this.contextPackCache.clear();
+    this.symbolDfCache.clear();
   }
 
   public getCacheStats() {
@@ -277,6 +362,7 @@ export class ProjectKnowledgeService {
       units: this.unitCache.stats(),
       searches: this.searchCache.stats(),
       contextPacks: this.contextPackCache.stats(),
+      symbolDf: this.symbolDfCache.stats(),
     };
   }
 
@@ -285,9 +371,11 @@ export class ProjectKnowledgeService {
     revisionKey: string;
     projectIndexRevision: number;
     graphRevision: number;
+    totalFileCount: number;
     storage: StageStorageFacade;
   }> {
     const stats = await getStorageStats(this.projectRoot);
+    const totalFileCount = Math.max(1, stats.fileCount);
     let projectIndexRevision = 0;
     let graphRevision = 0;
 
@@ -302,6 +390,7 @@ export class ProjectKnowledgeService {
           revisionKey: `${stats.schemaVersion}:${stats.fileCount}:${stats.symbolCount}:${stats.dependencyCount}:${stats.graphTrackedFileCount}:${stats.knowledgeUnitCount}:${projectIndexRevision}:${graphRevision}`,
           projectIndexRevision,
           graphRevision,
+          totalFileCount,
           storage: facade,
         };
       } catch {
@@ -325,12 +414,14 @@ export class ProjectKnowledgeService {
       revisionKey: `${stats.schemaVersion}:${stats.fileCount}:${stats.symbolCount}:${stats.dependencyCount}:${stats.graphTrackedFileCount}:${stats.knowledgeUnitCount}:${projectIndexRevision}:${graphRevision}`,
       projectIndexRevision,
       graphRevision,
+      totalFileCount,
       storage: facade,
     };
   }
 
   public async getKnowledgeUnit(unitId: string): Promise<StoredKnowledgeUnitRecord | null> {
-    const { projectId, revisionKey } = await this.getStorageFacade();
+    const { projectId, revisionKey, projectIndexRevision, totalFileCount } =
+      await this.getStorageFacade();
     const cacheKey = `${projectId}:${revisionKey}:${unitId}`;
     const cached = this.unitCache.get(cacheKey);
     if (cached) return cached;
@@ -352,7 +443,8 @@ export class ProjectKnowledgeService {
     const includeGraphExpansion = options.includeGraphExpansion ?? true;
     const maxGraphDepth = clamp(options.maxGraphDepth ?? 1, 0, 2);
 
-    const { projectId, revisionKey } = await this.getStorageFacade();
+    const { projectId, revisionKey, projectIndexRevision, totalFileCount } =
+      await this.getStorageFacade();
     const kStats = await getKnowledgeIndexStats(this.projectRoot);
     const cacheKey = JSON.stringify({
       projectId,
@@ -411,9 +503,46 @@ export class ProjectKnowledgeService {
       }
     };
 
+    // Batched symbol distinct-file frequency lookup (1 query max per request, cached per index revision)
+    const dfByLowerName = new Map<string, number>();
+    const missingSymbolNames: string[] = [];
+    for (const h of rawHits) {
+      if (h.unit.unitType !== "symbol") continue;
+      const lower = h.unit.title.trim().toLowerCase();
+      if (!lower || dfByLowerName.has(lower)) continue;
+      const dfCacheKey = `${projectId}:${projectIndexRevision}:${lower}`;
+      const cachedDf = this.symbolDfCache.get(dfCacheKey);
+      if (cachedDf !== undefined) {
+        dfByLowerName.set(lower, cachedDf);
+      } else {
+        dfByLowerName.set(lower, 1);
+        if (missingSymbolNames.length < MAX_SYMBOL_DF_QUERY_NAMES) {
+          missingSymbolNames.push(lower);
+        }
+      }
+    }
+
+    if (missingSymbolNames.length > 0) {
+      const freqRows = await getSymbolNameFileFrequencies(this.projectRoot, missingSymbolNames);
+      const fetched = new Map<string, number>();
+      for (const row of freqRows) {
+        fetched.set(row.nameLower, row.distinctFileCount);
+      }
+      for (const nameLower of missingSymbolNames) {
+        const dfVal = fetched.get(nameLower) ?? 1;
+        dfByLowerName.set(nameLower, dfVal);
+        this.symbolDfCache.set(`${projectId}:${projectIndexRevision}:${nameLower}`, dfVal, 64);
+      }
+    }
+
     for (const h of rawHits) {
       if (options.signal?.aborted) break;
-      const scored = scoreUnitCandidate(h, exactTerms, norm.meaningfulTokens);
+      let scored = scoreUnitCandidate(h, exactTerms, norm.meaningfulTokens);
+      if (scored.unit.unitType === "symbol") {
+        const lower = scored.unit.title.trim().toLowerCase();
+        const df = dfByLowerName.get(lower) ?? 1;
+        scored = applySymbolSpecificityWeighting(scored, df, totalFileCount);
+      }
       addOrMergeCandidate(scored);
     }
 
@@ -473,17 +602,27 @@ export class ProjectKnowledgeService {
           const { bonus, reason } = classifyEdgeExpansionScore(edge, isOutgoing);
           const meta = safeJsonParse(peerUnit.metadataJson);
           const kw = kindPriorityWeight(peerUnit, meta);
-          const cand: KnowledgeSearchCandidate = {
-            unit: peerUnit,
-            relevanceScore: Number((bonus + kw + anchor.relevanceScore * 0.15).toFixed(2)),
-            relevanceReasons: [reason],
-            scoreBreakdown: {
-              exactScore: 0,
-              lexicalScore: 0,
-              structuralScore: Number(bonus.toFixed(2)),
-              kindWeight: kw,
+          const cand: KnowledgeSearchCandidate = applySymbolSpecificityWeighting(
+            {
+              unit: peerUnit,
+              relevanceScore: Number((bonus + kw + anchor.relevanceScore * 0.15).toFixed(2)),
+              relevanceReasons: [reason],
+              scoreBreakdown: {
+                exactScore: 0,
+                lexicalScore: 0,
+                structuralScore: Number(bonus.toFixed(2)),
+                kindWeight: kw,
+              },
             },
-          };
+            peerUnit.unitType === "symbol"
+              ? dfByLowerName.get(peerUnit.title.trim().toLowerCase()) ??
+                  this.symbolDfCache.get(
+                    `${projectId}:${projectIndexRevision}:${peerUnit.title.trim().toLowerCase()}`
+                  ) ??
+                  1
+              : 1,
+            totalFileCount
+          );
           addOrMergeCandidate(cand);
         }
       }

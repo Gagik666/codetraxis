@@ -954,12 +954,124 @@ async function testFocusAnchorsBehavior() {
   }
 }
 
+async function testSpecificityWeightingBehavior() {
+  const tmp = makeTempDir("b3-specificity");
+  const dataDir = path.join(tmp, "data");
+  const runtimeDir = path.join(tmp, "runtime");
+  const projectRoot = path.join(tmp, "project");
+
+  for (let i = 1; i <= 8; i++) {
+    writeFileSyncEnsure(
+      path.join(projectRoot, `src/common/mod${i}.ts`),
+      `export function sharedHelper(val: number): number {\n  const localVal = val + ${i};\n  return localVal;\n}\n`
+    );
+  }
+  writeFileSyncEnsure(
+    path.join(projectRoot, "src/auth/tokenIssuer.ts"),
+    [
+      "export function issueAuthToken(userId: string): string {",
+      "  return `tok:${userId}`;",
+      "}",
+      "function localScratchHelper(argItem: string): string {",
+      "  return argItem.trim();",
+      "}",
+      "export const unusedRef = localScratchHelper;",
+      "",
+    ].join("\n")
+  );
+
+  const lifecycle = new ProjectLifecycleController();
+  const managed = await lifecycle.openProject(projectRoot, undefined, { dataDir });
+  await managed.startupPromise;
+  const status = await waitForProjectIndexed(lifecycle, projectRoot);
+  const projectId = status.projectId;
+
+  const app = express();
+  const httpServer = http.createServer(app);
+  await new Promise((resolve) => httpServer.listen(0, "127.0.0.1", resolve));
+  const port = httpServer.address().port;
+
+  const securityConfig = initializeLocalApiSecurity({
+    port,
+    writeRuntimeFile: true,
+    runtimeDir,
+    projectIds: [projectId],
+    rateLimitWindowMs: 10_000,
+    rateLimitMaxRequests: 100,
+  });
+  const skillsHandle = createSkillsHttpRouter({ lifecycle, securityConfig });
+  app.use(LOCAL_API_PREFIX, skillsHandle.router);
+  const baseUrl = `http://127.0.0.1:${port}${LOCAL_API_PREFIX}`;
+  const headers = {
+    Authorization: `Bearer ${securityConfig.token}`,
+    "Content-Type": "application/json",
+  };
+
+  try {
+    // 1. Rare symbol (df=1) must rank above high-DF generic symbol (df=8) and both record specificity factor in relevanceReasons
+    const sRes = await fetch(`${baseUrl}/search`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        projectId,
+        query: "issueAuthToken sharedHelper",
+        unitTypes: ["symbol"],
+        limit: 15,
+      }),
+    });
+    assert.equal(sRes.status, 200);
+    const sBody = await sRes.json();
+    const rareCand = sBody.candidates.find((c) => c.title === "issueAuthToken");
+    const commonCand = sBody.candidates.find((c) => c.title === "sharedHelper");
+    assert.ok(rareCand, "Expected rare symbol issueAuthToken in candidates");
+    assert.ok(commonCand, "Expected common symbol sharedHelper in candidates");
+    assert.ok(
+      rareCand.relevanceScore > commonCand.relevanceScore,
+      `Expected df=1 rare symbol (${rareCand.relevanceScore}) to outrank df=8 common symbol (${commonCand.relevanceScore})`
+    );
+    const rareSpec = rareCand.relevanceReasons.find((r) => String(r).startsWith("specificity:"));
+    const commonSpec = commonCand.relevanceReasons.find((r) => String(r).startsWith("specificity:"));
+    assert.equal(rareSpec, "specificity:1.00");
+    assert.ok(commonSpec && Number(commonSpec.split(":")[1]) < 0.9, `Expected common symbol specificity < 0.9, got ${commonSpec}`);
+
+    // 2. Non-exported symbol downweight recorded in relevanceReasons + symbolDf cache populated
+    const nonExpRes = await fetch(`${baseUrl}/search`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        projectId,
+        query: "localScratchHelper",
+        unitTypes: ["symbol"],
+        limit: 10,
+      }),
+    });
+    assert.equal(nonExpRes.status, 200);
+    const nonExpBody = await nonExpRes.json();
+    const localCand = nonExpBody.candidates.find((c) => c.title === "localScratchHelper");
+    assert.ok(localCand, "Expected non-exported symbol localScratchHelper");
+    assert.ok(localCand.relevanceReasons.includes("non_exported_downweight"));
+    assert.ok(localCand.relevanceReasons.some((r) => String(r).startsWith("specificity:")));
+
+    const svcStats = lifecycle.getKnowledgeService(projectRoot).getCacheStats();
+    assert.ok(svcStats.symbolDf.entries > 0, "Expected per-revision symbolDf cache to be populated");
+
+    console.log("[PASS] Data-driven symbol IDF & index-signal specificity weighting + revision cache");
+  } finally {
+    await skillsHandle.close();
+    await managed.close().catch(() => {});
+    await lifecycle.shutdown().catch(() => {});
+    await new Promise((resolve) => httpServer.close(resolve));
+    rmSafe(tmp);
+  }
+}
+
 async function main() {
   console.log("=== Phase 8R CodeTraxis Agent Skills & Local API Test Suite ===");
   await testSkillFormatGenerationAndInstallation();
   await testLocalApiSecurityCliAndIntegration();
   await testExpiredServerCredential();
   await testFocusAnchorsBehavior();
+  await testSpecificityWeightingBehavior();
   console.log("=== ALL PHASE 8R SKILLS & LOCAL API TESTS PASSED ===");
 }
 

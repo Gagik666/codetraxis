@@ -19,7 +19,8 @@ pub use storage::{
     get_dependency_config_state, get_dependency_counts, get_exports_by_file_id, get_file_by_path,
     get_file_dependencies, get_file_dependents, get_files_by_directory, get_files_by_extension,
     get_files_by_paths, get_imports_by_file_id, get_parent_symbol, get_parse_results_by_file_ids,
-    get_stage_state, get_storage_stats, get_symbol_by_id, get_symbols_by_file_id,
+    get_stage_state, get_storage_stats, get_symbol_by_id, get_symbol_name_file_frequencies,
+    get_symbols_by_file_id,
     list_classifications, list_dependencies_by_status, list_dependency_candidates_cursor,
     list_exported_symbols, list_files_cursor, list_parse_candidates_cursor, list_parse_results,
     list_stage_states, list_symbol_candidates_cursor, list_symbols_by_kind, open_project_storage,
@@ -38,7 +39,8 @@ pub use storage::{
     StoredAstArtifactRecord, StoredClassificationRecord, StoredDependencyRecord, StoredFileRecord,
     StoredModuleExportRecord, StoredModuleImportRecord, StoredParseResultRecord,
     StoredSymbolRecord, SymbolCandidateCursorOptions, SymbolCandidateRecord,
-    SymbolKindQueryOptions, SymbolPageOptions, SymbolRecordInput, SymbolSearchOptions,
+    SymbolKindQueryOptions, SymbolNameFrequencyRecord, SymbolPageOptions, SymbolRecordInput,
+    SymbolSearchOptions,
 };
 pub use watcher::{start_project_watcher, NativeWatcher, WatchEvent, WatchOptions, WatcherError};
 

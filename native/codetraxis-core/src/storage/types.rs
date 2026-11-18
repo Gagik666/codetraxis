@@ -775,6 +775,13 @@ pub struct SymbolPageOptions {
 }
 
 #[napi(object)]
+#[derive(Clone, Debug, PartialEq)]
+pub struct SymbolNameFrequencyRecord {
+    pub name_lower: String,
+    pub distinct_file_count: u32,
+}
+
+#[napi(object)]
 #[derive(Clone, Debug, Default)]
 pub struct DependencyCandidateCursorOptions {
     pub after_file_id: Option<i64>,

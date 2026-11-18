@@ -37,8 +37,8 @@ pub use types::{
     StorageStats, StorageVerificationResult, StoredAstArtifactRecord, StoredClassificationRecord,
     StoredDependencyRecord, StoredFileRecord, StoredKnowledgeUnitRecord, StoredModuleExportRecord,
     StoredModuleImportRecord, StoredParseResultRecord, StoredSymbolRecord,
-    SymbolCandidateCursorOptions, SymbolCandidateRecord, SymbolKindQueryOptions, SymbolPageOptions,
-    SymbolRecordInput, SymbolSearchOptions,
+    SymbolCandidateCursorOptions, SymbolCandidateRecord, SymbolKindQueryOptions,
+    SymbolNameFrequencyRecord, SymbolPageOptions, SymbolRecordInput, SymbolSearchOptions,
 };
 
 use knowledge_repository::{
@@ -94,7 +94,8 @@ use stage_repository::{
 use symbol_repository::{
     delete_symbols_by_file_ids_internal, find_symbols_by_name_internal, get_child_symbols_internal,
     get_exports_by_file_id_internal, get_imports_by_file_id_internal, get_parent_symbol_internal,
-    get_symbol_by_id_internal, get_symbols_by_file_id_internal, list_exported_symbols_internal,
+    get_symbol_by_id_internal, get_symbol_name_file_frequencies_internal,
+    get_symbols_by_file_id_internal, list_exported_symbols_internal,
     list_symbol_candidates_cursor_internal, list_symbols_by_kind_internal,
     replace_file_symbols_batch_internal,
 };
@@ -1210,6 +1211,36 @@ pub fn find_symbols_by_name(
     AsyncTask::new(FindSymbolsByNameTask {
         project_root,
         options,
+    })
+}
+
+pub struct GetSymbolNameFileFrequenciesTask {
+    project_root: String,
+    names_lower: Vec<String>,
+}
+
+impl Task for GetSymbolNameFileFrequenciesTask {
+    type Output = Vec<SymbolNameFrequencyRecord>;
+    type JsValue = Vec<SymbolNameFrequencyRecord>;
+
+    fn compute(&mut self) -> NapiResult<Self::Output> {
+        let inst = get_open_instance(&self.project_root)?;
+        get_symbol_name_file_frequencies_internal(&inst, &self.names_lower).map_err(Into::into)
+    }
+
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> NapiResult<Self::JsValue> {
+        Ok(output)
+    }
+}
+
+#[napi]
+pub fn get_symbol_name_file_frequencies(
+    project_root: String,
+    names_lower: Vec<String>,
+) -> AsyncTask<GetSymbolNameFileFrequenciesTask> {
+    AsyncTask::new(GetSymbolNameFileFrequenciesTask {
+        project_root,
+        names_lower,
     })
 }
 
@@ -4641,5 +4672,23 @@ mod tests {
                 );
             }
         }
+
+        // Batched symbol name file frequency query uses idx_symbols_name_lower cleanly
+        let freqs = get_symbol_name_file_frequencies_internal(
+            &inst,
+            &[
+                "postLogin".to_string(),
+                "logintemp00".to_string(),
+                "nonexistent".to_string(),
+            ],
+        )
+        .unwrap();
+        let freq_map: std::collections::HashMap<String, u32> = freqs
+            .into_iter()
+            .map(|r| (r.name_lower, r.distinct_file_count))
+            .collect();
+        assert_eq!(freq_map.get("postlogin").copied(), Some(1));
+        assert_eq!(freq_map.get("logintemp00").copied(), Some(1));
+        assert_eq!(freq_map.get("nonexistent").copied(), None);
     }
 }

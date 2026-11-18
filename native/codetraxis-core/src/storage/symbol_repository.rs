@@ -1,16 +1,16 @@
 use std::collections::HashSet;
 use std::time::Instant;
 
-use rusqlite::{params, Connection, OptionalExtension, Row, TransactionBehavior};
+use rusqlite::{params, params_from_iter, Connection, OptionalExtension, Row, TransactionBehavior};
 
 use crate::storage::connection_manager::{now_unix_ms, ProjectStorageInstance};
 use crate::storage::errors::StorageError;
 use crate::storage::types::{
     BatchDeleteResult, BatchUpsertResult, ExportedSymbolQueryOptions, FileSymbolBundleInput,
     StoredModuleExportRecord, StoredModuleImportRecord, StoredSymbolRecord,
-    SymbolCandidateCursorOptions, SymbolCandidateRecord, SymbolKindQueryOptions, SymbolPageOptions,
-    SymbolSearchOptions, DEFAULT_LIST_LIMIT, MAX_CURSOR_LIMIT, MAX_LIST_LIMIT,
-    MAX_SYMBOLS_PER_BATCH, MAX_SYMBOL_BATCH_FILES,
+    SymbolCandidateCursorOptions, SymbolCandidateRecord, SymbolKindQueryOptions,
+    SymbolNameFrequencyRecord, SymbolPageOptions, SymbolSearchOptions, DEFAULT_LIST_LIMIT,
+    MAX_CURSOR_LIMIT, MAX_LIST_LIMIT, MAX_SYMBOLS_PER_BATCH, MAX_SYMBOL_BATCH_FILES,
 };
 
 const SELECT_SYMBOL_COLUMNS: &str =
@@ -1203,6 +1203,59 @@ pub fn get_exports_by_file_id_internal(
     );
     let mut stmt = conn.prepare_cached(&sql)?;
     let rows = stmt.query_map(params![file_id, limit, offset], map_export_row)?;
+    let mut out = Vec::new();
+    for r in rows {
+        out.push(r?);
+    }
+    Ok(out)
+}
+
+pub const MAX_SYMBOL_FREQUENCY_BATCH: usize = 200;
+
+pub fn get_symbol_name_file_frequencies_internal(
+    instance: &ProjectStorageInstance,
+    names_lower: &[String],
+) -> Result<Vec<SymbolNameFrequencyRecord>, StorageError> {
+    let _op = instance.begin_op()?;
+    let mut seen = HashSet::new();
+    let mut bounded_names = Vec::new();
+    for raw in names_lower {
+        let lower = raw.trim().to_lowercase();
+        if lower.is_empty() {
+            continue;
+        }
+        if seen.insert(lower.clone()) {
+            bounded_names.push(lower);
+            if bounded_names.len() >= MAX_SYMBOL_FREQUENCY_BATCH {
+                break;
+            }
+        }
+    }
+    if bounded_names.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let placeholders: Vec<String> = (1..=bounded_names.len()).map(|i| format!("?{i}")).collect();
+    let sql = format!(
+        "SELECT name_lower, COUNT(DISTINCT file_id) AS df
+         FROM symbols
+         WHERE name_lower IN ({})
+         GROUP BY name_lower",
+        placeholders.join(", ")
+    );
+
+    let lease = instance.readers.acquire()?;
+    let conn = lease.conn();
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map(params_from_iter(bounded_names.iter()), |row| {
+        let name_lower: String = row.get(0)?;
+        let df: i64 = row.get(1)?;
+        Ok(SymbolNameFrequencyRecord {
+            name_lower,
+            distinct_file_count: df.max(0) as u32,
+        })
+    })?;
+
     let mut out = Vec::new();
     for r in rows {
         out.push(r?);

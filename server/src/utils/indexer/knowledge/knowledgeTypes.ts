@@ -1,6 +1,6 @@
 import type { GraphEdgeType, KnowledgeUnitType, StoredKnowledgeUnitRecord } from "../../../native/codetraxisCore";
 
-export const KNOWLEDGE_MODEL_VERSION = 1;
+export const KNOWLEDGE_MODEL_VERSION = 2;
 export const CONTEXT_PACK_SCHEMA_VERSION = 1;
 
 export const HARD_MAX_TOKEN_BUDGET = 32_000;
@@ -42,7 +42,11 @@ export type RelevanceReason =
   | "project_overview"
   | "focus_path_anchor"
   | "focus_symbol_anchor"
-  | "ambiguous";
+  | "ambiguous"
+  | "non_exported_downweight"
+  | "low_value_kind_downweight"
+  | "semantic_role_boost"
+  | `specificity:${string}`;
 
 export interface TokenCounter {
   readonly name: string;
