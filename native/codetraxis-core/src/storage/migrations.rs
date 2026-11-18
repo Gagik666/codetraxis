@@ -4,7 +4,7 @@ use crate::storage::errors::StorageError;
 use crate::storage::schema::{
     ensure_knowledge_fts5, ensure_symbols_fts5, MIGRATE_V1_TO_V2_SQL, MIGRATE_V2_TO_V3_SQL,
     MIGRATE_V3_TO_V4_SQL, MIGRATE_V4_TO_V5_SQL, MIGRATE_V5_TO_V6_SQL, MIGRATE_V6_TO_V7_SQL,
-    MIGRATE_V7_TO_V8_SQL, MIGRATE_V8_TO_V9_SQL, SCHEMA_V1_DDL,
+    MIGRATE_V7_TO_V8_SQL, MIGRATE_V8_TO_V9_SQL, MIGRATE_V9_TO_V10_SQL, SCHEMA_V1_DDL,
 };
 use crate::storage::symbol_repository::normalize_symbol_search_fields;
 use crate::storage::types::{CURRENT_SCHEMA_VERSION, STORAGE_ENGINE_VERSION};
@@ -115,8 +115,17 @@ pub fn initialize_and_migrate(
             "INSERT INTO schema_migrations (version, description, applied_at_ms)
              VALUES (?1, ?2, ?3)",
             params![
-                CURRENT_SCHEMA_VERSION,
+                9u32,
                 "Add indexed name_lower, name_tokens, and FTS5 symbol search indexes",
+                now_ms
+            ],
+        )?;
+        tx.execute(
+            "INSERT INTO schema_migrations (version, description, applied_at_ms)
+             VALUES (?1, ?2, ?3)",
+            params![
+                CURRENT_SCHEMA_VERSION,
+                "Add persistent symbol_references and reference_index_files tables",
                 now_ms
             ],
         )?;
@@ -579,6 +588,60 @@ pub fn initialize_and_migrate(
                 params![
                     CURRENT_SCHEMA_VERSION,
                     "Add indexed name_lower, name_tokens, and FTS5 symbol search indexes",
+                    now_ms
+                ],
+            )?;
+            tx.execute(
+                "UPDATE storage_metadata
+                 SET schema_version = ?1,
+                     storage_engine_version = ?2,
+                     last_migration_at_ms = ?3,
+                     updated_at_ms = ?3
+                 WHERE id = 1",
+                params![CURRENT_SCHEMA_VERSION, STORAGE_ENGINE_VERSION, now_ms],
+            )?;
+            tx.pragma_update(None, "user_version", CURRENT_SCHEMA_VERSION)?;
+        }
+        tx.commit()?;
+        current_version = 9;
+    }
+
+    if current_version == 9 {
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        {
+            let existing_root: String = tx.query_row(
+                "SELECT canonical_root FROM storage_metadata WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )?;
+            let existing_project_id: String = tx.query_row(
+                "SELECT project_id FROM storage_metadata WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )?;
+            if existing_project_id != project_id {
+                return Err(StorageError::MetadataMismatch {
+                    field: "project_id",
+                    expected: project_id.to_string(),
+                    actual: existing_project_id,
+                });
+            }
+            if existing_root != canonical_root {
+                return Err(StorageError::MetadataMismatch {
+                    field: "canonical_root",
+                    expected: canonical_root.to_string(),
+                    actual: existing_root,
+                });
+            }
+
+            tx.execute_batch(MIGRATE_V9_TO_V10_SQL)?;
+
+            tx.execute(
+                "INSERT OR IGNORE INTO schema_migrations (version, description, applied_at_ms)
+                 VALUES (?1, ?2, ?3)",
+                params![
+                    CURRENT_SCHEMA_VERSION,
+                    "Add persistent symbol_references and reference_index_files tables",
                     now_ms
                 ],
             )?;

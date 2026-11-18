@@ -1,0 +1,992 @@
+use std::collections::HashSet;
+use std::time::Instant;
+
+use rusqlite::{params, params_from_iter, types::Value, OptionalExtension, Row, TransactionBehavior};
+
+use crate::storage::connection_manager::{now_unix_ms, ProjectStorageInstance};
+use crate::storage::errors::StorageError;
+use crate::storage::types::{
+    FileReferenceBundleInput, ReferenceBatchReplaceResult, ReferenceDeleteResult,
+    ReferenceIndexFileRecord, ReferenceQueryOptions, StoredSymbolReferenceRecord,
+    SymbolReferenceInput, DEFAULT_LIST_LIMIT, MAX_CANDIDATE_TARGETS_JSON_BYTES, MAX_LIST_LIMIT,
+    MAX_REFERENCES_PER_BATCH, MAX_REFERENCE_BATCH_FILES,
+};
+
+const SELECT_SYMREF_COLUMNS: &str =
+    "project_id, reference_id, file_id, from_symbol_id, from_symbol_name, from_symbol_line,
+     target_file_id, target_symbol_id, target_symbol_name,
+     ref_kind, resolution_status, target_resolution_kind, provenance,
+     confidence, resolution_reason, source_name, qualifier_name, callback_prop_name,
+     is_shadowed_root, candidate_count, candidate_targets_json,
+     start_offset, end_offset, line, source_parse_fingerprint, created_at_ms";
+
+const SELECT_REF_INDEX_FILE_COLUMNS: &str =
+    "file_id, project_id, parse_fingerprint, export_surface_fingerprint,
+     extractor_version, resolver_version, index_status,
+     reference_count, resolved_count, ambiguous_count, unresolved_count, indexed_at_ms";
+
+fn is_valid_ref_kind(kind: &str) -> bool {
+    matches!(
+        kind,
+        "calls_symbol"
+            | "references_symbol"
+            | "binds_handler"
+            | "renders_component"
+            | "dispatches_thunk"
+    )
+}
+
+fn is_valid_resolution_status(status: &str) -> bool {
+    matches!(status, "resolved" | "ambiguous" | "unresolved")
+}
+
+fn is_valid_target_resolution_kind(kind: &str) -> bool {
+    matches!(
+        kind,
+        "function_implementation"
+            | "local_variable"
+            | "type_signature"
+            | "inline_callback"
+            | "value_or_component"
+            | "unresolved_or_ambiguous"
+    )
+}
+
+fn is_valid_provenance(prov: &str) -> bool {
+    matches!(
+        prov,
+        "call_expr"
+            | "dispatch_call"
+            | "jsx_element"
+            | "jsx_callback"
+            | "jsx_inline_callback"
+            | "member_ref"
+            | "ident_arg"
+    )
+}
+
+fn is_valid_index_status(status: &str) -> bool {
+    matches!(status, "needs_indexing" | "indexed" | "stale" | "failed")
+}
+
+/// Noise filter for unresolved references: skip JS builtins, external imports, stdlib calls,
+/// and shadowed local variable/prop accesses while keeping inline JSX callbacks, type signatures,
+/// and broken/diagnostic unresolved references.
+pub fn should_persist_reference(item: &SymbolReferenceInput) -> bool {
+    if item.resolution_status != "unresolved" {
+        return true;
+    }
+    !matches!(
+        item.resolution_reason.as_str(),
+        "js_builtin"
+            | "external_import"
+            | "stdlib_call"
+            | "shadowed_local"
+            | "local_variable_or_prop"
+    )
+}
+
+fn map_symref_row(row: &Row<'_>) -> rusqlite::Result<StoredSymbolReferenceRecord> {
+    Ok(StoredSymbolReferenceRecord {
+        project_id: row.get(0)?,
+        reference_id: row.get(1)?,
+        file_id: row.get(2)?,
+        from_symbol_id: row.get(3)?,
+        from_symbol_name: row.get(4)?,
+        from_symbol_line: row.get(5)?,
+        target_file_id: row.get(6)?,
+        target_symbol_id: row.get(7)?,
+        target_symbol_name: row.get(8)?,
+        ref_kind: row.get(9)?,
+        resolution_status: row.get(10)?,
+        target_resolution_kind: row.get(11)?,
+        provenance: row.get(12)?,
+        confidence: row.get(13)?,
+        resolution_reason: row.get(14)?,
+        source_name: row.get(15)?,
+        qualifier_name: row.get(16)?,
+        callback_prop_name: row.get(17)?,
+        is_shadowed_root: row.get::<_, i64>(18)? != 0,
+        candidate_count: row.get(19)?,
+        candidate_targets_json: row.get(20)?,
+        start_offset: row.get(21)?,
+        end_offset: row.get(22)?,
+        line: row.get(23)?,
+        source_parse_fingerprint: row.get(24)?,
+        created_at_ms: row.get(25)?,
+    })
+}
+
+fn map_ref_index_file_row(row: &Row<'_>) -> rusqlite::Result<ReferenceIndexFileRecord> {
+    Ok(ReferenceIndexFileRecord {
+        file_id: row.get(0)?,
+        project_id: row.get(1)?,
+        parse_fingerprint: row.get(2)?,
+        export_surface_fingerprint: row.get(3)?,
+        extractor_version: row.get(4)?,
+        resolver_version: row.get(5)?,
+        index_status: row.get(6)?,
+        reference_count: row.get(7)?,
+        resolved_count: row.get(8)?,
+        ambiguous_count: row.get(9)?,
+        unresolved_count: row.get(10)?,
+        indexed_at_ms: row.get(11)?,
+    })
+}
+
+fn validate_bundle(bundle: &FileReferenceBundleInput) -> Result<(), StorageError> {
+    if bundle.file_id <= 0 {
+        return Err(StorageError::InvalidArgument(format!(
+            "file_id must be positive, got {}",
+            bundle.file_id
+        )));
+    }
+    if bundle.parse_fingerprint.trim().is_empty() {
+        return Err(StorageError::InvalidArgument(format!(
+            "parse_fingerprint cannot be empty for file_id {}",
+            bundle.file_id
+        )));
+    }
+    if let Some(status) = &bundle.index_status {
+        if !is_valid_index_status(status) {
+            return Err(StorageError::InvalidArgument(format!(
+                "Invalid reference index_status '{}' for file_id {}",
+                status, bundle.file_id
+            )));
+        }
+    }
+    for r in &bundle.references {
+        if r.reference_id.trim().is_empty() || r.source_name.is_empty() {
+            return Err(StorageError::InvalidArgument(format!(
+                "reference_id and source_name cannot be empty for file_id {}",
+                bundle.file_id
+            )));
+        }
+        if !is_valid_ref_kind(&r.ref_kind) {
+            return Err(StorageError::InvalidArgument(format!(
+                "Invalid ref_kind '{}' for reference '{}'",
+                r.ref_kind, r.reference_id
+            )));
+        }
+        if !is_valid_resolution_status(&r.resolution_status) {
+            return Err(StorageError::InvalidArgument(format!(
+                "Invalid resolution_status '{}' for reference '{}'",
+                r.resolution_status, r.reference_id
+            )));
+        }
+        if let Some(trk) = &r.target_resolution_kind {
+            if !is_valid_target_resolution_kind(trk) {
+                return Err(StorageError::InvalidArgument(format!(
+                    "Invalid target_resolution_kind '{}' for reference '{}'",
+                    trk, r.reference_id
+                )));
+            }
+        }
+        if !is_valid_provenance(&r.provenance) {
+            return Err(StorageError::InvalidArgument(format!(
+                "Invalid provenance '{}' for reference '{}'",
+                r.provenance, r.reference_id
+            )));
+        }
+        if !r.confidence.is_finite() || !(0.0..=1.0).contains(&r.confidence) {
+            return Err(StorageError::InvalidArgument(format!(
+                "confidence must be within [0.0, 1.0] for reference '{}'",
+                r.reference_id
+            )));
+        }
+        if let Some(json) = &r.candidate_targets_json {
+            if json.len() > MAX_CANDIDATE_TARGETS_JSON_BYTES {
+                return Err(StorageError::InvalidArgument(format!(
+                    "candidate_targets_json exceeds {} bytes for reference '{}'",
+                    MAX_CANDIDATE_TARGETS_JSON_BYTES, r.reference_id
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
+pub fn replace_file_references_internal(
+    instance: &ProjectStorageInstance,
+    bundle: &FileReferenceBundleInput,
+) -> Result<ReferenceBatchReplaceResult, StorageError> {
+    replace_file_references_batch_internal(instance, std::slice::from_ref(bundle))
+}
+
+pub fn replace_file_references_batch_internal(
+    instance: &ProjectStorageInstance,
+    bundles: &[FileReferenceBundleInput],
+) -> Result<ReferenceBatchReplaceResult, StorageError> {
+    let _op = instance.begin_op()?;
+    let started = Instant::now();
+    if bundles.is_empty() {
+        return Ok(ReferenceBatchReplaceResult {
+            files_processed: 0,
+            references_persisted: 0,
+            noise_skipped: 0,
+            duration_ms: 0.0,
+        });
+    }
+    if bundles.len() > MAX_REFERENCE_BATCH_FILES {
+        return Err(StorageError::InputLimitExceeded {
+            operation: "replace_file_references_batch",
+            limit: MAX_REFERENCE_BATCH_FILES,
+            actual: bundles.len(),
+        });
+    }
+    let total_refs: usize = bundles.iter().map(|b| b.references.len()).sum();
+    if total_refs > MAX_REFERENCES_PER_BATCH {
+        return Err(StorageError::InputLimitExceeded {
+            operation: "replace_file_references_batch.references",
+            limit: MAX_REFERENCES_PER_BATCH,
+            actual: total_refs,
+        });
+    }
+    for b in bundles {
+        validate_bundle(b)?;
+    }
+
+    let now_ms = now_unix_ms();
+    let mut writer_guard = instance
+        .writer
+        .lock()
+        .map_err(|_| StorageError::LockPoisoned("writer"))?;
+    let writer = writer_guard
+        .as_mut()
+        .ok_or_else(|| StorageError::StorageClosed(instance.canonical_root.clone()))?;
+    let tx = writer.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let mut files_processed: u32 = 0;
+    let mut references_persisted: u32 = 0;
+    let mut noise_skipped: u32 = 0;
+
+    {
+        let mut del_stmt = tx.prepare_cached("DELETE FROM symbol_references WHERE file_id = ?1")?;
+        let mut ins_stmt = tx.prepare_cached(
+            "INSERT OR REPLACE INTO symbol_references (
+                project_id, reference_id, file_id,
+                from_symbol_id, from_symbol_name, from_symbol_line,
+                target_file_id, target_symbol_id, target_symbol_name,
+                ref_kind, resolution_status, target_resolution_kind, provenance,
+                confidence, resolution_reason, source_name, qualifier_name, callback_prop_name,
+                is_shadowed_root, candidate_count, candidate_targets_json,
+                start_offset, end_offset, line, source_parse_fingerprint, created_at_ms
+             ) VALUES (
+                ?1, ?2, ?3,
+                ?4, ?5, ?6,
+                ?7, ?8, ?9,
+                ?10, ?11, ?12, ?13,
+                ?14, ?15, ?16, ?17, ?18,
+                ?19, ?20, ?21,
+                ?22, ?23, ?24, ?25, ?26
+             )",
+        )?;
+        let mut idx_stmt = tx.prepare_cached(
+            "INSERT INTO reference_index_files (
+                file_id, project_id, parse_fingerprint, export_surface_fingerprint,
+                extractor_version, resolver_version, index_status,
+                reference_count, resolved_count, ambiguous_count, unresolved_count, indexed_at_ms
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+             ON CONFLICT(file_id) DO UPDATE SET
+                project_id = excluded.project_id,
+                parse_fingerprint = excluded.parse_fingerprint,
+                export_surface_fingerprint = excluded.export_surface_fingerprint,
+                extractor_version = excluded.extractor_version,
+                resolver_version = excluded.resolver_version,
+                index_status = excluded.index_status,
+                reference_count = excluded.reference_count,
+                resolved_count = excluded.resolved_count,
+                ambiguous_count = excluded.ambiguous_count,
+                unresolved_count = excluded.unresolved_count,
+                indexed_at_ms = excluded.indexed_at_ms",
+        )?;
+
+        for b in bundles {
+            del_stmt.execute(params![b.file_id])?;
+
+            let mut persisted_for_file: i64 = 0;
+            let mut resolved_for_file: i64 = 0;
+            let mut ambiguous_for_file: i64 = 0;
+            let mut unresolved_for_file: i64 = 0;
+            let mut seen_ids = HashSet::with_capacity(b.references.len());
+
+            for r in &b.references {
+                if !should_persist_reference(r) {
+                    noise_skipped += 1;
+                    continue;
+                }
+                // Deduplicate identical reference_id within a single bundle idempotently
+                if !seen_ids.insert(r.reference_id.as_str()) {
+                    continue;
+                }
+                ins_stmt.execute(params![
+                    instance.project_id,
+                    r.reference_id,
+                    b.file_id,
+                    r.from_symbol_id,
+                    r.from_symbol_name,
+                    r.from_symbol_line,
+                    r.target_file_id,
+                    r.target_symbol_id,
+                    r.target_symbol_name,
+                    r.ref_kind,
+                    r.resolution_status,
+                    r.target_resolution_kind,
+                    r.provenance,
+                    r.confidence,
+                    r.resolution_reason,
+                    r.source_name,
+                    r.qualifier_name,
+                    r.callback_prop_name,
+                    if r.is_shadowed_root { 1i64 } else { 0i64 },
+                    r.candidate_count,
+                    r.candidate_targets_json,
+                    r.start_offset,
+                    r.end_offset,
+                    r.line,
+                    b.parse_fingerprint,
+                    now_ms
+                ])?;
+                persisted_for_file += 1;
+                references_persisted += 1;
+                match r.resolution_status.as_str() {
+                    "resolved" => resolved_for_file += 1,
+                    "ambiguous" => ambiguous_for_file += 1,
+                    _ => unresolved_for_file += 1,
+                }
+            }
+
+            let status = b.index_status.as_deref().unwrap_or("indexed");
+            idx_stmt.execute(params![
+                b.file_id,
+                instance.project_id,
+                b.parse_fingerprint,
+                b.export_surface_fingerprint,
+                b.extractor_version,
+                b.resolver_version,
+                status,
+                persisted_for_file,
+                resolved_for_file,
+                ambiguous_for_file,
+                unresolved_for_file,
+                now_ms
+            ])?;
+            files_processed += 1;
+        }
+    }
+
+    tx.commit()?;
+    Ok(ReferenceBatchReplaceResult {
+        files_processed,
+        references_persisted,
+        noise_skipped,
+        duration_ms: started.elapsed().as_secs_f64() * 1000.0,
+    })
+}
+
+pub fn delete_references_by_file_ids_internal(
+    instance: &ProjectStorageInstance,
+    file_ids: &[i64],
+) -> Result<ReferenceDeleteResult, StorageError> {
+    let _op = instance.begin_op()?;
+    let started = Instant::now();
+    if file_ids.is_empty() {
+        return Ok(ReferenceDeleteResult {
+            files_cleared: 0,
+            references_deleted: 0,
+            duration_ms: 0.0,
+        });
+    }
+    if file_ids.len() > MAX_REFERENCE_BATCH_FILES {
+        return Err(StorageError::InputLimitExceeded {
+            operation: "delete_references_by_file_ids",
+            limit: MAX_REFERENCE_BATCH_FILES,
+            actual: file_ids.len(),
+        });
+    }
+
+    let mut writer_guard = instance
+        .writer
+        .lock()
+        .map_err(|_| StorageError::LockPoisoned("writer"))?;
+    let writer = writer_guard
+        .as_mut()
+        .ok_or_else(|| StorageError::StorageClosed(instance.canonical_root.clone()))?;
+    let tx = writer.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let mut files_cleared: u32 = 0;
+    let mut references_deleted: u32 = 0;
+
+    {
+        let mut del_refs = tx.prepare_cached("DELETE FROM symbol_references WHERE file_id = ?1")?;
+        let mut del_idx =
+            tx.prepare_cached("DELETE FROM reference_index_files WHERE file_id = ?1")?;
+        for &fid in file_ids {
+            if fid <= 0 {
+                return Err(StorageError::InvalidArgument(format!(
+                    "file_id must be positive, got {}",
+                    fid
+                )));
+            }
+            let n_refs = del_refs.execute(params![fid])?;
+            let n_idx = del_idx.execute(params![fid])?;
+            references_deleted += n_refs as u32;
+            if n_refs > 0 || n_idx > 0 {
+                files_cleared += 1;
+            }
+        }
+    }
+
+    tx.commit()?;
+    Ok(ReferenceDeleteResult {
+        files_cleared,
+        references_deleted,
+        duration_ms: started.elapsed().as_secs_f64() * 1000.0,
+    })
+}
+
+fn execute_filtered_ref_query(
+    instance: &ProjectStorageInstance,
+    base_column: &str,
+    base_val: Value,
+    options: Option<ReferenceQueryOptions>,
+    order_by: &str,
+) -> Result<Vec<StoredSymbolReferenceRecord>, StorageError> {
+    let _op = instance.begin_op()?;
+    let opts = options.unwrap_or_default();
+    let limit = opts
+        .limit
+        .unwrap_or(DEFAULT_LIST_LIMIT)
+        .clamp(1, MAX_LIST_LIMIT);
+
+    let mut sql = format!(
+        "SELECT {SELECT_SYMREF_COLUMNS} FROM symbol_references WHERE {base_column} = ?1"
+    );
+    let mut params_vec: Vec<Value> = vec![base_val];
+
+    if opts.resolved_only.unwrap_or(false) {
+        sql.push_str(" AND resolution_status = 'resolved'");
+    }
+
+    if let Some(kinds) = opts.ref_kinds {
+        if !kinds.is_empty() {
+            for k in &kinds {
+                if !is_valid_ref_kind(k) {
+                    return Err(StorageError::InvalidArgument(format!(
+                        "Invalid ref_kind filter '{}'",
+                        k
+                    )));
+                }
+            }
+            let start_idx = params_vec.len() + 1;
+            let placeholders: Vec<String> = (0..kinds.len())
+                .map(|i| format!("?{}", start_idx + i))
+                .collect();
+            sql.push_str(&format!(" AND ref_kind IN ({})", placeholders.join(", ")));
+            for k in kinds {
+                params_vec.push(Value::Text(k));
+            }
+        }
+    }
+
+    let limit_idx = params_vec.len() + 1;
+    sql.push_str(&format!(" ORDER BY {order_by} LIMIT ?{limit_idx}"));
+    params_vec.push(Value::Integer(limit as i64));
+
+    let lease = instance.readers.acquire()?;
+    let conn = lease.conn();
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map(params_from_iter(params_vec), map_symref_row)?;
+    let mut out = Vec::new();
+    for r in rows {
+        out.push(r?);
+    }
+    Ok(out)
+}
+
+pub fn query_outgoing_references_internal(
+    instance: &ProjectStorageInstance,
+    file_id: i64,
+    options: Option<ReferenceQueryOptions>,
+) -> Result<Vec<StoredSymbolReferenceRecord>, StorageError> {
+    if file_id <= 0 {
+        return Err(StorageError::InvalidArgument(format!(
+            "file_id must be positive, got {}",
+            file_id
+        )));
+    }
+    execute_filtered_ref_query(
+        instance,
+        "file_id",
+        Value::Integer(file_id),
+        options,
+        "line ASC, start_offset ASC",
+    )
+}
+
+pub fn query_incoming_references_by_symbol_internal(
+    instance: &ProjectStorageInstance,
+    target_symbol_id: &str,
+    options: Option<ReferenceQueryOptions>,
+) -> Result<Vec<StoredSymbolReferenceRecord>, StorageError> {
+    if target_symbol_id.trim().is_empty() {
+        return Err(StorageError::InvalidArgument(
+            "target_symbol_id cannot be empty".to_string(),
+        ));
+    }
+    execute_filtered_ref_query(
+        instance,
+        "target_symbol_id",
+        Value::Text(target_symbol_id.to_string()),
+        options,
+        "file_id ASC, line ASC, start_offset ASC",
+    )
+}
+
+pub fn query_incoming_references_by_file_internal(
+    instance: &ProjectStorageInstance,
+    target_file_id: i64,
+    options: Option<ReferenceQueryOptions>,
+) -> Result<Vec<StoredSymbolReferenceRecord>, StorageError> {
+    if target_file_id <= 0 {
+        return Err(StorageError::InvalidArgument(format!(
+            "target_file_id must be positive, got {}",
+            target_file_id
+        )));
+    }
+    execute_filtered_ref_query(
+        instance,
+        "target_file_id",
+        Value::Integer(target_file_id),
+        options,
+        "file_id ASC, line ASC, start_offset ASC",
+    )
+}
+
+pub fn get_reference_index_file_internal(
+    instance: &ProjectStorageInstance,
+    file_id: i64,
+) -> Result<Option<ReferenceIndexFileRecord>, StorageError> {
+    let _op = instance.begin_op()?;
+    if file_id <= 0 {
+        return Err(StorageError::InvalidArgument(format!(
+            "file_id must be positive, got {}",
+            file_id
+        )));
+    }
+    let lease = instance.readers.acquire()?;
+    let conn = lease.conn();
+    let sql = format!(
+        "SELECT {SELECT_REF_INDEX_FILE_COLUMNS} FROM reference_index_files WHERE file_id = ?1"
+    );
+    conn.query_row(&sql, params![file_id], map_ref_index_file_row)
+        .optional()
+        .map_err(Into::into)
+}
+
+pub fn list_reference_index_files_internal(
+    instance: &ProjectStorageInstance,
+    index_status: Option<&str>,
+    after_file_id: Option<i64>,
+    limit: Option<u32>,
+) -> Result<Vec<ReferenceIndexFileRecord>, StorageError> {
+    let _op = instance.begin_op()?;
+    let after_id = after_file_id.unwrap_or(0);
+    let capped = limit.unwrap_or(DEFAULT_LIST_LIMIT).clamp(1, MAX_LIST_LIMIT);
+
+    if let Some(st) = index_status {
+        if !is_valid_index_status(st) {
+            return Err(StorageError::InvalidArgument(format!(
+                "Invalid reference index_status '{}'",
+                st
+            )));
+        }
+    }
+
+    let lease = instance.readers.acquire()?;
+    let conn = lease.conn();
+    if let Some(st) = index_status {
+        let sql = format!(
+            "SELECT {SELECT_REF_INDEX_FILE_COLUMNS} FROM reference_index_files
+             WHERE index_status = ?1 AND file_id > ?2
+             ORDER BY file_id ASC LIMIT ?3"
+        );
+        let mut stmt = conn.prepare(&sql)?;
+        let rows = stmt.query_map(params![st, after_id, capped as i64], map_ref_index_file_row)?;
+        let mut out = Vec::new();
+        for r in rows {
+            out.push(r?);
+        }
+        Ok(out)
+    } else {
+        let sql = format!(
+            "SELECT {SELECT_REF_INDEX_FILE_COLUMNS} FROM reference_index_files
+             WHERE file_id > ?1
+             ORDER BY file_id ASC LIMIT ?2"
+        );
+        let mut stmt = conn.prepare(&sql)?;
+        let rows = stmt.query_map(params![after_id, capped as i64], map_ref_index_file_row)?;
+        let mut out = Vec::new();
+        for r in rows {
+            out.push(r?);
+        }
+        Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::storage::connection_manager::{
+        close_project_storage_internal, get_open_instance, open_project_storage_internal,
+    };
+    use crate::storage::file_repository::upsert_files_batch_internal;
+    use crate::storage::symbol_repository::replace_file_symbols_batch_internal;
+    use crate::storage::types::{
+        FileSymbolBundleInput, FileUpsertInput, StorageOpenOptions, SymbolRecordInput,
+    };
+    use rusqlite::TransactionBehavior;
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static NEXT_TEST_ID: AtomicU64 = AtomicU64::new(1);
+
+    struct LocalSandbox {
+        root: PathBuf,
+    }
+    impl LocalSandbox {
+        fn new(label: &str) -> Self {
+            let id = NEXT_TEST_ID.fetch_add(1, Ordering::Relaxed);
+            let root = std::env::temp_dir().join(format!(
+                "codetraxis-refrepo-{}-{}-{}",
+                label,
+                std::process::id(),
+                id
+            ));
+            std::fs::create_dir_all(&root).unwrap();
+            Self { root }
+        }
+        fn path(&self) -> &std::path::Path {
+            &self.root
+        }
+    }
+    impl Drop for LocalSandbox {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    fn open_test_instance(tmp: &LocalSandbox, name: &str) -> (String, PathBuf, std::sync::Arc<ProjectStorageInstance>) {
+        let proj = tmp.path().join(name);
+        std::fs::create_dir_all(&proj).unwrap();
+        let data = tmp.path().join(format!("{name}-data"));
+        std::fs::create_dir_all(&data).unwrap();
+        let info = open_project_storage_internal(
+            proj.to_str().unwrap(),
+            Some(StorageOpenOptions {
+                data_dir: Some(data.to_str().unwrap().to_string()),
+                synchronous_mode: None,
+                busy_timeout_ms: None,
+                max_readers: None,
+                cache_max_entries: None,
+                cache_max_bytes: None,
+            }),
+        )
+        .unwrap();
+        let inst = get_open_instance(&info.canonical_root).unwrap();
+        (info.canonical_root, data, inst)
+    }
+
+    fn seed_two_files_and_symbols(inst: &ProjectStorageInstance) -> (i64, i64) {
+        upsert_files_batch_internal(
+            inst,
+            vec![
+                FileUpsertInput {
+                    relative_path: "src/caller.tsx".to_string(),
+                    file_name: "caller.tsx".to_string(),
+                    parent_dir: "src".to_string(),
+                    extension: "tsx".to_string(),
+                    entry_type: "file".to_string(),
+                    size_bytes: 200,
+                    modified_ms: 1000,
+                    content_hash: Some("h_caller".to_string()),
+                    last_observed_revision: 1,
+                },
+                FileUpsertInput {
+                    relative_path: "src/target.ts".to_string(),
+                    file_name: "target.ts".to_string(),
+                    parent_dir: "src".to_string(),
+                    extension: "ts".to_string(),
+                    entry_type: "file".to_string(),
+                    size_bytes: 150,
+                    modified_ms: 1000,
+                    content_hash: Some("h_target".to_string()),
+                    last_observed_revision: 1,
+                },
+            ],
+        )
+        .unwrap();
+
+        let (caller_id, target_id): (i64, i64) = {
+            let lease = inst.readers.acquire().unwrap();
+            let c = lease.conn();
+            (
+                c.query_row("SELECT file_id FROM files WHERE relative_path = 'src/caller.tsx'", [], |r| r.get(0)).unwrap(),
+                c.query_row("SELECT file_id FROM files WHERE relative_path = 'src/target.ts'", [], |r| r.get(0)).unwrap(),
+            )
+        };
+
+        replace_file_symbols_batch_internal(
+            inst,
+            vec![
+                FileSymbolBundleInput {
+                    file_id: caller_id,
+                    parse_fingerprint: "p_caller".to_string(),
+                    extractor_version: 1,
+                    input_fingerprint: "s_caller".to_string(),
+                    symbols: vec![SymbolRecordInput {
+                        symbol_id: "sym_caller_comp".to_string(),
+                        parent_symbol_id: None,
+                        name: "CallerView".to_string(),
+                        qualified_name: "CallerView".to_string(),
+                        kind: "function".to_string(),
+                        semantic_role: Some("component".to_string()),
+                        semantic_confidence: Some(0.95),
+                        semantic_evidence: None,
+                        language: "tsx".to_string(),
+                        start_offset: 0,
+                        end_offset: 180,
+                        start_line: 1,
+                        start_column: 0,
+                        end_line: 10,
+                        end_column: 1,
+                        is_exported: true,
+                        is_default_export: false,
+                        is_async: false,
+                        is_static: false,
+                        is_abstract: false,
+                        visibility: None,
+                        confidence: 1.0,
+                    }],
+                    imports: vec![],
+                    exports: vec![],
+                },
+                FileSymbolBundleInput {
+                    file_id: target_id,
+                    parse_fingerprint: "p_target".to_string(),
+                    extractor_version: 1,
+                    input_fingerprint: "s_target".to_string(),
+                    symbols: vec![SymbolRecordInput {
+                        symbol_id: "sym_target_fn".to_string(),
+                        parent_symbol_id: None,
+                        name: "submitAction".to_string(),
+                        qualified_name: "submitAction".to_string(),
+                        kind: "function".to_string(),
+                        semantic_role: None,
+                        semantic_confidence: None,
+                        semantic_evidence: None,
+                        language: "ts".to_string(),
+                        start_offset: 0,
+                        end_offset: 100,
+                        start_line: 1,
+                        start_column: 0,
+                        end_line: 5,
+                        end_column: 1,
+                        is_exported: true,
+                        is_default_export: false,
+                        is_async: false,
+                        is_static: false,
+                        is_abstract: false,
+                        visibility: None,
+                        confidence: 1.0,
+                    }],
+                    imports: vec![],
+                    exports: vec![],
+                },
+            ],
+        )
+        .unwrap();
+
+        (caller_id, target_id)
+    }
+
+    fn make_ref(
+        id: &str,
+        kind: &str,
+        status: &str,
+        reason: &str,
+        target_fid: Option<i64>,
+        target_sid: Option<&str>,
+    ) -> SymbolReferenceInput {
+        SymbolReferenceInput {
+            reference_id: id.to_string(),
+            from_symbol_id: Some("sym_caller_comp".to_string()),
+            from_symbol_name: Some("CallerView".to_string()),
+            from_symbol_line: Some(1),
+            target_file_id: target_fid,
+            target_symbol_id: target_sid.map(|s| s.to_string()),
+            target_symbol_name: target_sid.map(|_| "submitAction".to_string()),
+            ref_kind: kind.to_string(),
+            resolution_status: status.to_string(),
+            target_resolution_kind: Some(if status == "resolved" {
+                "function_implementation".to_string()
+            } else {
+                "unresolved_or_ambiguous".to_string()
+            }),
+            provenance: "call_expr".to_string(),
+            confidence: if status == "resolved" { 0.95 } else { 0.2 },
+            resolution_reason: reason.to_string(),
+            source_name: "submitAction".to_string(),
+            qualifier_name: None,
+            callback_prop_name: None,
+            is_shadowed_root: false,
+            candidate_count: if status == "resolved" { 1 } else { 0 },
+            candidate_targets_json: None,
+            start_offset: 20,
+            end_offset: 34,
+            line: 4,
+        }
+    }
+
+    #[test]
+    fn test_fresh_migration_fk_inline_noise_queries_and_isolation() {
+        let tmp = LocalSandbox::new("ref_repo");
+        let (proj_a, _data_a, inst_a) = open_test_instance(&tmp, "projA");
+        let (_proj_b, _data_b, inst_b) = open_test_instance(&tmp, "projB");
+
+        // 1. Fresh DB schema_version == 10
+        {
+            let lease = inst_a.readers.acquire().unwrap();
+            let v: u32 = lease.conn().query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+            assert_eq!(v, 10);
+        }
+
+        let (caller_a, target_a) = seed_two_files_and_symbols(&inst_a);
+        let (caller_b, target_b) = seed_two_files_and_symbols(&inst_b);
+
+        // 2. Persist resolved, ambiguous, diagnostic unresolved, inline callback, duplicate ID, + noise (js_builtin / external_import)
+        let mut inline_cb = make_ref("ref_inline_1", "binds_handler", "unresolved", "inline_jsx_callback", None, None);
+        inline_cb.provenance = "jsx_inline_callback".to_string();
+        inline_cb.target_resolution_kind = Some("inline_callback".to_string());
+        inline_cb.source_name = "onPress".to_string();
+        inline_cb.callback_prop_name = Some("onPress".to_string());
+
+        let mut amb = make_ref("ref_amb_1", "calls_symbol", "ambiguous", "ambiguous_import_target", None, None);
+        amb.candidate_count = 2;
+        amb.candidate_targets_json = Some(r#"[{"fileId":2,"sym":"submitAction"}]"#.to_string());
+
+        let res = replace_file_references_internal(
+            &inst_a,
+            &FileReferenceBundleInput {
+                file_id: caller_a,
+                parse_fingerprint: "p_caller".to_string(),
+                export_surface_fingerprint: "es_1".to_string(),
+                extractor_version: 1,
+                resolver_version: 2,
+                index_status: None,
+                references: vec![
+                    make_ref("ref_ok_1", "calls_symbol", "resolved", "resolved_import", Some(target_a), Some("sym_target_fn")),
+                    // Duplicate reference_id in same batch -> idempotently deduplicated
+                    make_ref("ref_ok_1", "calls_symbol", "resolved", "resolved_import", Some(target_a), Some("sym_target_fn")),
+                    inline_cb,
+                    amb,
+                    make_ref("ref_diag_unres", "calls_symbol", "unresolved", "unresolved_import_member", None, None),
+                    // Noise -> MUST be skipped
+                    make_ref("ref_noise_1", "calls_symbol", "unresolved", "js_builtin", None, None),
+                    make_ref("ref_noise_2", "calls_symbol", "unresolved", "external_import", None, None),
+                ],
+            },
+        )
+        .unwrap();
+        assert_eq!(res.files_processed, 1);
+        assert_eq!(res.references_persisted, 4);
+        assert_eq!(res.noise_skipped, 2);
+
+        // 3. Project isolation: projB cannot see projA references
+        let out_b = query_outgoing_references_internal(&inst_b, caller_b, None).unwrap();
+        assert!(out_b.is_empty());
+        assert_ne!(target_b, 0);
+
+        // 4. Bounded outgoing/incoming queries with ref_kinds & resolved_only filters
+        let out_resolved = query_outgoing_references_internal(
+            &inst_a,
+            caller_a,
+            Some(ReferenceQueryOptions {
+                resolved_only: Some(true),
+                ref_kinds: None,
+                limit: Some(10),
+            }),
+        )
+        .unwrap();
+        assert_eq!(out_resolved.len(), 1);
+        assert_eq!(out_resolved[0].reference_id, "ref_ok_1");
+
+        let out_binds = query_outgoing_references_internal(
+            &inst_a,
+            caller_a,
+            Some(ReferenceQueryOptions {
+                resolved_only: Some(false),
+                ref_kinds: Some(vec!["binds_handler".to_string()]),
+                limit: Some(10),
+            }),
+        )
+        .unwrap();
+        assert_eq!(out_binds.len(), 1);
+        assert_eq!(out_binds[0].callback_prop_name.as_deref(), Some("onPress"));
+        assert_eq!(out_binds[0].target_symbol_id, None);
+        assert_eq!(out_binds[0].target_resolution_kind.as_deref(), Some("inline_callback"));
+
+        let in_sym = query_incoming_references_by_symbol_internal(&inst_a, "sym_target_fn", None).unwrap();
+        assert_eq!(in_sym.len(), 1);
+        let in_file = query_incoming_references_by_file_internal(&inst_a, target_a, None).unwrap();
+        assert_eq!(in_file.len(), 1);
+
+        // 5. FK integrity: rebuilding target symbols (`replace_file_symbols_batch`) MUST NOT destroy incoming references (`ON DELETE SET NULL`)
+        replace_file_symbols_batch_internal(
+            &inst_a,
+            vec![FileSymbolBundleInput {
+                file_id: target_a,
+                parse_fingerprint: "p_target_2".to_string(),
+                extractor_version: 1,
+                input_fingerprint: "s_target_2".to_string(),
+                symbols: vec![],
+                imports: vec![],
+                exports: vec![],
+            }],
+        )
+        .unwrap();
+        let survived = query_incoming_references_by_file_internal(&inst_a, target_a, None).unwrap();
+        assert_eq!(survived.len(), 1);
+        assert_eq!(survived[0].target_symbol_id, None);
+        assert_eq!(survived[0].target_symbol_name.as_deref(), Some("submitAction"));
+
+        // 6. Interrupted transaction rollback test
+        {
+            let mut writer_guard = inst_a.writer.lock().unwrap();
+            let writer = writer_guard.as_mut().unwrap();
+            let tx = writer.transaction_with_behavior(TransactionBehavior::Immediate).unwrap();
+            tx.execute("DELETE FROM symbol_references WHERE file_id = ?1", params![caller_a]).unwrap();
+            // Drop without commit -> automatic rollback
+        }
+        assert_eq!(query_outgoing_references_internal(&inst_a, caller_a, None).unwrap().len(), 4);
+
+        // 7. Reopen / restart persistence test
+        close_project_storage_internal(&proj_a).unwrap();
+        let info_reopen = open_project_storage_internal(
+            &proj_a,
+            Some(StorageOpenOptions {
+                data_dir: Some(tmp.path().join("projA-data").to_str().unwrap().to_string()),
+                synchronous_mode: None,
+                busy_timeout_ms: None,
+                max_readers: None,
+                cache_max_entries: None,
+                cache_max_bytes: None,
+            }),
+        )
+        .unwrap();
+        let inst_reopen = get_open_instance(&info_reopen.canonical_root).unwrap();
+        assert_eq!(
+            get_reference_index_file_internal(&inst_reopen, caller_a).unwrap().unwrap().index_status,
+            "indexed"
+        );
+        assert_eq!(query_outgoing_references_internal(&inst_reopen, caller_a, None).unwrap().len(), 4);
+    }
+}

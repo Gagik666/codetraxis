@@ -389,6 +389,87 @@ CREATE INDEX IF NOT EXISTS idx_ku_entity
 
 CREATE INDEX IF NOT EXISTS idx_ku_path
     ON knowledge_units(relative_path COLLATE NOCASE);
+
+CREATE TABLE IF NOT EXISTS reference_index_files (
+    file_id INTEGER PRIMARY KEY REFERENCES files(file_id) ON DELETE CASCADE,
+    project_id TEXT NOT NULL,
+    parse_fingerprint TEXT NOT NULL,
+    export_surface_fingerprint TEXT NOT NULL DEFAULT '',
+    extractor_version INTEGER NOT NULL,
+    resolver_version INTEGER NOT NULL,
+    index_status TEXT NOT NULL CHECK (index_status IN ('needs_indexing', 'indexed', 'stale', 'failed')),
+    reference_count INTEGER NOT NULL DEFAULT 0,
+    resolved_count INTEGER NOT NULL DEFAULT 0,
+    ambiguous_count INTEGER NOT NULL DEFAULT 0,
+    unresolved_count INTEGER NOT NULL DEFAULT 0,
+    indexed_at_ms INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_ref_idx_status
+    ON reference_index_files(index_status, file_id);
+
+CREATE TABLE IF NOT EXISTS symbol_references (
+    project_id TEXT NOT NULL,
+    reference_id TEXT PRIMARY KEY,
+    file_id INTEGER NOT NULL REFERENCES files(file_id) ON DELETE CASCADE,
+    from_symbol_id TEXT REFERENCES symbols(symbol_id) ON DELETE SET NULL,
+    from_symbol_name TEXT,
+    from_symbol_line INTEGER,
+    target_file_id INTEGER REFERENCES files(file_id) ON DELETE SET NULL,
+    target_symbol_id TEXT REFERENCES symbols(symbol_id) ON DELETE SET NULL,
+    target_symbol_name TEXT,
+    ref_kind TEXT NOT NULL CHECK (ref_kind IN (
+        'calls_symbol', 'references_symbol', 'binds_handler', 'renders_component', 'dispatches_thunk'
+    )),
+    resolution_status TEXT NOT NULL CHECK (resolution_status IN ('resolved', 'ambiguous', 'unresolved')),
+    target_resolution_kind TEXT CHECK (target_resolution_kind IS NULL OR target_resolution_kind IN (
+        'function_implementation', 'local_variable', 'type_signature', 'inline_callback',
+        'value_or_component', 'unresolved_or_ambiguous'
+    )),
+    provenance TEXT NOT NULL CHECK (provenance IN (
+        'call_expr', 'dispatch_call', 'jsx_element', 'jsx_callback', 'jsx_inline_callback',
+        'member_ref', 'ident_arg'
+    )),
+    confidence REAL NOT NULL CHECK (confidence >= 0.0 AND confidence <= 1.0),
+    resolution_reason TEXT NOT NULL,
+    source_name TEXT NOT NULL,
+    qualifier_name TEXT,
+    callback_prop_name TEXT,
+    is_shadowed_root INTEGER NOT NULL DEFAULT 0 CHECK (is_shadowed_root IN (0, 1)),
+    candidate_count INTEGER NOT NULL DEFAULT 0,
+    candidate_targets_json TEXT,
+    start_offset INTEGER NOT NULL,
+    end_offset INTEGER NOT NULL,
+    line INTEGER NOT NULL,
+    source_parse_fingerprint TEXT NOT NULL,
+    created_at_ms INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_symref_source_file
+    ON symbol_references(file_id, line, start_offset);
+
+CREATE INDEX IF NOT EXISTS idx_symref_from_symbol
+    ON symbol_references(from_symbol_id)
+    WHERE from_symbol_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_symref_target_file
+    ON symbol_references(target_file_id, ref_kind)
+    WHERE target_file_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_symref_target_symbol
+    ON symbol_references(target_symbol_id, ref_kind)
+    WHERE target_symbol_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_symref_resolved_target_symbol
+    ON symbol_references(target_symbol_id, ref_kind, file_id)
+    WHERE resolution_status = 'resolved' AND target_symbol_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_symref_resolved_target_file
+    ON symbol_references(target_file_id, ref_kind, file_id)
+    WHERE resolution_status = 'resolved' AND target_file_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_symref_status_kind
+    ON symbol_references(resolution_status, ref_kind);
 "#;
 
 pub const MIGRATE_V2_TO_V3_SQL: &str = r#"
@@ -760,6 +841,87 @@ CREATE INDEX IF NOT EXISTS idx_ku_entity
 
 CREATE INDEX IF NOT EXISTS idx_ku_path
     ON knowledge_units(relative_path COLLATE NOCASE);
+
+CREATE TABLE IF NOT EXISTS reference_index_files (
+    file_id INTEGER PRIMARY KEY REFERENCES files(file_id) ON DELETE CASCADE,
+    project_id TEXT NOT NULL,
+    parse_fingerprint TEXT NOT NULL,
+    export_surface_fingerprint TEXT NOT NULL DEFAULT '',
+    extractor_version INTEGER NOT NULL,
+    resolver_version INTEGER NOT NULL,
+    index_status TEXT NOT NULL CHECK (index_status IN ('needs_indexing', 'indexed', 'stale', 'failed')),
+    reference_count INTEGER NOT NULL DEFAULT 0,
+    resolved_count INTEGER NOT NULL DEFAULT 0,
+    ambiguous_count INTEGER NOT NULL DEFAULT 0,
+    unresolved_count INTEGER NOT NULL DEFAULT 0,
+    indexed_at_ms INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_ref_idx_status
+    ON reference_index_files(index_status, file_id);
+
+CREATE TABLE IF NOT EXISTS symbol_references (
+    project_id TEXT NOT NULL,
+    reference_id TEXT PRIMARY KEY,
+    file_id INTEGER NOT NULL REFERENCES files(file_id) ON DELETE CASCADE,
+    from_symbol_id TEXT REFERENCES symbols(symbol_id) ON DELETE SET NULL,
+    from_symbol_name TEXT,
+    from_symbol_line INTEGER,
+    target_file_id INTEGER REFERENCES files(file_id) ON DELETE SET NULL,
+    target_symbol_id TEXT REFERENCES symbols(symbol_id) ON DELETE SET NULL,
+    target_symbol_name TEXT,
+    ref_kind TEXT NOT NULL CHECK (ref_kind IN (
+        'calls_symbol', 'references_symbol', 'binds_handler', 'renders_component', 'dispatches_thunk'
+    )),
+    resolution_status TEXT NOT NULL CHECK (resolution_status IN ('resolved', 'ambiguous', 'unresolved')),
+    target_resolution_kind TEXT CHECK (target_resolution_kind IS NULL OR target_resolution_kind IN (
+        'function_implementation', 'local_variable', 'type_signature', 'inline_callback',
+        'value_or_component', 'unresolved_or_ambiguous'
+    )),
+    provenance TEXT NOT NULL CHECK (provenance IN (
+        'call_expr', 'dispatch_call', 'jsx_element', 'jsx_callback', 'jsx_inline_callback',
+        'member_ref', 'ident_arg'
+    )),
+    confidence REAL NOT NULL CHECK (confidence >= 0.0 AND confidence <= 1.0),
+    resolution_reason TEXT NOT NULL,
+    source_name TEXT NOT NULL,
+    qualifier_name TEXT,
+    callback_prop_name TEXT,
+    is_shadowed_root INTEGER NOT NULL DEFAULT 0 CHECK (is_shadowed_root IN (0, 1)),
+    candidate_count INTEGER NOT NULL DEFAULT 0,
+    candidate_targets_json TEXT,
+    start_offset INTEGER NOT NULL,
+    end_offset INTEGER NOT NULL,
+    line INTEGER NOT NULL,
+    source_parse_fingerprint TEXT NOT NULL,
+    created_at_ms INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_symref_source_file
+    ON symbol_references(file_id, line, start_offset);
+
+CREATE INDEX IF NOT EXISTS idx_symref_from_symbol
+    ON symbol_references(from_symbol_id)
+    WHERE from_symbol_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_symref_target_file
+    ON symbol_references(target_file_id, ref_kind)
+    WHERE target_file_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_symref_target_symbol
+    ON symbol_references(target_symbol_id, ref_kind)
+    WHERE target_symbol_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_symref_resolved_target_symbol
+    ON symbol_references(target_symbol_id, ref_kind, file_id)
+    WHERE resolution_status = 'resolved' AND target_symbol_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_symref_resolved_target_file
+    ON symbol_references(target_file_id, ref_kind, file_id)
+    WHERE resolution_status = 'resolved' AND target_file_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_symref_status_kind
+    ON symbol_references(resolution_status, ref_kind);
 "#;
 
 pub const KNOWLEDGE_FTS5_DDL: &str = r#"
@@ -796,6 +958,110 @@ ALTER TABLE symbols ADD COLUMN name_tokens TEXT NOT NULL DEFAULT '';
 
 CREATE INDEX IF NOT EXISTS idx_symbols_name_lower
     ON symbols(name_lower);
+"#;
+
+pub const MIGRATE_V9_TO_V10_SQL: &str = r#"
+CREATE TABLE IF NOT EXISTS reference_index_files (
+    file_id INTEGER PRIMARY KEY REFERENCES files(file_id) ON DELETE CASCADE,
+    project_id TEXT NOT NULL,
+    parse_fingerprint TEXT NOT NULL,
+    export_surface_fingerprint TEXT NOT NULL DEFAULT '',
+    extractor_version INTEGER NOT NULL,
+    resolver_version INTEGER NOT NULL,
+    index_status TEXT NOT NULL CHECK (index_status IN ('needs_indexing', 'indexed', 'stale', 'failed')),
+    reference_count INTEGER NOT NULL DEFAULT 0,
+    resolved_count INTEGER NOT NULL DEFAULT 0,
+    ambiguous_count INTEGER NOT NULL DEFAULT 0,
+    unresolved_count INTEGER NOT NULL DEFAULT 0,
+    indexed_at_ms INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_ref_idx_status
+    ON reference_index_files(index_status, file_id);
+
+CREATE TABLE IF NOT EXISTS symbol_references (
+    project_id TEXT NOT NULL,
+    reference_id TEXT PRIMARY KEY,
+    file_id INTEGER NOT NULL REFERENCES files(file_id) ON DELETE CASCADE,
+    from_symbol_id TEXT REFERENCES symbols(symbol_id) ON DELETE SET NULL,
+    from_symbol_name TEXT,
+    from_symbol_line INTEGER,
+    target_file_id INTEGER REFERENCES files(file_id) ON DELETE SET NULL,
+    target_symbol_id TEXT REFERENCES symbols(symbol_id) ON DELETE SET NULL,
+    target_symbol_name TEXT,
+    ref_kind TEXT NOT NULL CHECK (ref_kind IN (
+        'calls_symbol', 'references_symbol', 'binds_handler', 'renders_component', 'dispatches_thunk'
+    )),
+    resolution_status TEXT NOT NULL CHECK (resolution_status IN ('resolved', 'ambiguous', 'unresolved')),
+    target_resolution_kind TEXT CHECK (target_resolution_kind IS NULL OR target_resolution_kind IN (
+        'function_implementation', 'local_variable', 'type_signature', 'inline_callback',
+        'value_or_component', 'unresolved_or_ambiguous'
+    )),
+    provenance TEXT NOT NULL CHECK (provenance IN (
+        'call_expr', 'dispatch_call', 'jsx_element', 'jsx_callback', 'jsx_inline_callback',
+        'member_ref', 'ident_arg'
+    )),
+    confidence REAL NOT NULL CHECK (confidence >= 0.0 AND confidence <= 1.0),
+    resolution_reason TEXT NOT NULL,
+    source_name TEXT NOT NULL,
+    qualifier_name TEXT,
+    callback_prop_name TEXT,
+    is_shadowed_root INTEGER NOT NULL DEFAULT 0 CHECK (is_shadowed_root IN (0, 1)),
+    candidate_count INTEGER NOT NULL DEFAULT 0,
+    candidate_targets_json TEXT,
+    start_offset INTEGER NOT NULL,
+    end_offset INTEGER NOT NULL,
+    line INTEGER NOT NULL,
+    source_parse_fingerprint TEXT NOT NULL,
+    created_at_ms INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_symref_source_file
+    ON symbol_references(file_id, line, start_offset);
+
+CREATE INDEX IF NOT EXISTS idx_symref_from_symbol
+    ON symbol_references(from_symbol_id)
+    WHERE from_symbol_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_symref_target_file
+    ON symbol_references(target_file_id, ref_kind)
+    WHERE target_file_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_symref_target_symbol
+    ON symbol_references(target_symbol_id, ref_kind)
+    WHERE target_symbol_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_symref_resolved_target_symbol
+    ON symbol_references(target_symbol_id, ref_kind, file_id)
+    WHERE resolution_status = 'resolved' AND target_symbol_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_symref_resolved_target_file
+    ON symbol_references(target_file_id, ref_kind, file_id)
+    WHERE resolution_status = 'resolved' AND target_file_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_symref_status_kind
+    ON symbol_references(resolution_status, ref_kind);
+
+INSERT OR IGNORE INTO reference_index_files (
+    file_id, project_id, parse_fingerprint, export_surface_fingerprint,
+    extractor_version, resolver_version, index_status,
+    reference_count, resolved_count, ambiguous_count, unresolved_count, indexed_at_ms
+)
+SELECT
+    pr.file_id,
+    pr.project_id,
+    pr.parse_fingerprint,
+    '',
+    0,
+    0,
+    'needs_indexing',
+    0,
+    0,
+    0,
+    0,
+    0
+FROM parse_results pr
+WHERE pr.status = 'completed';
 "#;
 
 pub const SYMBOLS_FTS5_DDL: &str = r#"

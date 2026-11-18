@@ -10,6 +10,7 @@ pub mod knowledge_repository;
 pub mod migrations;
 pub mod parse_repository;
 pub mod paths;
+pub mod reference_repository;
 pub mod schema;
 pub mod stage_repository;
 pub mod symbol_repository;
@@ -39,6 +40,16 @@ pub use types::{
     StoredModuleImportRecord, StoredParseResultRecord, StoredSymbolRecord,
     SymbolCandidateCursorOptions, SymbolCandidateRecord, SymbolKindQueryOptions,
     SymbolNameFrequencyRecord, SymbolPageOptions, SymbolRecordInput, SymbolSearchOptions,
+    FileReferenceBundleInput, ReferenceBatchReplaceResult, ReferenceDeleteResult,
+    ReferenceIndexFileRecord, ReferenceQueryOptions, StoredSymbolReferenceRecord,
+    SymbolReferenceInput,
+};
+
+use reference_repository::{
+    delete_references_by_file_ids_internal, get_reference_index_file_internal,
+    list_reference_index_files_internal, query_incoming_references_by_file_internal,
+    query_incoming_references_by_symbol_internal, query_outgoing_references_internal,
+    replace_file_references_batch_internal, replace_file_references_internal,
 };
 
 use knowledge_repository::{
@@ -2496,6 +2507,280 @@ pub fn get_knowledge_index_stats(project_root: String) -> AsyncTask<GetKnowledge
     AsyncTask::new(GetKnowledgeIndexStatsTask { project_root })
 }
 
+// ── v10 Symbol Reference Repository N-API Exports ─────────────────────────────
+
+pub struct ReplaceFileReferencesTask {
+    project_root: String,
+    bundle: FileReferenceBundleInput,
+}
+
+impl Task for ReplaceFileReferencesTask {
+    type Output = ReferenceBatchReplaceResult;
+    type JsValue = ReferenceBatchReplaceResult;
+
+    fn compute(&mut self) -> NapiResult<Self::Output> {
+        let inst = get_open_instance(&self.project_root)?;
+        replace_file_references_internal(&inst, &self.bundle).map_err(Into::into)
+    }
+
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> NapiResult<Self::JsValue> {
+        Ok(output)
+    }
+}
+
+#[napi]
+pub fn replace_file_references(
+    project_root: String,
+    bundle: FileReferenceBundleInput,
+) -> AsyncTask<ReplaceFileReferencesTask> {
+    AsyncTask::new(ReplaceFileReferencesTask {
+        project_root,
+        bundle,
+    })
+}
+
+pub struct ReplaceFileReferencesBatchTask {
+    project_root: String,
+    bundles: Vec<FileReferenceBundleInput>,
+}
+
+impl Task for ReplaceFileReferencesBatchTask {
+    type Output = ReferenceBatchReplaceResult;
+    type JsValue = ReferenceBatchReplaceResult;
+
+    fn compute(&mut self) -> NapiResult<Self::Output> {
+        let inst = get_open_instance(&self.project_root)?;
+        replace_file_references_batch_internal(&inst, &self.bundles).map_err(Into::into)
+    }
+
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> NapiResult<Self::JsValue> {
+        Ok(output)
+    }
+}
+
+#[napi]
+pub fn replace_file_references_batch(
+    project_root: String,
+    bundles: Vec<FileReferenceBundleInput>,
+) -> AsyncTask<ReplaceFileReferencesBatchTask> {
+    AsyncTask::new(ReplaceFileReferencesBatchTask {
+        project_root,
+        bundles,
+    })
+}
+
+pub struct DeleteReferencesByFileIdsTask {
+    project_root: String,
+    file_ids: Vec<i64>,
+}
+
+impl Task for DeleteReferencesByFileIdsTask {
+    type Output = ReferenceDeleteResult;
+    type JsValue = ReferenceDeleteResult;
+
+    fn compute(&mut self) -> NapiResult<Self::Output> {
+        let inst = get_open_instance(&self.project_root)?;
+        delete_references_by_file_ids_internal(&inst, &self.file_ids).map_err(Into::into)
+    }
+
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> NapiResult<Self::JsValue> {
+        Ok(output)
+    }
+}
+
+#[napi]
+pub fn delete_references_by_file_ids(
+    project_root: String,
+    file_ids: Vec<i64>,
+) -> AsyncTask<DeleteReferencesByFileIdsTask> {
+    AsyncTask::new(DeleteReferencesByFileIdsTask {
+        project_root,
+        file_ids,
+    })
+}
+
+pub struct QueryOutgoingReferencesTask {
+    project_root: String,
+    file_id: i64,
+    options: Option<ReferenceQueryOptions>,
+}
+
+impl Task for QueryOutgoingReferencesTask {
+    type Output = Vec<StoredSymbolReferenceRecord>;
+    type JsValue = Vec<StoredSymbolReferenceRecord>;
+
+    fn compute(&mut self) -> NapiResult<Self::Output> {
+        let inst = get_open_instance(&self.project_root)?;
+        query_outgoing_references_internal(&inst, self.file_id, self.options.clone())
+            .map_err(Into::into)
+    }
+
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> NapiResult<Self::JsValue> {
+        Ok(output)
+    }
+}
+
+#[napi]
+pub fn query_outgoing_references(
+    project_root: String,
+    file_id: i64,
+    options: Option<ReferenceQueryOptions>,
+) -> AsyncTask<QueryOutgoingReferencesTask> {
+    AsyncTask::new(QueryOutgoingReferencesTask {
+        project_root,
+        file_id,
+        options,
+    })
+}
+
+pub struct QueryIncomingReferencesBySymbolTask {
+    project_root: String,
+    target_symbol_id: String,
+    options: Option<ReferenceQueryOptions>,
+}
+
+impl Task for QueryIncomingReferencesBySymbolTask {
+    type Output = Vec<StoredSymbolReferenceRecord>;
+    type JsValue = Vec<StoredSymbolReferenceRecord>;
+
+    fn compute(&mut self) -> NapiResult<Self::Output> {
+        let inst = get_open_instance(&self.project_root)?;
+        query_incoming_references_by_symbol_internal(
+            &inst,
+            &self.target_symbol_id,
+            self.options.clone(),
+        )
+        .map_err(Into::into)
+    }
+
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> NapiResult<Self::JsValue> {
+        Ok(output)
+    }
+}
+
+#[napi]
+pub fn query_incoming_references_by_symbol(
+    project_root: String,
+    target_symbol_id: String,
+    options: Option<ReferenceQueryOptions>,
+) -> AsyncTask<QueryIncomingReferencesBySymbolTask> {
+    AsyncTask::new(QueryIncomingReferencesBySymbolTask {
+        project_root,
+        target_symbol_id,
+        options,
+    })
+}
+
+pub struct QueryIncomingReferencesByFileTask {
+    project_root: String,
+    target_file_id: i64,
+    options: Option<ReferenceQueryOptions>,
+}
+
+impl Task for QueryIncomingReferencesByFileTask {
+    type Output = Vec<StoredSymbolReferenceRecord>;
+    type JsValue = Vec<StoredSymbolReferenceRecord>;
+
+    fn compute(&mut self) -> NapiResult<Self::Output> {
+        let inst = get_open_instance(&self.project_root)?;
+        query_incoming_references_by_file_internal(
+            &inst,
+            self.target_file_id,
+            self.options.clone(),
+        )
+        .map_err(Into::into)
+    }
+
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> NapiResult<Self::JsValue> {
+        Ok(output)
+    }
+}
+
+#[napi]
+pub fn query_incoming_references_by_file(
+    project_root: String,
+    target_file_id: i64,
+    options: Option<ReferenceQueryOptions>,
+) -> AsyncTask<QueryIncomingReferencesByFileTask> {
+    AsyncTask::new(QueryIncomingReferencesByFileTask {
+        project_root,
+        target_file_id,
+        options,
+    })
+}
+
+pub struct GetReferenceIndexFileTask {
+    project_root: String,
+    file_id: i64,
+}
+
+impl Task for GetReferenceIndexFileTask {
+    type Output = Option<ReferenceIndexFileRecord>;
+    type JsValue = Option<ReferenceIndexFileRecord>;
+
+    fn compute(&mut self) -> NapiResult<Self::Output> {
+        let inst = get_open_instance(&self.project_root)?;
+        get_reference_index_file_internal(&inst, self.file_id).map_err(Into::into)
+    }
+
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> NapiResult<Self::JsValue> {
+        Ok(output)
+    }
+}
+
+#[napi]
+pub fn get_reference_index_file(
+    project_root: String,
+    file_id: i64,
+) -> AsyncTask<GetReferenceIndexFileTask> {
+    AsyncTask::new(GetReferenceIndexFileTask {
+        project_root,
+        file_id,
+    })
+}
+
+pub struct ListReferenceIndexFilesTask {
+    project_root: String,
+    index_status: Option<String>,
+    after_file_id: Option<i64>,
+    limit: Option<u32>,
+}
+
+impl Task for ListReferenceIndexFilesTask {
+    type Output = Vec<ReferenceIndexFileRecord>;
+    type JsValue = Vec<ReferenceIndexFileRecord>;
+
+    fn compute(&mut self) -> NapiResult<Self::Output> {
+        let inst = get_open_instance(&self.project_root)?;
+        list_reference_index_files_internal(
+            &inst,
+            self.index_status.as_deref(),
+            self.after_file_id,
+            self.limit,
+        )
+        .map_err(Into::into)
+    }
+
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> NapiResult<Self::JsValue> {
+        Ok(output)
+    }
+}
+
+#[napi]
+pub fn list_reference_index_files(
+    project_root: String,
+    index_status: Option<String>,
+    after_file_id: Option<i64>,
+    limit: Option<u32>,
+) -> AsyncTask<ListReferenceIndexFilesTask> {
+    AsyncTask::new(ListReferenceIndexFilesTask {
+        project_root,
+        index_status,
+        after_file_id,
+        limit,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2506,6 +2791,7 @@ mod tests {
     use std::thread;
 
     use crate::storage::paths::{sha256_hex, validate_relative_path};
+    use crate::storage::types::CURRENT_SCHEMA_VERSION;
 
     static TEST_SEQ: AtomicU64 = AtomicU64::new(1);
 
@@ -2617,7 +2903,7 @@ mod tests {
         .unwrap();
         assert!(!info1.reopened);
         assert!(info1.fts5_available);
-        assert_eq!(info1.schema_version, 9);
+        assert_eq!(info1.schema_version, CURRENT_SCHEMA_VERSION);
         assert!(!Path::new(&info1.db_path).starts_with(&sb.project_a));
 
         // Repeated open while open reuses instance cleanly
@@ -2693,7 +2979,7 @@ mod tests {
             ver_err,
             StorageError::UnsupportedSchemaVersion {
                 found: 99,
-                supported: 9
+                supported: CURRENT_SCHEMA_VERSION
             }
         ));
     }
@@ -3032,7 +3318,7 @@ mod tests {
             }),
         )
         .unwrap();
-        assert_eq!(info.schema_version, 9);
+        assert_eq!(info.schema_version, CURRENT_SCHEMA_VERSION);
         assert!(info.reopened);
 
         let inst = get_open_instance(&root_a).unwrap();
@@ -3216,7 +3502,7 @@ mod tests {
             }),
         )
         .unwrap();
-        assert_eq!(info.schema_version, 9);
+        assert_eq!(info.schema_version, CURRENT_SCHEMA_VERSION);
         let inst = get_open_instance(&root_a).unwrap();
 
         // Keyset cursor pagination
@@ -3335,7 +3621,7 @@ mod tests {
             }),
         )
         .unwrap();
-        assert_eq!(info.schema_version, 9);
+        assert_eq!(info.schema_version, CURRENT_SCHEMA_VERSION);
 
         let inst = get_open_instance(&root_a).unwrap();
         let candidates = list_parse_candidates_cursor_internal(&inst, None).unwrap();
@@ -3471,7 +3757,7 @@ mod tests {
             }),
         )
         .unwrap();
-        assert_eq!(info.schema_version, 9);
+        assert_eq!(info.schema_version, CURRENT_SCHEMA_VERSION);
         let inst = get_open_instance(&root_a).unwrap();
 
         let cands = list_symbol_candidates_cursor_internal(&inst, None).unwrap();
@@ -3735,7 +4021,7 @@ mod tests {
             }),
         )
         .unwrap();
-        assert_eq!(info.schema_version, 9);
+        assert_eq!(info.schema_version, CURRENT_SCHEMA_VERSION);
         let inst = get_open_instance(&root_a).unwrap();
 
         let bundle = FileDependencyBundleInput {
@@ -3888,7 +4174,7 @@ mod tests {
             }),
         )
         .unwrap();
-        assert_eq!(info.schema_version, 9);
+        assert_eq!(info.schema_version, CURRENT_SCHEMA_VERSION);
         let inst = get_open_instance(&root_a).unwrap();
 
         upsert_files_batch_internal(
@@ -4262,7 +4548,7 @@ mod tests {
             }),
         )
         .unwrap();
-        assert_eq!(info.schema_version, 9);
+        assert_eq!(info.schema_version, CURRENT_SCHEMA_VERSION);
         let inst = get_open_instance(&root_a).unwrap();
 
         upsert_files_batch_internal(
@@ -4443,7 +4729,7 @@ mod tests {
             }),
         )
         .unwrap();
-        assert_eq!(info.schema_version, 9);
+        assert_eq!(info.schema_version, CURRENT_SCHEMA_VERSION);
         let inst = get_open_instance(&root_a).unwrap();
 
         // Backfilled v8 symbols are searchable immediately across prefix and token tiers
@@ -4690,5 +4976,106 @@ mod tests {
         assert_eq!(freq_map.get("postlogin").copied(), Some(1));
         assert_eq!(freq_map.get("logintemp00").copied(), Some(1));
         assert_eq!(freq_map.get("nonexistent").copied(), None);
+    }
+
+    #[test]
+    fn test_v9_to_v10_migration_and_preservation() {
+        let sb = TempSandbox::new("v9_to_v10");
+        let data_dir_str = sb.data_dir.to_string_lossy().into_owned();
+        let root_a = sb.project_a.to_string_lossy().into_owned();
+        let resolved =
+            paths::resolve_project_storage_paths(&root_a, Some(&data_dir_str), true).unwrap();
+
+        // Construct a real v9 SQLite database (with files, completed parse_results, and symbols)
+        {
+            let conn = rusqlite::Connection::open(&resolved.db_path).unwrap();
+            conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+            conn.execute_batch(schema::SCHEMA_V1_DDL).unwrap();
+            conn.execute_batch("DROP TABLE IF EXISTS symbol_references; DROP TABLE IF EXISTS reference_index_files;").unwrap();
+            let canon_str = resolved.canonical_root.to_string_lossy().into_owned();
+            conn.execute(
+                "INSERT INTO storage_metadata (
+                    id, schema_version, storage_engine_version, project_id, canonical_root,
+                    created_at_ms, last_migration_at_ms, updated_at_ms
+                 ) VALUES (1, 9, 'codetraxis-storage/9 (sqlite-wal)', ?1, ?2, 1000, 1000, 1000)",
+                rusqlite::params![resolved.project_id, canon_str],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO files (
+                    file_id, relative_path, file_name, parent_dir, extension, entry_type,
+                    size_bytes, modified_ms, content_hash, last_observed_revision, created_at_ms, updated_at_ms
+                 ) VALUES (1, 'src/existing.ts', 'existing.ts', 'src', 'ts', 'file', 100, 1000, 'h1', 1, 1000, 1000)",
+                [],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO parse_results (
+                    file_id, project_id, parser_id, parser_version, parser_config_fingerprint,
+                    ast_normalization_version, language, status, content_hash, file_size_bytes,
+                    modified_ms, parse_fingerprint, diagnostics_json, parse_duration_ms,
+                    parsed_at_ms
+                 ) VALUES (1, ?1, 'babel', '1', 'cfg', 1, 'typescript', 'completed', 'h1', 100, 1000, 'pf_v9', NULL, 1.0, 1000)",
+                rusqlite::params![resolved.project_id],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO symbols (
+                    project_id, symbol_id, file_id, parent_symbol_id, name, name_lower, name_tokens,
+                    qualified_name, kind, semantic_role, semantic_confidence, semantic_evidence,
+                    language, start_offset, end_offset, start_line, start_column, end_line, end_column,
+                    is_exported, is_default_export, is_async, is_static, is_abstract, visibility,
+                    confidence, extractor_version, input_fingerprint, extracted_at_ms
+                 ) VALUES (?1, 'sym_v9_1', 1, NULL, 'keepExistingFn', 'keepexistingfn', 'keep existing fn',
+                    'keepExistingFn', 'function', NULL, NULL, NULL, 'typescript', 0, 50, 1, 0, 3, 1,
+                    1, 0, 0, 0, 0, NULL, 1.0, 1, 's_v9', 1000)",
+                rusqlite::params![resolved.project_id],
+            )
+            .unwrap();
+            conn.pragma_update(None, "user_version", 9u32).unwrap();
+        }
+
+        // Open v9 DB with updated v10 Rust Core -> triggers transactional v9 -> v10 migration
+        let info = open_project_storage_internal(
+            &root_a,
+            Some(StorageOpenOptions {
+                data_dir: Some(data_dir_str.clone()),
+                synchronous_mode: None,
+                busy_timeout_ms: None,
+                max_readers: None,
+                cache_max_entries: None,
+                cache_max_bytes: None,
+            }),
+        )
+        .unwrap();
+        let inst = get_open_instance(&info.canonical_root).unwrap();
+        assert_eq!(info.schema_version, 10);
+
+        // Existing files & symbols remain unchanged
+        let sym = get_symbol_by_id_internal(&inst, "sym_v9_1").unwrap().unwrap();
+        assert_eq!(sym.name, "keepExistingFn");
+
+        // Completed parse_results seeded into reference_index_files with 'needs_indexing' (no sync re-index on open)
+        let ref_state = get_reference_index_file_internal(&inst, 1).unwrap().unwrap();
+        assert_eq!(ref_state.index_status, "needs_indexing");
+        assert_eq!(ref_state.parse_fingerprint, "pf_v9");
+        assert_eq!(ref_state.reference_count, 0);
+
+        // Reopen is idempotent
+        close_project_storage_internal(&root_a).unwrap();
+        let info2 = open_project_storage_internal(
+            &root_a,
+            Some(StorageOpenOptions {
+                data_dir: Some(data_dir_str),
+                synchronous_mode: None,
+                busy_timeout_ms: None,
+                max_readers: None,
+                cache_max_entries: None,
+                cache_max_bytes: None,
+            }),
+        )
+        .unwrap();
+        assert_eq!(info2.schema_version, 10);
+        assert_eq!(info2.reopened, true);
     }
 }

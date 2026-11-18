@@ -1382,6 +1382,43 @@ interface NativeBinding {
   ): Promise<CheckpointResult>;
   verifyProjectStorage(projectRoot: string): Promise<StorageVerificationResult>;
   getStorageStats(projectRoot: string): Promise<StorageStats>;
+  replaceFileReferences(
+    projectRoot: string,
+    bundle: FileReferenceBundleInput
+  ): Promise<ReferenceBatchReplaceResult>;
+  replaceFileReferencesBatch(
+    projectRoot: string,
+    bundles: FileReferenceBundleInput[]
+  ): Promise<ReferenceBatchReplaceResult>;
+  deleteReferencesByFileIds(
+    projectRoot: string,
+    fileIds: number[]
+  ): Promise<ReferenceDeleteResult>;
+  queryOutgoingReferences(
+    projectRoot: string,
+    fileId: number,
+    options?: ReferenceQueryOptions
+  ): Promise<StoredSymbolReferenceRecord[]>;
+  queryIncomingReferencesBySymbol(
+    projectRoot: string,
+    targetSymbolId: string,
+    options?: ReferenceQueryOptions
+  ): Promise<StoredSymbolReferenceRecord[]>;
+  queryIncomingReferencesByFile(
+    projectRoot: string,
+    targetFileId: number,
+    options?: ReferenceQueryOptions
+  ): Promise<StoredSymbolReferenceRecord[]>;
+  getReferenceIndexFile(
+    projectRoot: string,
+    fileId: number
+  ): Promise<ReferenceIndexFileRecord | null>;
+  listReferenceIndexFiles(
+    projectRoot: string,
+    indexStatus?: string,
+    afterFileId?: number,
+    limit?: number
+  ): Promise<ReferenceIndexFileRecord[]>;
 }
 
 let nativeBinding: NativeBinding | null = null;
@@ -2240,4 +2277,165 @@ export async function getKnowledgeIndexStats(
   projectRoot: string
 ): Promise<KnowledgeIndexStats> {
   return requireStorageBinding().getKnowledgeIndexStats(projectRoot);
+}
+
+// ── Schema v10 Persistent Symbol References ───────────────────────────────────
+
+export interface SymbolReferenceInput {
+  referenceId: string;
+  fromSymbolId?: string | null;
+  fromSymbolName?: string | null;
+  fromSymbolLine?: number | null;
+  targetFileId?: number | null;
+  targetSymbolId?: string | null;
+  targetSymbolName?: string | null;
+  refKind: "calls_symbol" | "references_symbol" | "binds_handler" | "renders_component" | "dispatches_thunk" | string;
+  resolutionStatus: "resolved" | "ambiguous" | "unresolved" | string;
+  targetResolutionKind?: string | null;
+  provenance: string;
+  confidence: number;
+  resolutionReason: string;
+  sourceName: string;
+  qualifierName?: string | null;
+  callbackPropName?: string | null;
+  isShadowedRoot: boolean;
+  candidateCount: number;
+  candidateTargetsJson?: string | null;
+  startOffset: number;
+  endOffset: number;
+  line: number;
+}
+
+export interface FileReferenceBundleInput {
+  fileId: number;
+  parseFingerprint: string;
+  exportSurfaceFingerprint: string;
+  extractorVersion: number;
+  resolverVersion: number;
+  indexStatus?: "needs_indexing" | "indexed" | "stale" | "failed" | string;
+  references: SymbolReferenceInput[];
+}
+
+export interface StoredSymbolReferenceRecord {
+  projectId: string;
+  referenceId: string;
+  fileId: number;
+  fromSymbolId: string | null;
+  fromSymbolName: string | null;
+  fromSymbolLine: number | null;
+  targetFileId: number | null;
+  targetSymbolId: string | null;
+  targetSymbolName: string | null;
+  refKind: string;
+  resolutionStatus: string;
+  targetResolutionKind: string | null;
+  provenance: string;
+  confidence: number;
+  resolutionReason: string;
+  sourceName: string;
+  qualifierName: string | null;
+  callbackPropName: string | null;
+  isShadowedRoot: boolean;
+  candidateCount: number;
+  candidateTargetsJson: string | null;
+  startOffset: number;
+  endOffset: number;
+  line: number;
+  sourceParseFingerprint: string;
+  createdAtMs: number;
+}
+
+export interface ReferenceIndexFileRecord {
+  fileId: number;
+  projectId: string;
+  parseFingerprint: string;
+  exportSurfaceFingerprint: string;
+  extractorVersion: number;
+  resolverVersion: number;
+  indexStatus: string;
+  referenceCount: number;
+  resolvedCount: number;
+  ambiguousCount: number;
+  unresolvedCount: number;
+  indexedAtMs: number;
+}
+
+export interface ReferenceQueryOptions {
+  refKinds?: string[];
+  resolvedOnly?: boolean;
+  limit?: number;
+}
+
+export interface ReferenceBatchReplaceResult {
+  filesProcessed: number;
+  referencesPersisted: number;
+  noiseSkipped: number;
+  durationMs: number;
+}
+
+export interface ReferenceDeleteResult {
+  filesCleared: number;
+  referencesDeleted: number;
+  durationMs: number;
+}
+
+export async function replaceFileReferences(
+  projectRoot: string,
+  bundle: FileReferenceBundleInput
+): Promise<ReferenceBatchReplaceResult> {
+  return requireStorageBinding().replaceFileReferences(projectRoot, bundle);
+}
+
+export async function replaceFileReferencesBatch(
+  projectRoot: string,
+  bundles: FileReferenceBundleInput[]
+): Promise<ReferenceBatchReplaceResult> {
+  return requireStorageBinding().replaceFileReferencesBatch(projectRoot, bundles);
+}
+
+export async function deleteReferencesByFileIds(
+  projectRoot: string,
+  fileIds: number[]
+): Promise<ReferenceDeleteResult> {
+  return requireStorageBinding().deleteReferencesByFileIds(projectRoot, fileIds);
+}
+
+export async function queryOutgoingReferences(
+  projectRoot: string,
+  fileId: number,
+  options?: ReferenceQueryOptions
+): Promise<StoredSymbolReferenceRecord[]> {
+  return requireStorageBinding().queryOutgoingReferences(projectRoot, fileId, options);
+}
+
+export async function queryIncomingReferencesBySymbol(
+  projectRoot: string,
+  targetSymbolId: string,
+  options?: ReferenceQueryOptions
+): Promise<StoredSymbolReferenceRecord[]> {
+  return requireStorageBinding().queryIncomingReferencesBySymbol(projectRoot, targetSymbolId, options);
+}
+
+export async function queryIncomingReferencesByFile(
+  projectRoot: string,
+  targetFileId: number,
+  options?: ReferenceQueryOptions
+): Promise<StoredSymbolReferenceRecord[]> {
+  return requireStorageBinding().queryIncomingReferencesByFile(projectRoot, targetFileId, options);
+}
+
+export async function getReferenceIndexFile(
+  projectRoot: string,
+  fileId: number
+): Promise<ReferenceIndexFileRecord | null> {
+  return (await requireStorageBinding().getReferenceIndexFile(projectRoot, fileId)) ?? null;
+}
+
+export async function listReferenceIndexFiles(
+  projectRoot: string,
+  indexStatus?: string,
+  afterFileId?: number,
+  limit?: number
+): Promise<ReferenceIndexFileRecord[]> {
+  return requireStorageBinding().listReferenceIndexFiles(projectRoot, indexStatus, afterFileId, limit);
 }

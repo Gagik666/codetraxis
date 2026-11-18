@@ -1,7 +1,10 @@
 use napi_derive::napi;
 
-pub const CURRENT_SCHEMA_VERSION: u32 = 9;
-pub const STORAGE_ENGINE_VERSION: &str = "codetraxis-storage/9 (sqlite-wal)";
+pub const CURRENT_SCHEMA_VERSION: u32 = 10;
+pub const STORAGE_ENGINE_VERSION: &str = "codetraxis-storage/10 (sqlite-wal)";
+pub const MAX_REFERENCE_BATCH_FILES: usize = 1_000;
+pub const MAX_REFERENCES_PER_BATCH: usize = 100_000;
+pub const MAX_CANDIDATE_TARGETS_JSON_BYTES: usize = 4_096;
 pub const MAX_KNOWLEDGE_BATCH_UNITS: usize = 20_000;
 pub const DEFAULT_KNOWLEDGE_SEARCH_LIMIT: u32 = 30;
 pub const MAX_KNOWLEDGE_SEARCH_LIMIT: u32 = 200;
@@ -1171,4 +1174,116 @@ pub struct KnowledgeIndexStats {
     pub tracked_files: i64,
     pub fts5_enabled: bool,
     pub by_type: Vec<KnowledgeUnitTypeCount>,
+}
+
+#[napi(object)]
+#[derive(Clone, Debug)]
+pub struct SymbolReferenceInput {
+    pub reference_id: String,
+    pub from_symbol_id: Option<String>,
+    pub from_symbol_name: Option<String>,
+    pub from_symbol_line: Option<i64>,
+    pub target_file_id: Option<i64>,
+    pub target_symbol_id: Option<String>,
+    pub target_symbol_name: Option<String>,
+    pub ref_kind: String,
+    pub resolution_status: String,
+    pub target_resolution_kind: Option<String>,
+    pub provenance: String,
+    pub confidence: f64,
+    pub resolution_reason: String,
+    pub source_name: String,
+    pub qualifier_name: Option<String>,
+    pub callback_prop_name: Option<String>,
+    pub is_shadowed_root: bool,
+    pub candidate_count: u32,
+    pub candidate_targets_json: Option<String>,
+    pub start_offset: i64,
+    pub end_offset: i64,
+    pub line: i64,
+}
+
+#[napi(object)]
+#[derive(Clone, Debug)]
+pub struct FileReferenceBundleInput {
+    pub file_id: i64,
+    pub parse_fingerprint: String,
+    pub export_surface_fingerprint: String,
+    pub extractor_version: u32,
+    pub resolver_version: u32,
+    pub index_status: Option<String>,
+    pub references: Vec<SymbolReferenceInput>,
+}
+
+#[napi(object)]
+#[derive(Clone, Debug, PartialEq)]
+pub struct StoredSymbolReferenceRecord {
+    pub project_id: String,
+    pub reference_id: String,
+    pub file_id: i64,
+    pub from_symbol_id: Option<String>,
+    pub from_symbol_name: Option<String>,
+    pub from_symbol_line: Option<i64>,
+    pub target_file_id: Option<i64>,
+    pub target_symbol_id: Option<String>,
+    pub target_symbol_name: Option<String>,
+    pub ref_kind: String,
+    pub resolution_status: String,
+    pub target_resolution_kind: Option<String>,
+    pub provenance: String,
+    pub confidence: f64,
+    pub resolution_reason: String,
+    pub source_name: String,
+    pub qualifier_name: Option<String>,
+    pub callback_prop_name: Option<String>,
+    pub is_shadowed_root: bool,
+    pub candidate_count: u32,
+    pub candidate_targets_json: Option<String>,
+    pub start_offset: i64,
+    pub end_offset: i64,
+    pub line: i64,
+    pub source_parse_fingerprint: String,
+    pub created_at_ms: i64,
+}
+
+#[napi(object)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReferenceIndexFileRecord {
+    pub file_id: i64,
+    pub project_id: String,
+    pub parse_fingerprint: String,
+    pub export_surface_fingerprint: String,
+    pub extractor_version: u32,
+    pub resolver_version: u32,
+    pub index_status: String,
+    pub reference_count: i64,
+    pub resolved_count: i64,
+    pub ambiguous_count: i64,
+    pub unresolved_count: i64,
+    pub indexed_at_ms: i64,
+}
+
+#[napi(object)]
+#[derive(Clone, Debug, Default)]
+pub struct ReferenceQueryOptions {
+    pub ref_kinds: Option<Vec<String>>,
+    pub resolved_only: Option<bool>,
+    pub limit: Option<u32>,
+}
+
+#[napi(object)]
+#[derive(Clone, Debug)]
+pub struct ReferenceBatchReplaceResult {
+    pub files_processed: u32,
+    pub references_persisted: u32,
+    pub noise_skipped: u32,
+    pub duration_ms: f64,
+}
+
+#[napi(object)]
+#[derive(Clone, Debug)]
+pub struct ReferenceDeleteResult {
+    pub files_cleared: u32,
+    pub references_deleted: u32,
+    pub duration_ms: f64,
 }
