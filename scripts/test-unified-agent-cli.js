@@ -213,11 +213,26 @@ async function testUnifiedCliAndRuntimeCapture() {
     // 3. context build & knowledge search + context size measurement
     const contextRes = await runInProject(["context", "build", "--task", "verifyToken session handling", "--compact"]);
     assert.equal(contextRes.status, 0);
+    assert.ok(!contextRes.stdout.trim().includes("\n"), "Default/compact CLI output must be single-line minified JSON");
     const contextJson = JSON.parse(contextRes.stdout);
     assert.equal(contextJson.command, "context.build");
-    assert.ok(contextJson.data.context.citations.length > 0);
+    assert.equal(contextJson.data.context.citations, undefined, "citations gated behind --explain");
+    assert.ok(
+      contextJson.data.context.relevantFiles.every((f) => f.relativePath && f.relevanceReasons === undefined),
+      "relevantFiles must retain relativePath and omit relevanceReasons without --explain"
+    );
     assert.ok(!JSON.stringify(contextJson).includes("never_leak_this_secret_987"));
     const compactContextBytes = Buffer.byteLength(contextRes.stdout, "utf8");
+
+    const explainCtxRes = await runInProject(["context", "build", "--task", "verifyToken session handling", "--compact", "--explain", "--pretty"]);
+    assert.equal(explainCtxRes.status, 0);
+    assert.ok(explainCtxRes.stdout.includes("\n  "), "--pretty must indent JSON");
+    const explainCtxJson = JSON.parse(explainCtxRes.stdout);
+    assert.ok(explainCtxJson.data.context.citations.length > 0, "--explain must include citations");
+    assert.ok(
+      explainCtxJson.data.context.relevantFiles.every((f) => Array.isArray(f.relevanceReasons)),
+      "--explain must include relevanceReasons"
+    );
 
     // b1 invariant: even when --types symbol excludes file/module units, relevantFiles is derived from relevantSymbols/excerpts and capped at 8
     const symOnlyCtxRes = await runInProject([

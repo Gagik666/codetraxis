@@ -30,6 +30,7 @@ export async function runKnowledgeCommand({ subcommand, restArgs, conn, projectI
 
   const project = raw.project || {};
   const candidates = Array.isArray(raw.candidates) ? raw.candidates : [];
+  const explain = Boolean(flags.explain);
 
   return {
     command: "knowledge.search",
@@ -42,10 +43,16 @@ export async function runKnowledgeCommand({ subcommand, restArgs, conn, projectI
             unitType: c.unitType,
             title: c.title,
             relativePath: c.relativePath,
+            lineRange: c.lineRange ?? null,
             symbolId: c.symbolId,
             relevanceScore: c.relevanceScore,
+            ...(explain ? { relevanceReasons: c.relevanceReasons ?? [] } : {}),
           }))
-        : candidates,
+        : candidates.map((c) => {
+            if (explain || !c || typeof c !== "object") return c;
+            const { relevanceReasons: _reasons, ...rest } = c;
+            return rest;
+          }),
       metadata: {
         source: "codetraxis",
         indexed: Boolean(project.ready),

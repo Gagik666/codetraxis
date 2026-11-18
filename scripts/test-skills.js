@@ -677,7 +677,33 @@ async function testLocalApiSecurityCliAndIntegration() {
     assert.equal(cliGraphPath.data.found, true);
     assert.equal(cliGraphPath.data.hopCount, 2);
 
-    const cliContext = JSON.parse(
+    const cliRawStdout = (await runQueryCli(
+      queryScript,
+      [
+        "context",
+        "build",
+        "--task",
+        "token verification",
+        "--focus-paths",
+        "src/auth/tokenService.ts",
+        "--focus-symbols",
+        "verifyToken",
+        "--max-tokens",
+        "2500",
+      ],
+      cliEnv
+    )).stdout;
+    assert.ok(!cliRawStdout.trim().includes("\n"), "Default CLI output must be single-line minified JSON");
+    const cliContext = JSON.parse(cliRawStdout);
+    assert.equal(cliContext.success, true);
+    assert.equal(cliContext.data.context.citations, undefined, "citations must be omitted unless --explain is passed");
+    assert.ok(
+      cliContext.data.context.relevantSymbols.every((s) => s.relativePath && s.lineRange && s.relevanceReasons === undefined),
+      "relevantSymbols must retain path and lineRange while omitting relevanceReasons without --explain"
+    );
+    assert.ok(!JSON.stringify(cliContext).includes("super_secret_env_999"));
+
+    const cliExplainJson = JSON.parse(
       (await runQueryCli(
         queryScript,
         [
@@ -685,19 +711,18 @@ async function testLocalApiSecurityCliAndIntegration() {
           "build",
           "--task",
           "token verification",
-          "--focus-paths",
-          "src/auth/tokenService.ts",
-          "--focus-symbols",
-          "verifyToken",
+          "--explain",
           "--max-tokens",
           "2500",
         ],
         cliEnv
       )).stdout
     );
-    assert.equal(cliContext.success, true);
-    assert.ok(cliContext.data.context.citations.length > 0);
-    assert.ok(!JSON.stringify(cliContext).includes("super_secret_env_999"));
+    assert.ok(cliExplainJson.data.context.citations.length > 0, "--explain must restore citations");
+    assert.ok(
+      cliExplainJson.data.context.relevantSymbols.every((s) => Array.isArray(s.relevanceReasons)),
+      "--explain must restore relevanceReasons"
+    );
 
     // API-level check: POST /context returns server-derived ContextPack.relevantFiles even when unitTypes=["symbol"]
     const apiSymCtxRes = await fetch(`${baseUrl}/context`, {

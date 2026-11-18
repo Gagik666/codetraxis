@@ -42,8 +42,10 @@ export async function runProjectCommand({ subcommand, conn, projectId, flags, ti
         knowledgeUnits: statusRaw.knowledge?.totalUnits ?? statusRaw.storage?.knowledgeUnitCount ?? null,
       },
       technologiesDetectedFromPackages: externalPackages,
-      architectureUnits: units.slice(0, compact ? 8 : 20),
-      ...(compact ? {} : { excerpts: overview.excerpts ?? [], citations: overview.citations ?? [] }),
+      architectureUnits: units
+        .slice(0, compact ? 8 : 20)
+        .map((u) => (flags.explain ? u : { ...u, relevanceReasons: undefined })),
+      ...(compact ? {} : { excerpts: overview.excerpts ?? [], ...(flags.explain ? { citations: overview.citations ?? [] } : {}) }),
       metadata: {
         source: "codetraxis",
         indexed: Boolean(project.ready),

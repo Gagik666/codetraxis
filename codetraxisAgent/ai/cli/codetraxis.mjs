@@ -56,7 +56,9 @@ Commands:
   file context --path <relativePath>      Inspect indexed file symbols, imports, exports & excerpt
 
 Global Options:
-  --compact             Minimize payload size & whitespace for low-token prompts
+  --compact             Tighten item & token budgets for low-token prompts
+  --explain             Include relevanceReasons and citations on output items
+  --pretty              Pretty-print JSON with indentation (minified by default)
   --max-bytes <bytes>   Enforce strict response byte limit
   --project-id <id>     Target specific registered project ID
   --port <port>         Connect to specific local CodeTraxis port
@@ -129,6 +131,7 @@ export async function executeUnifiedCli(argv, options = {}) {
     const timeoutMs = parsePositiveIntFlag(flags.timeout, "timeout") ?? DEFAULT_TIMEOUT_MS;
     const maxBytes = parsePositiveIntFlag(flags["max-bytes"], "max-bytes");
     const compact = Boolean(flags.compact);
+    const pretty = Boolean(flags.pretty);
     const skillRoot = options.skillRoot !== undefined ? options.skillRoot : detectSkillRoot();
     const skillBinding = readSkillBinding(skillRoot);
     const explicitProjectId =
@@ -217,7 +220,7 @@ export async function executeUnifiedCli(argv, options = {}) {
         );
     }
 
-    const out = formatSuccessEnvelope(result.command, result.data, { compact, maxBytes });
+    const out = formatSuccessEnvelope(result.command, result.data, { compact, pretty, maxBytes });
     process.stdout.write(out + "\n");
     return { exitCode: EXIT_CODES.OK, printed: true };
   } catch (err) {

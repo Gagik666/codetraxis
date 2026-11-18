@@ -118,6 +118,7 @@ export async function runSymbolsCommand({ subcommand, restArgs, conn, projectId,
     );
     const project = raw.project || {};
     const pack = raw.contextPack || {};
+    const explain = Boolean(flags.explain);
     return {
       command: "symbols.context",
       data: {
@@ -125,7 +126,7 @@ export async function runSymbolsCommand({ subcommand, restArgs, conn, projectId,
         symbol: raw.symbol ?? null,
         relatedFiles: raw.relatedFiles ?? [],
         excerpts: compact ? (pack.excerpts ?? []).slice(0, 3) : (pack.excerpts ?? []),
-        citations: pack.citations ?? [],
+        ...(explain ? { citations: pack.citations ?? [] } : {}),
         metadata: {
           source: "codetraxis",
           indexed: Boolean(project.ready),

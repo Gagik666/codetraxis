@@ -122,6 +122,7 @@ function trimLargestArrays(obj, targetBytes, compactSerialization) {
 
 export function formatSuccessEnvelope(commandName, data, options = {}) {
   const compact = Boolean(options.compact);
+  const pretty = Boolean(options.pretty);
   const maxBytes = options.maxBytes ?? (compact ? COMPACT_MAX_BYTES : DEFAULT_MAX_BYTES);
 
   const envelope = {
@@ -131,7 +132,8 @@ export function formatSuccessEnvelope(commandName, data, options = {}) {
     error: null,
   };
 
-  const { value, compactSerialization } = trimLargestArrays(envelope, maxBytes, compact);
+  // Minified JSON is the default; only emit pretty-printed JSON when --pretty is requested
+  const { value, compactSerialization } = trimLargestArrays(envelope, maxBytes, !pretty);
   return serialize(value, compactSerialization);
 }
 

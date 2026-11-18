@@ -15,6 +15,7 @@ export async function runContextCommand({ subcommand, restArgs, conn, projectId,
 
   const maxTokens =
     parsePositiveIntFlag(flags["max-tokens"], "max-tokens") ?? (compact ? 2000 : 4000);
+  const explain = Boolean(flags.explain);
   const maxGraphDepth = parsePositiveIntFlag(flags.depth, "depth");
   const focusPaths = parseCsvFlag(flags["focus-paths"]);
   const focusSymbols = parseCsvFlag(flags["focus-symbols"]);
@@ -49,16 +50,21 @@ export async function runContextCommand({ subcommand, restArgs, conn, projectId,
       relativePath: u.relativePath ?? null,
       lineRange: u.lineRange ?? null,
       relevanceScore: u.relevanceScore ?? null,
-      relevanceReasons: u.relevanceReasons ?? [],
+      ...(explain ? { relevanceReasons: u.relevanceReasons ?? [] } : {}),
     }));
 
   const dependencies = Array.isArray(pack.relationships) ? pack.relationships : [];
   const rawExcerpts = Array.isArray(pack.excerpts) ? pack.excerpts : [];
   const emittedSymbols = compact ? relevantSymbols.slice(0, 12) : relevantSymbols;
   const emittedExcerpts = compact ? rawExcerpts.slice(0, 4) : rawExcerpts;
-  const relevantFiles = Array.isArray(pack.relevantFiles)
+  const rawRelevantFiles = Array.isArray(pack.relevantFiles)
     ? pack.relevantFiles.slice(0, MAX_RELEVANT_FILES)
     : [];
+  const relevantFiles = rawRelevantFiles.map((f) => {
+    if (explain || !f || typeof f !== "object") return f;
+    const { relevanceReasons: _reasons, ...rest } = f;
+    return rest;
+  });
 
   return {
     command: "context.build",
@@ -70,7 +76,7 @@ export async function runContextCommand({ subcommand, restArgs, conn, projectId,
         relevantSymbols: emittedSymbols.map(({ fileId: _fileId, ...rest }) => rest),
         graphRelationships: compact ? dependencies.slice(0, 10) : dependencies,
         excerpts: emittedExcerpts,
-        citations: pack.citations ?? [],
+        ...(explain ? { citations: pack.citations ?? [] } : {}),
         ...(compact
           ? {}
           : {
