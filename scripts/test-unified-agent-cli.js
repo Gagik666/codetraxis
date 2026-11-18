@@ -7,6 +7,7 @@ const fs = require("node:fs");
 const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 const express = require("express");
 const { WebSocket } = require("../server/node_modules/ws");
 
@@ -217,6 +218,49 @@ async function testUnifiedCliAndRuntimeCapture() {
     assert.ok(contextJson.data.context.citations.length > 0);
     assert.ok(!JSON.stringify(contextJson).includes("never_leak_this_secret_987"));
     const compactContextBytes = Buffer.byteLength(contextRes.stdout, "utf8");
+
+    // b1 invariant: even when --types symbol excludes file/module units, relevantFiles is derived from relevantSymbols/excerpts and capped at 8
+    const symOnlyCtxRes = await runInProject([
+      "context",
+      "build",
+      "--task",
+      "verifyToken",
+      "--types",
+      "symbol",
+      "--compact",
+    ]);
+    assert.equal(symOnlyCtxRes.status, 0);
+    const symOnlyCtxJson = JSON.parse(symOnlyCtxRes.stdout);
+    assert.ok(symOnlyCtxJson.data.context.relevantSymbols.length > 0, "Expected relevantSymbols for verifyToken");
+    assert.ok(
+      symOnlyCtxJson.data.context.relevantFiles.length > 0 && symOnlyCtxJson.data.context.relevantFiles.length <= 8,
+      "b1 invariant: relevantFiles must be non-empty when relevantSymbols is non-empty and capped at 8"
+    );
+    assert.ok(
+      symOnlyCtxJson.data.context.relevantFiles.some((f) => f.relativePath === "src/auth/tokenService.ts"),
+      "b1 must derive declaring file src/auth/tokenService.ts from relevantSymbols"
+    );
+
+    const { deriveRelevantFiles, MAX_RELEVANT_FILES } = await import(
+      pathToFileURL(path.resolve(__dirname, "../codetraxisAgent/ai/cli/commands/context.mjs")).href
+    );
+    const syntheticDerived = deriveRelevantFiles(
+      [],
+      Array.from({ length: 10 }, (_, idx) => ({
+        symbolId: `sym_${idx}`,
+        name: `fn${idx}`,
+        fileId: idx + 1,
+        relativePath: idx === 9 ? "src/f0.ts" : `src/f${idx}.ts`,
+        relevanceScore: 50,
+      })),
+      [
+        { fileId: 99, relativePath: "src/excerptOnly.ts", kind: "source" },
+        { fileId: 100, relativePath: "README.md", kind: "documentation" },
+      ]
+    );
+    assert.equal(syntheticDerived.length, MAX_RELEVANT_FILES);
+    assert.equal(syntheticDerived[0].relativePath, "src/f0.ts");
+    assert.ok(!syntheticDerived.some((f) => f.relativePath === "README.md"));
 
     const knowledgeRes = await runInProject(["knowledge", "search", "handleLogin"]);
     assert.equal(knowledgeRes.status, 0);
