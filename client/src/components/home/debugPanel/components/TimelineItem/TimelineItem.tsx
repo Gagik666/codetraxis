@@ -2,6 +2,7 @@ import React, { useRef, useLayoutEffect } from "react";
 import type {
   DebugEvent,
   NetworkEvent,
+  NetworkSourceLocation,
   ConsoleEvent,
 } from "../../../../../redux/debugSlice/types";
 import { formatTime, formatDelta } from "../../utils/formatters";
@@ -25,6 +26,7 @@ export interface TimelineItemProps {
   onResponseViewChange?: (id: string, view: ResponseView) => void;
   onJsonPathToggle?: (id: string, section: string, path: string, expanded: boolean) => void;
   onMeasure?: (id: string, height: number) => void;
+  onOpenSource?: (location: NetworkSourceLocation) => void | Promise<void>;
 }
 
 const TimelineItemComponent: React.FC<TimelineItemProps> = ({
@@ -37,6 +39,7 @@ const TimelineItemComponent: React.FC<TimelineItemProps> = ({
   onResponseViewChange,
   onJsonPathToggle,
   onMeasure,
+  onOpenSource,
 }) => {
   const itemRef = useRef<HTMLDivElement | null>(null);
 
@@ -110,6 +113,7 @@ const TimelineItemComponent: React.FC<TimelineItemProps> = ({
               onTabChange={onTabChange}
               onResponseViewChange={onResponseViewChange}
               onJsonPathToggle={onJsonPathToggle}
+              onOpenSource={onOpenSource}
             />
           )}
           {event.type === "console" && (
@@ -136,6 +140,7 @@ export const TimelineItem = React.memo(
     prev.onTabChange === next.onTabChange &&
     prev.onResponseViewChange === next.onResponseViewChange &&
     prev.onJsonPathToggle === next.onJsonPathToggle &&
+    prev.onOpenSource === next.onOpenSource &&
     prev.onMeasure === next.onMeasure
 );
 

@@ -52,12 +52,12 @@ function writeFileSyncEnsure(filePath, content) {
   fs.writeFileSync(filePath, content, "utf8");
 }
 
-async function waitForIndexed(lifecycle, projectRoot, timeoutMs = 60000) {
+async function waitForIndexed(lifecycle, projectRoot, timeoutMs = 60000, minRevision = 0) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try {
       const st = lifecycle.pipelineManager.getProjectPipelineStatus(projectRoot);
-      if (st.stages[KNOWLEDGE_INDEX_STAGE_ID]?.status === "completed") return st;
+      if (st.currentRevision >= minRevision && st.pendingJobs === 0 && st.activeJobs === 0 && st.stages[KNOWLEDGE_INDEX_STAGE_ID]?.status === "completed") return st;
     } catch {
       // starting
     }
@@ -70,6 +70,35 @@ async function measureAsync(fn) {
   const t0 = nowMs();
   const result = await fn();
   return { durationMs: Number((nowMs() - t0).toFixed(2)), result };
+}
+
+function percentile(values, fraction) {
+  const sorted = [...values].sort((a, b) => a - b);
+  return Number(sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * fraction) - 1)].toFixed(2));
+}
+
+async function measureSeries(samples, fn) {
+  const durations = [];
+  const bytes = [];
+  let failures = 0;
+  for (let i = 0; i < samples; i++) {
+    const started = nowMs();
+    try {
+      const result = await fn(i);
+      durations.push(nowMs() - started);
+      bytes.push(Buffer.byteLength(typeof result === "string" ? result : JSON.stringify(result), "utf8"));
+    } catch {
+      failures++;
+    }
+  }
+  return {
+    samples,
+    failures,
+    timeouts: 0,
+    p50Ms: percentile(durations, 0.5),
+    p95Ms: percentile(durations, 0.95),
+    responseBytesP50: percentile(bytes, 0.5),
+  };
 }
 
 async function run200FileSkillBenchmark() {
@@ -142,6 +171,7 @@ async function run200FileSkillBenchmark() {
         runtimeDir,
       })
     );
+    await waitForIndexed(lifecycle, projectRoot, 60000, pStatus.currentRevision + 1);
 
     const queryScript = path.join(installAllM.result[0].targetDir, "scripts", "codetraxis.mjs");
     const env = { ...process.env, CODETRAXIS_RUNTIME_DIR: runtimeDir };
@@ -202,6 +232,59 @@ async function run200FileSkillBenchmark() {
       )
     );
 
+    const sampleCount = 12;
+    const explicitCli = (args) => execFileAsync(
+      "node",
+      [queryScript, ...args, "--port", String(port), "--project-id", pStatus.projectId, "--compact"],
+      { cwd: projectRoot, env }
+    ).then((result) => result.stdout);
+    const post = async (route, body) => {
+      const response = await fetch(`${baseUrl}${route}`, { method: "POST", headers, body: JSON.stringify({ projectId: pStatus.projectId, ...body }) });
+      const text = await response.text();
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return text;
+    };
+    const resourceBefore = process.resourceUsage();
+    const rssBeforeSeries = process.memoryUsage().rss;
+    const phase8b = {
+      externalProcessStartup: await measureSeries(sampleCount, () => execFileAsync("node", ["-e", ""], { env }).then((result) => result.stdout)),
+      cliModuleAndArgumentStartup: await measureSeries(sampleCount, () => execFileAsync("node", [queryScript, "--help"], { env }).then((result) => result.stdout)),
+      context: {
+        cli: await measureSeries(sampleCount, () => explicitCli(["context", "build", "--task", "computeLedgerBalance ledger", "--max-tokens", "2500"])),
+        http: await measureSeries(sampleCount, () => post("/context", { query: "computeLedgerBalance ledger", maxTokens: 2500 })),
+        server: await measureSeries(sampleCount, () => skillsHandle.queryService.buildContext({ projectId: pStatus.projectId, query: "computeLedgerBalance ledger", maxTokens: 2500 })),
+      },
+      knowledge: {
+        cli: await measureSeries(sampleCount, () => explicitCli(["knowledge", "search", "computeLedgerBalance", "--limit", "10"])),
+        http: await measureSeries(sampleCount, () => post("/search", { query: "computeLedgerBalance", limit: 10 })),
+        server: await measureSeries(sampleCount, () => skillsHandle.queryService.searchKnowledge({ projectId: pStatus.projectId, query: "computeLedgerBalance", limit: 10 })),
+      },
+      symbols: {
+        cli: await measureSeries(sampleCount, () => explicitCli(["symbols", "find", "computeLedgerBalance", "--exact", "--limit", "10"])),
+        http: await measureSeries(sampleCount, () => post("/symbols/find", { query: "computeLedgerBalance", exact: true, limit: 10 })),
+        server: await measureSeries(sampleCount, () => skillsHandle.queryService.findSymbols({ projectId: pStatus.projectId, query: "computeLedgerBalance", exact: true, limit: 10 })),
+      },
+      graphDependents: {
+        cli: await measureSeries(sampleCount, () => explicitCli(["graph", "dependents", "--symbol", "computeLedgerBalance", "--depth", "1", "--limit", "50"])),
+        http: await measureSeries(sampleCount, () => post("/graph/neighbors", { symbol: "computeLedgerBalance", direction: "incoming", depth: 1, limit: 50 })),
+        server: await measureSeries(sampleCount, () => skillsHandle.queryService.getGraphNeighbors({ projectId: pStatus.projectId, symbol: "computeLedgerBalance", direction: "incoming", depth: 1, limit: 50 })),
+      },
+    };
+    const serializationPayload = await skillsHandle.queryService.buildContext({ projectId: pStatus.projectId, query: "computeLedgerBalance ledger", maxTokens: 2500 });
+    const serializedPayload = JSON.stringify(serializationPayload);
+    phase8b.serialization = {
+      encode: await measureSeries(sampleCount, () => Promise.resolve(JSON.stringify(serializationPayload))),
+      decode: await measureSeries(sampleCount, () => Promise.resolve(JSON.parse(serializedPayload))),
+    };
+    const resourceAfter = process.resourceUsage();
+    phase8b.serverProcessResources = {
+      userCpuMs: Number(((resourceAfter.userCPUTime - resourceBefore.userCPUTime) / 1000).toFixed(2)),
+      systemCpuMs: Number(((resourceAfter.systemCPUTime - resourceBefore.systemCPUTime) / 1000).toFixed(2)),
+      rssBeforeBytes: rssBeforeSeries,
+      rssAfterBytes: process.memoryUsage().rss,
+      maxRssKb: resourceAfter.maxRSS,
+    };
+
     const counter = new ApproxCharTokenCounter();
     const skillMdBytes = Buffer.byteLength(
       fs.readFileSync(path.join(installAllM.result[0].targetDir, "SKILL.md"), "utf8"),
@@ -236,6 +319,7 @@ async function run200FileSkillBenchmark() {
       contextReductionPct: Number(((1 - cliCompactBytes / Math.max(1, rawSourceBytes)) * 100).toFixed(1)),
       contextPackEstimatedTokens: ctxPackEstTokens,
       peakRssMb: Number((process.memoryUsage().rss / (1024 * 1024)).toFixed(1)),
+      phase8b,
     };
   } finally {
     await skillsHandle.close();
@@ -358,13 +442,15 @@ async function seed25kScaleFixture(tmpRoot) {
     );
   }
 
-  const insStage = db.prepare("INSERT OR REPLACE INTO index_stage_state(stage_id, project_id, stage_version, input_revision, input_fingerprint, output_revision, status, started_at_ms, completed_at_ms, retry_count, updated_at_ms) VALUES (?, ?, ?, 1, 'bench', 1, 'completed', 1700000000000, 1700000000000, 0, 1700000000000)");
+  const insStage = db.prepare("INSERT OR REPLACE INTO index_stage_state(stage_id, project_id, stage_version, input_revision, input_fingerprint, output_revision, status, started_at_ms, completed_at_ms, retry_count, updated_at_ms) VALUES (?, ?, ?, 2, 'bench', 2, 'completed', 1700000000000, 1700000000000, 0, 1700000000000)");
   for (const [sid, ver] of [
-    ["project-discovery", 1],
+    ["project-discovery", 2],
     ["file-classification", 1],
     ["source-parsing", 1],
     ["symbol-index", 1],
-    ["dependency-index", 1],
+    ["literal-index", 1],
+    ["dependency-index", 2],
+    ["reference-index", 3],
     ["project-graph", 1],
     ["knowledge-index", 1],
   ]) {
@@ -386,6 +472,7 @@ async function run25kScaleSkillBenchmark() {
   const lifecycle = new ProjectLifecycleController();
   await lifecycle.pipelineManager.startProjectIndexing(seeded.canonicalRoot, {
     dataDir: seeded.dataDir,
+    revision: 1,
     autoSchedule: false,
   });
 
@@ -419,13 +506,12 @@ async function run25kScaleSkillBenchmark() {
   const skillsHandle = createSkillsHttpRouter({ lifecycle: scaleLifecycle, securityConfig });
   app.use(LOCAL_API_PREFIX, skillsHandle.router);
 
-  const [installed] = installSkillForClients({
-    projectRoot: seeded.projectRoot,
-    client: "cursor",
+  const installed = await generateSkillBundle({
+    outputDir: path.join(tmp, "generated", SKILL_NAME),
     projectId: seeded.projectId,
     runtimeDir,
   });
-  const queryScript = path.join(installed.targetDir, "scripts", "codetraxis.mjs");
+  const queryScript = path.join(installed.outputDir, "scripts", "codetraxis.mjs");
   const env = { ...process.env, CODETRAXIS_RUNTIME_DIR: runtimeDir };
 
   try {
@@ -663,6 +749,7 @@ async function runTaskQualityBenchmark() {
     projectId: pStatus.projectId,
     runtimeDir,
   });
+  await waitForIndexed(lifecycle, projectRoot, 60000, pStatus.currentRevision + 1);
   const queryScript = path.join(installed.targetDir, "scripts", "codetraxis.mjs");
   const env = { ...process.env, CODETRAXIS_RUNTIME_DIR: runtimeDir };
 
@@ -756,8 +843,12 @@ async function main() {
   console.log("=== Phase 8R CodeTraxis Agent Skills & Local API Benchmark ===");
   const b200 = await run200FileSkillBenchmark();
   console.log("LIVE_200_FILES:", JSON.stringify(b200));
-  const b25k = await run25kScaleSkillBenchmark();
-  console.log("SCALE_25000_FILES:", JSON.stringify(b25k));
+  try {
+    const b25k = await run25kScaleSkillBenchmark();
+    console.log("SCALE_25000_FILES:", JSON.stringify(b25k));
+  } catch (error) {
+    console.log("SCALE_25000_FILES_BLOCKED:", JSON.stringify({ reason: error instanceof Error ? error.message : String(error) }));
+  }
   const bTasks = await runTaskQualityBenchmark();
   console.log("TASK_QUALITY_BENCHMARK:", JSON.stringify(bTasks));
   console.log("=== PHASE 8R SKILLS BENCHMARK COMPLETE ===");

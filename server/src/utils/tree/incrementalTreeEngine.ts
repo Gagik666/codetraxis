@@ -20,17 +20,23 @@ import {
   recalculateAncestorStatuses,
 } from "./gitStatusTracker";
 import { getGitStatusMap, type GitStatus, type GitStatusMap } from "../git/getGitStatus";
+import { findManagedSkillBundleRoot } from "../../skills/managedSkillBundles";
 
 export interface IncrementalEngineOptions {
   onPatch?: (patch: TreePatchMessage) => void;
   onResync?: (resync: TreeResyncMessage) => void;
+  /** Optional barrier awaited before the baseline scan runs (e.g. watcher coverage ready). */
+  beforeInitialize?: () => Promise<void>;
 }
 
 interface QueuedEvent {
   kind: string;
   path: string;
+  oldPath?: string;
   isDir: boolean;
 }
+
+const MAX_INITIAL_BUFFERED_EVENTS = 10_000;
 
 export class IncrementalTreeEngine {
   public readonly projectId: string;
@@ -40,6 +46,7 @@ export class IncrementalTreeEngine {
   private snapshot: ProjectTreeSnapshot | null = null;
   private isInitialized = false;
   private isInitializing = false;
+  private initPromise: Promise<ProjectTreeSnapshot> | null = null;
   private initialEventBuffer: QueuedEvent[] = [];
 
   private queue: Promise<void> = Promise.resolve();
@@ -73,37 +80,49 @@ export class IncrementalTreeEngine {
       return this.snapshot;
     }
 
-    if (this.isInitializing) {
-      return this.enqueue(() => Promise.resolve(this.snapshot!));
+    if (this.isInitializing && this.initPromise) {
+      return this.initPromise;
     }
 
     this.isInitializing = true;
 
-    try {
-      const fullTree = await buildTreeAsync(this.rootPath);
-      this.snapshot = ProjectTreeSnapshot.fromTreeNodes(
-        this.projectId,
-        this.rootPath,
-        this.appName,
-        fullTree.tree,
-        1
-      );
+    const run = (async (): Promise<ProjectTreeSnapshot> => {
+      try {
+        if (this.options.beforeInitialize) {
+          await this.options.beforeInitialize();
+        }
+        const fullTree = await buildTreeAsync(this.rootPath);
+        this.snapshot = ProjectTreeSnapshot.fromTreeNodes(
+          this.projectId,
+          this.rootPath,
+          this.appName,
+          fullTree.tree,
+          1,
+          fullTree.complete,
+          fullTree.issues
+        );
 
-      this.isInitialized = true;
-      this.isInitializing = false;
+        this.isInitialized = true;
+        this.isInitializing = false;
 
-      // Reconcile any events that arrived while initial scan was running
-      if (this.initialEventBuffer.length > 0) {
-        const buffered = [...this.initialEventBuffer];
-        this.initialEventBuffer.length = 0;
-        await this.handleBatch(buffered);
+        // Reconcile any events that arrived while initial scan was running
+        if (this.initialEventBuffer.length > 0) {
+          const buffered = [...this.initialEventBuffer];
+          this.initialEventBuffer.length = 0;
+          await this.handleBatch(buffered);
+        }
+
+        return this.snapshot;
+      } catch (err) {
+        this.isInitializing = false;
+        throw err;
+      } finally {
+        this.initPromise = null;
       }
+    })();
 
-      return this.snapshot;
-    } catch (err) {
-      this.isInitializing = false;
-      throw err;
-    }
+    this.initPromise = run;
+    return run;
   }
 
   /**
@@ -115,7 +134,14 @@ export class IncrementalTreeEngine {
     }
 
     if (!this.isInitialized || this.isInitializing) {
-      this.initialEventBuffer.push(...events);
+      if (
+        this.initialEventBuffer.some((event) => event.kind === "rescan") ||
+        this.initialEventBuffer.length + events.length > MAX_INITIAL_BUFFERED_EVENTS
+      ) {
+        this.initialEventBuffer = [{ kind: "rescan", path: "", isDir: false }];
+      } else {
+        this.initialEventBuffer.push(...events);
+      }
       return Promise.resolve(null);
     }
 
@@ -162,8 +188,19 @@ export class IncrementalTreeEngine {
     const affectedGitPaths = new Set<string>();
 
     for (const event of events) {
-      const { kind, path: relPath, isDir } = event;
+      const { kind, path: relPath, oldPath, isDir } = event;
       if (!relPath) continue;
+
+      const managedRoot = findManagedSkillBundleRoot(this.rootPath, relPath);
+      if (managedRoot) {
+        if (kind === "unlinkDir" && relPath === managedRoot && this.snapshot.hasNode(managedRoot)) {
+          const parentPath = this.getParentPath(managedRoot);
+          this.snapshot.removeNode(managedRoot);
+          operations.push({ op: "remove", path: managedRoot, parentPath });
+          affectedGitPaths.add(managedRoot);
+        }
+        continue;
+      }
 
       const parentPath = this.getParentPath(relPath);
 
@@ -301,6 +338,37 @@ export class IncrementalTreeEngine {
           // Verify path on filesystem
           const meta = await this.readEntryMetadata(relPath);
           if (meta) {
+            const oldNode = oldPath ? this.snapshot.getNode(oldPath) : undefined;
+            if (oldPath && oldNode) {
+              const movedNode: TreeNode = meta.type === "folder"
+                ? {
+                    name: meta.name,
+                    path: meta.path,
+                    type: "folder",
+                    children: await this.readSubtreeNodes(relPath),
+                  }
+                : {
+                    name: meta.name,
+                    path: meta.path,
+                    type: "file",
+                    size: typeof meta.size === "number" ? meta.size : undefined,
+                    modifiedMs:
+                      typeof meta.modifiedMs === "number" ? meta.modifiedMs : undefined,
+                  };
+              this.snapshot.removeNode(oldPath);
+              this.insertSubtreeIntoSnapshot(movedNode, parentPath);
+              operations.push({
+                op: "move",
+                oldPath,
+                newPath: relPath,
+                oldParentPath: this.getParentPath(oldPath),
+                newParentPath: parentPath,
+                node: movedNode,
+              });
+              affectedGitPaths.add(oldPath);
+              affectedGitPaths.add(relPath);
+              break;
+            }
             const node = this.snapshot.getNode(relPath);
             if (!node) {
               const fileNode: TreeNode = {
@@ -483,7 +551,9 @@ export class IncrementalTreeEngine {
       this.rootPath,
       this.appName,
       fullTree.tree,
-      revision
+      revision,
+      fullTree.complete,
+      fullTree.issues
     );
 
     const resyncMessage: TreeResyncMessage = {

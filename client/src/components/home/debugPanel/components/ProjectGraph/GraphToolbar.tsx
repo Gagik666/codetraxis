@@ -66,6 +66,7 @@ const EDGE_CATEGORY_OPTIONS: Array<{ key: EdgeCategoryFilter; label: string }> =
   { key: "imports", label: "Imports" },
   { key: "reexports", label: "Re-exports" },
   { key: "symbol_imports", label: "Symbol Imports" },
+  { key: "symbol_references", label: "Symbol References" },
   { key: "package_deps", label: "Packages" },
 ];
 

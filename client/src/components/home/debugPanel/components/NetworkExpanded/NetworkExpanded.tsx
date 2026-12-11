@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import type React from "react";
-import type { NetworkEvent } from "../../../../../redux/debugSlice/types";
+import type {
+  NetworkEvent,
+  NetworkSourceLocation,
+} from "../../../../../redux/debugSlice/types";
 import type { NetTab, ResponseView, NetworkItemUIState } from "../../utils/types";
 import { NET_TABS, getBodyToCopy } from "../../utils/filters";
 import { getStatusColor } from "../../utils/colors";
@@ -21,6 +24,7 @@ export interface NetworkExpandedProps {
   onTabChange?: (id: string, tab: NetTab) => void;
   onResponseViewChange?: (id: string, view: ResponseView) => void;
   onJsonPathToggle?: (id: string, section: string, path: string, expanded: boolean) => void;
+  onOpenSource?: (location: NetworkSourceLocation) => void | Promise<void>;
 }
 
 export const NetworkExpanded = ({
@@ -29,6 +33,7 @@ export const NetworkExpanded = ({
   onTabChange,
   onResponseViewChange,
   onJsonPathToggle,
+  onOpenSource,
 }: NetworkExpandedProps) => {
   const defaultTab: NetTab = "response";
   const [localTab, setLocalTab] = useState<NetTab>(defaultTab);
@@ -104,6 +109,30 @@ export const NetworkExpanded = ({
           <span>{event.transport.toUpperCase()}</span>
         </span>
       </div>
+      {event.sourceLocation && (
+        <div className={styles.sourceSection}>
+          <span className={styles.sourceLabel}>Source Location</span>
+          <button
+            type="button"
+            className={styles.sourceLocation}
+            title={`Open ${event.sourceLocation.relativePath}:${event.sourceLocation.line}`}
+            onClick={(clickEvent) => {
+              clickEvent.stopPropagation();
+              void onOpenSource?.(event.sourceLocation!);
+            }}
+          >
+            <span>
+              {event.sourceLocation.relativePath.split("/").pop()}:{event.sourceLocation.line}
+            </span>
+            {event.sourceLocation.functionName && (
+              <span className={styles.sourceFunction}>
+                {" · "}{event.sourceLocation.functionName}()
+              </span>
+            )}
+            <span className={styles.sourceOpenIcon} aria-hidden="true">↗</span>
+          </button>
+        </div>
+      )}
       <div className={styles.tabBar}>
         {NET_TABS.map((t) => (
           <button

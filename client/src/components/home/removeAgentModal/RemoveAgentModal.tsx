@@ -153,6 +153,7 @@ export const RemoveAgentModal = ({ onClose, onConfirm, onSkillsChanged }: Remove
               <div style={{ fontSize: 11, color: "#9ca3af", marginBottom: 8, fontWeight: 600 }}>
                 CodeTraxis AI Agent Skills
               </div>
+              <p>Disconnecting a Skill also revokes tokenless navigation for this project.</p>
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 {installedSkills.map((info) => (
                   <label key={info.client} className={styles.checkRow}>

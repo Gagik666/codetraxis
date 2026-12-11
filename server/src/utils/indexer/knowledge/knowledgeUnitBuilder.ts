@@ -57,6 +57,23 @@ function clipText(text: string, maxChars: number): string {
   return text.slice(0, maxChars);
 }
 
+async function loadAllPages<T>(
+  pageSize: number,
+  load: (offset: number, limit: number) => Promise<T[]>,
+  signal?: AbortSignal
+): Promise<T[]> {
+  const all: T[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    if (signal?.aborted) {
+      throw signal.reason instanceof Error ? signal.reason : new Error("Knowledge build aborted");
+    }
+    const page = await load(offset, pageSize);
+    all.push(...page);
+    if (page.length < pageSize) break;
+  }
+  return all;
+}
+
 function isDocumentationEligible(
   file: StoredFileRecord,
   cls: StoredClassificationRecord | undefined
@@ -118,7 +135,11 @@ export async function buildKnowledgeUnitsForFileBatch(
   const getCachedFileExports = async (fid: number): Promise<StoredModuleExportRecord[]> => {
     const cached = importerExportsCache.get(fid);
     if (cached) return cached;
-    const loaded = await storage.getExportsByFileId(fid, { limit: 200 });
+    const loaded = await loadAllPages(
+      200,
+      (offset, limit) => storage.getExportsByFileId(fid, { offset, limit }),
+      signal
+    );
     importerExportsCache.set(fid, loaded);
     return loaded;
   };
@@ -130,19 +151,25 @@ export async function buildKnowledgeUnitsForFileBatch(
     // 1. Folder / Directory unit
     if (file.entryType === "folder") {
       if (!file.relativePath) continue;
-      const children = await storage.getFilesByDirectory(file.relativePath, { limit: 100 });
+      const [children, childStats] = await Promise.all([
+        storage.getFilesByDirectory(file.relativePath, { limit: 100 }),
+        storage.getDirectoryEntryStats(file.relativePath),
+      ]);
       const childFiles = children.filter((c) => c.entryType === "file").slice(0, 25);
       const childDirs = children.filter((c) => c.entryType === "folder").slice(0, 15);
       const searchable = clipText(
         `${expandIdentifierTokens(file.fileName)} ${expandIdentifierTokens(file.relativePath)} ${childDirs.map((d) => expandIdentifierTokens(d.fileName)).join(" ")} ${childFiles.map((f) => expandIdentifierTokens(f.fileName)).join(" ")}`,
         2_048
       );
-      const summaryText = `Directory ${file.relativePath} (${childDirs.length} subdirs, ${childFiles.length} direct files shown)`;
+      const summaryText = `Directory ${file.relativePath} (${childStats.directDirectoryCount} subdirs, ${childStats.directFileCount} direct files; bounded sample shown)`;
       const metadata = {
         relativePath: file.relativePath,
         parentDir: file.parentDir,
-        childDirCount: childDirs.length,
-        childFileCount: childFiles.length,
+        childDirCount: childStats.directDirectoryCount,
+        childFileCount: childStats.directFileCount,
+        sampledChildCount: children.length,
+        childSampleTruncated:
+          childStats.directDirectoryCount + childStats.directFileCount > children.length,
         sampleFiles: childFiles.slice(0, 10).map((f) => f.relativePath),
       };
       const fp = sha256Short(JSON.stringify({ p: file.relativePath, md: metadata }));
@@ -219,6 +246,10 @@ export async function buildKnowledgeUnitsForFileBatch(
           knowledgeVersion: KNOWLEDGE_MODEL_VERSION,
           inputFingerprint: fp,
         });
+      } else {
+        docWarnings.push(
+          `skipped_doc_${readRes.kind}:${file.relativePath}:${"reason" in readRes ? readRes.reason : "not_found"}`
+        );
       }
       continue;
     }
@@ -240,15 +271,16 @@ export async function buildKnowledgeUnitsForFileBatch(
 
     if (isCodeLike) {
       [syms, exps, deps] = await Promise.all([
-        storage.getSymbolsByFileId(file.fileId, { limit: 250 }),
-        storage.getExportsByFileId(file.fileId, { limit: 150 }),
-        storage.getFileDependencies(file.fileId, { limit: 200 }),
+        loadAllPages(250, (offset, limit) =>
+          storage.getSymbolsByFileId(file.fileId, { offset, limit }), signal),
+        loadAllPages(150, (offset, limit) =>
+          storage.getExportsByFileId(file.fileId, { offset, limit }), signal),
+        loadAllPages(200, (offset, limit) =>
+          storage.getFileDependencies(file.fileId, { offset, limit }), signal),
       ]);
       if (syms.some((s) => s.parentSymbolId === null && !s.isExported)) {
-        const revDeps = await storage.getFileDependents(file.fileId, {
-          limit: 100,
-          includeTypeOnly: true,
-        });
+        const revDeps = await loadAllPages(100, (offset, limit) =>
+          storage.getFileDependents(file.fileId, { offset, limit, includeTypeOnly: true }), signal);
         for (const rd of revDeps) {
           if (rd.dependencyKind === "re_export_named" && rd.importedName) {
             if (rd.importedName === "default") {
@@ -482,19 +514,13 @@ export async function buildOverviewAndPackageUnits(
   projectId: string,
   storage: StageStorageFacade
 ): Promise<{ overviewUnit: KnowledgeUnitInput; packageUnits: KnowledgeUnitInput[] }> {
-  const [graphStats, highDeg, clsSample] = await Promise.all([
+  const [graphStats, highDeg, languageCounts] = await Promise.all([
     storage.getGraphStats(),
     storage.listHighDegreeNodes({ limit: 30 }),
-    storage.listClassifications({ limit: 500 }),
+    storage.getLanguageCounts(),
   ]);
 
-  const langCounts = new Map<string, number>();
   const topDirs = new Set<string>();
-  for (const c of clsSample) {
-    if (c.language && c.language !== "unknown") {
-      langCounts.set(c.language, (langCounts.get(c.language) ?? 0) + 1);
-    }
-  }
 
   const pkgUnits: KnowledgeUnitInput[] = [];
   const highDegPackages: string[] = [];
@@ -539,10 +565,9 @@ export async function buildOverviewAndPackageUnits(
     }
   }
 
-  const langList = Array.from(langCounts.entries())
-    .sort((a, b) => b[1] - a[1])
+  const langList = languageCounts
     .slice(0, 8)
-    .map(([lang, count]) => `${lang}(${count})`);
+    .map(({ language, count }) => `${language}(${count})`);
 
   const overviewMeta = {
     projectId,

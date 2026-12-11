@@ -6,7 +6,7 @@ use crate::storage::connection_manager::{now_unix_ms, ProjectStorageInstance};
 use crate::storage::errors::StorageError;
 use crate::storage::types::{
     BatchDeleteResult, BatchUpsertResult, ClassificationQueryOptions, FileClassificationInput,
-    StoredClassificationRecord, DEFAULT_LIST_LIMIT, MAX_BATCH_LOOKUP_PATHS,
+    LanguageCount, StoredClassificationRecord, DEFAULT_LIST_LIMIT, MAX_BATCH_LOOKUP_PATHS,
     MAX_CLASSIFICATION_BATCH_RECORDS, MAX_LIST_LIMIT,
 };
 
@@ -32,6 +32,30 @@ fn map_classification_row(row: &Row<'_>) -> rusqlite::Result<StoredClassificatio
         input_fingerprint: row.get(12)?,
         classified_at_ms: row.get(13)?,
     })
+}
+
+pub fn get_language_counts_internal(
+    instance: &ProjectStorageInstance,
+) -> Result<Vec<LanguageCount>, StorageError> {
+    let _op = instance.begin_op()?;
+    let lease = instance.readers.acquire()?;
+    let conn = lease.conn();
+    let mut stmt = conn.prepare_cached(
+        "SELECT language, COUNT(*) FROM file_classifications
+         WHERE language <> 'unknown'
+         GROUP BY language ORDER BY COUNT(*) DESC, language ASC",
+    )?;
+    let rows = stmt.query_map([], |row| {
+        Ok(LanguageCount {
+            language: row.get(0)?,
+            count: row.get(1)?,
+        })
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
 }
 
 fn validate_classification_input(item: &FileClassificationInput) -> Result<(), StorageError> {
@@ -200,7 +224,7 @@ pub fn upsert_classifications_batch_internal(
                 }
             }
         }
-        tx.commit()?;
+        instance.commit_write_tx(tx)?;
     }
 
     Ok(BatchUpsertResult {
@@ -335,7 +359,7 @@ pub fn delete_classifications_by_file_ids_internal(
                 }
             }
         }
-        tx.commit()?;
+        instance.commit_write_tx(tx)?;
     }
 
     Ok(BatchDeleteResult {

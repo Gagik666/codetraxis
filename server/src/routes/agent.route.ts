@@ -1,3 +1,4 @@
+import {WorkspaceMcp} from "../mcp/registration";
 import { Router } from "express";
 import crypto from "node:crypto";
 import fsSync from "node:fs";
@@ -6,6 +7,7 @@ import path from "node:path";
 import { findEntryFile, installAgent, removeAgent } from "../utils/agent/agentInstaller";
 import { beginAgentTransaction, endAgentTransaction } from "../utils/watcher/watcherService";
 import type { ProjectLifecycleController } from "../utils/indexer/projectLifecycle";
+import type { UiOriginPolicy } from "../utils/security/uiOriginPolicy";
 import {
   detectActiveRuntimeProjectId,
   getSkillStatusReport,
@@ -18,6 +20,10 @@ import {
   type SkillClientTargetArg,
   type SupportedSkillClient,
   getClientSkillDir,
+  enforceLocalApiHttpSecurity,
+  isLoopbackPeer,
+  type LocalApiSecurityConfig,
+  type LocalNavigationAccess,
 } from "../skills";
 
 function parseRequestedSkillClients(rawClients: unknown): SupportedSkillClient[] {
@@ -46,11 +52,24 @@ export function createAgentRoutes(options?: {
   projectId?: string;
   runtimeDir?: string;
   lifecycle?: ProjectLifecycleController;
+  localNavigation?: LocalNavigationAccess;
+  securityConfig?: LocalApiSecurityConfig;
+  originPolicy?: UiOriginPolicy;
+  port?: number;
 }): Router {
   const router = Router();
   const runtimeAgentProjectId =
     options?.projectId ??
     (process.env.CODETRAXIS_PROJECT_ID || crypto.randomBytes(8).toString("hex"));
+
+  router.use((req, res, next) => {
+    if (req.method === "GET" || req.method === "HEAD" || !options?.securityConfig) return next();
+    if (!isLoopbackPeer(req) || !options.originPolicy?.validateLaunchOriginHeaders(req).allowed) {
+      res.status(403).json({ success: false, error: "Agent management requires a trusted local dashboard request." });
+      return;
+    }
+    if (enforceLocalApiHttpSecurity(req, res, options.securityConfig)) next();
+  });
 
   const resolveSkillProjectId = (targetDir: string): string | null => {
     const resolvedDir = path.resolve(targetDir);
@@ -76,6 +95,10 @@ export function createAgentRoutes(options?: {
     );
   };
 
+  function workspaceMcp(root:string, id:string | null) {
+    if (!id || !options?.securityConfig || !options.localNavigation || !options.port) return;
+    return new WorkspaceMcp(root, options.securityConfig.runtimeDir, id, options.localNavigation);
+  }
   /**
    * GET /api/agent/integrations
    * Returns status of both independent components:
@@ -102,7 +125,9 @@ export function createAgentRoutes(options?: {
     res.json({
       projectId: resolveSkillProjectId(targetDir) ?? runtimeAgentProjectId,
       runtimeAgentProjectId,
+      mcp:workspaceMcp(targetDir,resolveSkillProjectId(targetDir))?.status(),
       skillName: SKILL_NAME,
+      localNavigationEnabled: options?.localNavigation?.enabled(resolveSkillProjectId(targetDir) ?? "") ?? false,
       runtimeAgent: {
         installed: runtimeInstalled,
         entryFile: runtimeInstalled ? entryFile ?? undefined : undefined,
@@ -119,7 +144,10 @@ export function createAgentRoutes(options?: {
     const targetDir = process.env.WORKING_DIR || process.cwd();
     const body = (req.body ?? {}) as Record<string, unknown>;
     const force = body.force === true;
-
+    if (body.enableLocalNavigation !== undefined && typeof body.enableLocalNavigation !== "boolean") {
+      res.status(400).json({ success: false, error: "enableLocalNavigation must be a boolean." });
+      return;
+    }
     let clients: SupportedSkillClient[];
     try {
       clients = parseRequestedSkillClients(body.clients);
@@ -165,21 +193,57 @@ export function createAgentRoutes(options?: {
 
     try {
       const skillProjectId = resolveSkillProjectId(targetDir);
+      if (!skillProjectId) {
+        res.status(409).json({ success: false, error: "Open this project in CodeTraxis before connecting an AI Agent." });
+        return;
+      }
+      const enable = body.enableLocalNavigation === true;
+      if (enable && (!options?.securityConfig || !options.localNavigation || !options.port ||
+          !options.lifecycle?.listOpenProjects().some(project => project.projectId === skillProjectId))) {
+        res.status(409).json({ success: false, error: "Local navigation requires the authenticated dashboard and an open project." });
+        return;
+      }
+      const mode = body.antigravityTransport;
+      if (mode !== undefined && (!clients.includes("antigravity") || !["mcp","rest"].includes(String(mode)) ||
+          (body.diagnostics !== undefined && typeof body.diagnostics !== "boolean"))) {
+        throw Error("Invalid Antigravity connection options.");
+      }
+      const mcp = workspaceMcp(targetDir,skillProjectId);
+      if (mode && (!mcp || !options?.lifecycle?.listOpenProjects().some(p=>p.projectId===skillProjectId))) {
+        throw Error("Open this project in the local dashboard before connecting Antigravity.");
+      }
+      const useLocalNavigation = enable || options?.localNavigation?.enabled(skillProjectId) === true;
       const installed = installSkillForClients({
         projectRoot: targetDir,
         client: clients,
         projectId: skillProjectId,
         force,
+        connectionPort: options?.port,
+        localNavigation: useLocalNavigation,
         ...(options?.runtimeDir ? { runtimeDir: options.runtimeDir } : {}),
       });
       const statusReport = await getSkillStatusReport({
         projectRoot: targetDir,
         ...(options?.runtimeDir ? { runtimeDir: options.runtimeDir } : {}),
       });
+      let probeVerified: boolean | undefined;
+      if (mode && mcp) {
+        mcp.change(options!.port!,body.diagnostics === true,mode === "rest");
+        const traceDir = path.dirname(mcp.binding);
+        if (body.diagnostics) fsSync.mkdirSync(traceDir,{recursive:true,mode:0o700});
+        options!.localNavigation!.setTraceFile(skillProjectId,body.diagnostics ? path.join(traceDir,skillProjectId+".navigation.jsonl") : undefined);
+        if (mode === "mcp") {
+          probeVerified = await mcp.probe();
+          mcp.access.setProbeResult(skillProjectId,probeVerified);
+        }
+      }
+      if (enable) options!.localNavigation!.enable(skillProjectId);
       res.json({
         success: true,
         installed,
+        mcp:mode && mcp ? {...mcp.status(),probeVerified} : undefined,
         runtimeApi: statusReport.runtime,
+        localNavigationEnabled: useLocalNavigation,
       });
     } catch (err) {
       res.json({
@@ -266,12 +330,21 @@ export function createAgentRoutes(options?: {
     }
 
     try {
+      if (clients.includes("antigravity")) {
+        const mcp = workspaceMcp(targetDir,resolveSkillProjectId(targetDir));
+        if (mcp && (fsSync.existsSync(mcp.binding) || mcp.access.hasBridge(mcp.id))) {
+          mcp.change(options!.port!,false,true);
+        }
+        if (mcp) mcp.access.setTraceFile(mcp.id);
+      }
       const uninstalled = uninstallSkillForClients({
         projectRoot: targetDir,
         client: clients,
         force,
         preserveModified,
       });
+      const projectId = resolveSkillProjectId(targetDir);
+      if (projectId) options?.localNavigation?.revoke(projectId);
       res.json({
         success: true,
         uninstalled,
@@ -282,6 +355,15 @@ export function createAgentRoutes(options?: {
         error: err instanceof Error ? err.message : "Failed to uninstall CodeTraxis Agent Skill.",
       });
     }
+  });
+
+  router.delete("/skills/local-navigation", (_req, res) => {
+    if (!options?.securityConfig || !options.localNavigation) {
+      return res.status(403).json({ success: false, error: "Local navigation management is unavailable." });
+    }
+    const projectId = resolveSkillProjectId(process.env.WORKING_DIR || process.cwd());
+    if (projectId) options.localNavigation.revoke(projectId);
+    return res.json({ success: true, localNavigationEnabled: false });
   });
 
   /**

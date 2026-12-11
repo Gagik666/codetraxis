@@ -16,6 +16,11 @@ export type GraphEdgeType =
   | "reexports_module"
   | "depends_on_package"
   | "imports_symbol"
+  | "calls_symbol"
+  | "references_symbol"
+  | "binds_handler"
+  | "renders_component"
+  | "dispatches_thunk"
   | "unresolved_dependency";
 
 export interface GraphNavigationTarget {
@@ -65,6 +70,7 @@ export interface GraphEdge {
   startLine: number | null;
   resolvedPackageName: string | null;
   diagnostic: string | null;
+  evidenceProvenance?: "static_reference_index" | null;
 }
 
 export interface GraphUnresolvedDependencyRecord {
@@ -99,6 +105,7 @@ export interface GraphStatsResult {
   reexportsModuleEdgeCount: number;
   dependsOnPackageEdgeCount: number;
   importsSymbolEdgeCount: number;
+  symbolReferenceEdgeCount: number;
   unresolvedDependencyCount: number;
   totalEdgeCount: number;
   trackedFileStateCount: number;

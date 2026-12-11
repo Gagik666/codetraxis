@@ -1,7 +1,13 @@
+import { lazy, Suspense } from "react";
 import { getPreviewKind, getRawFileUrl } from "../utils/fileTypeUtils";
-import { ComponentPreview } from "../componentPreview/ComponentPreview";
 import { InlineSvgPreview } from "../inlineSvgPreview/InlineSvgPreview";
 import styles from "./PreviewPane.module.css";
+
+const LazyComponentPreview = lazy(() =>
+  import("../componentPreview/ComponentPreview").then((mod) => ({
+    default: mod.ComponentPreview,
+  }))
+);
 
 interface IPreviewPaneProps {
   filePath: string;
@@ -53,7 +59,11 @@ export const PreviewPane = ({ filePath, source = "" }: IPreviewPaneProps) => {
   }
 
   if (kind === "component") {
-    return <ComponentPreview filePath={filePath} source={source} />;
+    return (
+      <Suspense fallback={<div className={styles.center}>Загрузка превью...</div>}>
+        <LazyComponentPreview filePath={filePath} source={source} />
+      </Suspense>
+    );
   }
 
   // kind === "none"

@@ -167,8 +167,27 @@ fn validate_parse_result_input(item: &OwnedParseResultInput) -> Result<(), Stora
             ))
         })?;
         validate_ast_artifact_input(item.file_id, art)?;
+        if item.content_hash.is_none() {
+            return Err(StorageError::InvalidArgument(format!(
+                "Completed parse result requires content_hash for file_id {}",
+                item.file_id
+            )));
+        }
+        if art.ast_normalization_version != item.ast_normalization_version
+            || art.node_count != item.node_count
+            || art.ast_format != format!("normalized-ast-v{}", item.ast_normalization_version)
+        {
+            return Err(StorageError::InvalidArgument(format!(
+                "AST artifact metadata does not match parse result for file_id {}",
+                item.file_id
+            )));
+        }
     } else if let Some(art) = &item.ast_artifact {
         validate_ast_artifact_input(item.file_id, art)?;
+        return Err(StorageError::InvalidArgument(format!(
+            "Non-completed parse result cannot include ast_artifact for file_id {}",
+            item.file_id
+        )));
     }
     Ok(())
 }
@@ -304,6 +323,11 @@ pub fn upsert_parse_results_batch_internal(
             )?;
             let mut delete_ast =
                 tx.prepare_cached("DELETE FROM ast_artifacts WHERE file_id = ?1")?;
+            let mut update_file_content_hash = tx.prepare_cached(
+                "UPDATE files
+                 SET content_hash = ?2, updated_at_ms = ?3
+                 WHERE file_id = ?1 AND content_hash IS NOT ?2",
+            )?;
 
             for rec in &records {
                 struct ExistingParseRow {
@@ -429,9 +453,14 @@ pub fn upsert_parse_results_batch_internal(
                         }
                     }
                 }
+                update_file_content_hash.execute(params![
+                    rec.file_id,
+                    &rec.content_hash,
+                    now_ms
+                ])?;
             }
         }
-        tx.commit()?;
+        instance.commit_write_tx(tx)?;
     }
 
     Ok(BatchUpsertResult {
@@ -613,7 +642,7 @@ pub fn delete_parse_results_by_file_ids_internal(
                 }
             }
         }
-        tx.commit()?;
+        instance.commit_write_tx(tx)?;
     }
 
     Ok(BatchDeleteResult {

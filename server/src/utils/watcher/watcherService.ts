@@ -1,11 +1,13 @@
 import chokidar from "chokidar";
+import fs from "node:fs";
 import path from "node:path";
 import { WebSocketServer, WebSocket } from "ws";
 import type { Server } from "node:http";
 import { makeGitignoreWatcher } from "./gitignoreWatcher";
 import {
   isCoreAvailable,
-  startProjectWatcher,
+  startProjectWatcherAsync,
+  type NativeWatcher,
   type WatchEvent,
 } from "../../native/codetraxisCore";
 import { WatcherLogger, type WatcherLogLevel } from "./watcherLogger";
@@ -13,6 +15,11 @@ import { EventCoalescer, type CoalescerMetrics, type FlushSummary } from "./even
 import { IncrementalTreeEngine } from "../tree/incrementalTreeEngine";
 import { snapshotManager } from "../tree/snapshotManager";
 import type { TreePatchMessage, TreeResyncMessage } from "../tree/treeTypes";
+import {
+  findManagedSkillBundleRoot,
+  findManagedSkillCandidateRoot,
+  isManagedSkillMetadataPath,
+} from "../../skills/managedSkillBundles";
 
 // ─── Типы событий ────────────────────────────────────────────────────────────
 
@@ -37,6 +44,10 @@ export interface WatcherOptions {
 
 export interface WatcherHandle {
   backend: "rust" | "chokidar";
+  /** Resolves when the backend is actively observing post-start filesystem changes. */
+  ready(): Promise<void>;
+  /** True when watcher startup reported truncation/overflow or failed to establish full coverage. */
+  isCoverageUncertain?(): boolean;
   close(): Promise<void> | void;
   getMetrics(): CoalescerMetrics;
   getLogger(): WatcherLogger;
@@ -55,25 +66,38 @@ export const beginAgentTransaction = (): void => {
 
 export const endAgentTransaction = (): void => {
   activeAgentTransaction = false;
-  if (activeWatcherHandle) {
-    activeWatcherHandle.flushNow();
+  for (const handle of activeWatcherHandles.values()) {
+    handle.flushNow();
   }
 };
 
 export const isAgentTransactionActive = (): boolean => activeAgentTransaction;
 
 // ─── Active Watcher Handle ───────────────────────────────────────────────────
-let activeWatcherHandle: WatcherHandle | null = null;
-let sharedWss: WebSocketServer | null = null;
+const activeWatcherHandles = new Map<string, WatcherHandle>();
+let lastActiveWatcherKey: string | null = null;
+const websocketServers = new WeakMap<Server, WebSocketServer>();
 
-export const getActiveWatcher = (): WatcherHandle | null => activeWatcherHandle;
-
-export const stopWatcher = async (): Promise<void> => {
-  if (activeWatcherHandle) {
-    const handle = activeWatcherHandle;
-    activeWatcherHandle = null;
-    await handle.close();
+function canonicalWatcherKey(targetDir: string): string {
+  const resolved = path.resolve(targetDir);
+  try {
+    return fs.realpathSync(resolved);
+  } catch {
+    return resolved;
   }
+}
+
+export const getActiveWatcher = (targetDir?: string): WatcherHandle | null => {
+  if (targetDir) return activeWatcherHandles.get(canonicalWatcherKey(targetDir)) ?? null;
+  return lastActiveWatcherKey ? activeWatcherHandles.get(lastActiveWatcherKey) ?? null : null;
+};
+
+export const stopWatcher = async (targetDir?: string): Promise<void> => {
+  if (targetDir) {
+    await activeWatcherHandles.get(canonicalWatcherKey(targetDir))?.close();
+    return;
+  }
+  await Promise.all(Array.from(activeWatcherHandles.values(), (handle) => handle.close()));
 };
 
 // ─── Запуск watcher ──────────────────────────────────────────────────────────
@@ -83,14 +107,15 @@ export const startWatcher = (
   httpServer?: Server,
   options?: WatcherOptions
 ): WatcherHandle => {
-  // Gracefully close any existing watcher handle if already active (e.g. project switch)
-  if (activeWatcherHandle) {
+  const watcherKey = canonicalWatcherKey(targetDir);
+  const existingHandle = activeWatcherHandles.get(watcherKey);
+  if (existingHandle) {
     try {
-      activeWatcherHandle.close();
+      existingHandle.close();
     } catch (err) {
-      console.warn("Warning: error closing previous watcher:", err);
+      console.warn("Warning: error closing existing project watcher:", err);
     }
-    activeWatcherHandle = null;
+    activeWatcherHandles.delete(watcherKey);
   }
 
   const logger = new WatcherLogger(options?.logLevel);
@@ -100,19 +125,44 @@ export const startWatcher = (
   const projectId =
     options?.projectId ??
     (process.env.CODETRAXIS_PROJECT_ID || "codetraxis-project");
+
+  // Coverage barrier: guarantees no caller (including early GET /api/tree) can
+  // run the baseline tree scan before active watcher coverage is established.
+  let resolveCoverage!: () => void;
+  let rejectCoverage!: (err: unknown) => void;
+  let coverageSettled = false;
+  const coveragePromise = new Promise<void>((resolve, reject) => {
+    resolveCoverage = () => {
+      if (coverageSettled) return;
+      coverageSettled = true;
+      resolve();
+    };
+    rejectCoverage = (err: unknown) => {
+      if (coverageSettled) return;
+      coverageSettled = true;
+      reject(err);
+    };
+  });
+  // Prevent unhandledRejection if coverage fails before any caller awaits it.
+  coveragePromise.catch(() => {});
+
   const engine = new IncrementalTreeEngine(projectId, targetDir, {
     onResync: (resync) => broadcast(resync),
+    beforeInitialize: () => coveragePromise,
   });
   snapshotManager.registerEngine(engine);
-  engine.initialize().catch((err) => {
-    logger.logError("Failed to initialize incremental tree engine", err);
-  });
 
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  let projectWss: WebSocketServer | null = null;
 
   if (httpServer) {
+    projectWss = websocketServers.get(httpServer) ?? null;
+  }
+  if (httpServer && !projectWss) {
     // WebSocket сервер без привязки к серверу — routing через upgrade event
-    sharedWss = new WebSocketServer({ noServer: true });
+    projectWss = new WebSocketServer({ noServer: true });
+    websocketServers.set(httpServer, projectWss);
+    const serverWss = projectWss;
 
     // Регистрируем upgrade-обработчик для пути /ws
     httpServer.on("upgrade", (req, socket, head) => {
@@ -126,19 +176,19 @@ export const startWatcher = (
       }
 
       if (pathname === "/ws") {
-        sharedWss!.handleUpgrade(req, socket, head, (ws) => {
-          sharedWss!.emit("connection", ws, req);
+        serverWss.handleUpgrade(req, socket, head, (ws) => {
+          serverWss.emit("connection", ws, req);
         });
       }
     });
 
-    sharedWss.on("connection", (socket) => {
+    serverWss.on("connection", (socket) => {
       // Сразу сообщаем клиенту что подключились с актуальной ревизией
       socket.send(
         JSON.stringify({
           type: "connected",
-          projectId: engine.projectId,
-          revision: engine.getRevision(),
+          projectId: getActiveWatcher()?.getEngine()?.projectId,
+          revision: getActiveWatcher()?.getEngine()?.getRevision(),
         } satisfies ProjectEvent)
       );
 
@@ -149,9 +199,9 @@ export const startWatcher = (
   }
 
   const broadcast = (event: ProjectEvent) => {
-    if (!sharedWss) return;
+    if (!projectWss) return;
     const message = JSON.stringify(event);
-    sharedWss.clients.forEach((client) => {
+    projectWss.clients.forEach((client) => {
       if (client.readyState === WebSocket.OPEN) {
         client.send(message);
       }
@@ -217,7 +267,8 @@ export const startWatcher = (
     relPath: string,
     isDir: boolean,
     source: "rust" | "chokidar",
-    rawMessage?: string | null
+    rawMessage?: string | null,
+    oldPath?: string | null
   ) => {
     if (kind === "rescan") {
       logger.logRescan(rawMessage ?? "queue overflow or inotify limit");
@@ -231,7 +282,22 @@ export const startWatcher = (
       return;
     }
 
-    const res = coalescer.recordEvent(kind, relPath, isDir);
+    // Ownership marker transitions reconcile the whole bundle. Other events
+    // inside a currently managed bundle are irrelevant to project intelligence.
+    if (isManagedSkillMetadataPath(relPath)) {
+      const candidateRoot = findManagedSkillCandidateRoot(relPath);
+      if (candidateRoot) {
+        const managedRoot = findManagedSkillBundleRoot(targetDir, relPath);
+        kind = managedRoot ? "unlinkDir" : "addDir";
+        relPath = candidateRoot;
+        isDir = true;
+        oldPath = null;
+      }
+    } else if (findManagedSkillBundleRoot(targetDir, relPath)) {
+      return;
+    }
+
+    const res = coalescer.recordEvent(kind, relPath, isDir, oldPath ?? undefined);
 
     logger.logFileEvent({
       kind,
@@ -265,11 +331,34 @@ export const startWatcher = (
       persistent: true,
       ignorePermissionErrors: true,
       usePolling: false,
-      depth: 10,
       awaitWriteFinish: {
         stabilityThreshold: 150,
         pollInterval: 50,
       },
+    });
+    let resolveReady!: () => void;
+    let readySettled = false;
+    let readyError: unknown = null;
+    const readyPromise = new Promise<void>((resolve) => {
+      resolveReady = resolve;
+    });
+    const markReady = () => {
+      if (readySettled) return;
+      readySettled = true;
+      resolveReady();
+    };
+    const failReady = (error: unknown) => {
+      if (readySettled) return;
+      readySettled = true;
+      readyError = error;
+      resolveReady();
+    };
+    watcher.once("ready", () => {
+      resolveCoverage();
+      void engine.initialize().then(markReady, (err) => {
+        logger.logError("Failed to initialize incremental tree engine", err);
+        failReady(err);
+      });
     });
 
     const toRel = (fp: string) => path.relative(targetDir, fp).replace(/\\/g, "/");
@@ -282,16 +371,22 @@ export const startWatcher = (
       .on("change", (fp) => handleIncomingEvent("change", toRel(fp), false, "chokidar"))
       .on("error", (err: unknown) => {
         const e = err as NodeJS.ErrnoException;
+        rejectCoverage(err);
+        failReady(err);
         if (e.code === "UNKNOWN" || e.code === "ENOENT") return;
         logger.logError("Chokidar internal error", err);
       });
 
     const handle: WatcherHandle = {
       backend: "chokidar",
+      ready: async () => {
+        await readyPromise;
+        if (readyError) throw readyError;
+      },
+      isCoverageUncertain: () => Boolean(readyError),
       close: async () => {
-        if (activeWatcherHandle === handle) {
-          activeWatcherHandle = null;
-        }
+        if (activeWatcherHandles.get(watcherKey) === handle) activeWatcherHandles.delete(watcherKey);
+        if (lastActiveWatcherKey === watcherKey) lastActiveWatcherKey = null;
         if (debounceTimer) {
           clearTimeout(debounceTimer);
           debounceTimer = null;
@@ -299,6 +394,8 @@ export const startWatcher = (
         coalescer.clear();
         snapshotManager.removeEngine(engine.projectId);
         logger.logStop("chokidar");
+        rejectCoverage(new Error("Watcher closed before coverage was established"));
+        markReady();
         await watcher.close();
         await options?.onClose?.();
       },
@@ -308,57 +405,144 @@ export const startWatcher = (
       getEngine: () => engine,
     };
 
-    activeWatcherHandle = handle;
+    activeWatcherHandles.set(watcherKey, handle);
+    lastActiveWatcherKey = watcherKey;
     return handle;
   };
 
   // ─── Rust Native Watcher ───────────────────────────────────────────────────
   if (!options?.forceChokidar && isCoreAvailable()) {
-    try {
-      logger.logStart("rust", targetDir);
+    logger.logStart("rust", targetDir);
 
-      const nativeWatcher = startProjectWatcher(
-        targetDir,
-        { respectGitignore: true },
-        (event: WatchEvent) => {
+    let closed = false;
+    let nativeWatcher: NativeWatcher | null = null;
+    let fallbackHandle: WatcherHandle | null = null;
+    let coverageUncertain = false;
+
+    const stopNative = async (nw: NativeWatcher | null) => {
+      if (!nw) return;
+      try {
+        if (typeof nw.stopAsync === "function") {
+          await nw.stopAsync();
+        } else {
+          nw.stop();
+        }
+      } catch (err) {
+        logger.logError("Error stopping Rust native watcher", err);
+      }
+    };
+
+    const nativeStartPromise = startProjectWatcherAsync(
+      targetDir,
+      { respectGitignore: true },
+      (event: WatchEvent) => {
+        if (closed) return;
+        if (event.kind === "rescan") {
+          coverageUncertain = true;
+        }
+        handleIncomingEvent(
+          event.kind,
+          event.path,
+          event.isDir,
+          "rust",
+          event.message,
+          event.oldPath
+        );
+      }
+    );
+
+    // Offload native watch registration off the Node.js event loop, and start the
+    // baseline scan only after continuous coverage exists; incoming events during
+    // initialization are buffered by IncrementalTreeEngine.
+    const initialization = (async () => {
+      try {
+        const nw = await nativeStartPromise;
+        if (closed) {
+          rejectCoverage(new Error("Watcher closed before coverage was established"));
+          await stopNative(nw);
+          return;
+        }
+        nativeWatcher = nw;
+        if (nw.isRescanNeeded?.()) {
+          coverageUncertain = true;
           handleIncomingEvent(
-            event.kind,
-            event.path,
-            event.isDir,
+            "rescan",
+            "",
+            false,
             "rust",
-            event.message
+            "Native watcher reported incomplete initial coverage"
           );
         }
-      );
+        resolveCoverage();
+        await engine.initialize();
+      } catch (err) {
+        if (closed) return;
+        if (!fs.existsSync(targetDir)) {
+          coverageUncertain = true;
+          rejectCoverage(err);
+          throw err;
+        }
+        logger.logError("Failed to initialize Rust watcher, falling back to Chokidar", err);
+        try {
+          fallbackHandle = startChokidar();
+          await fallbackHandle.ready();
+        } catch (fallbackErr) {
+          coverageUncertain = true;
+          rejectCoverage(fallbackErr);
+          throw fallbackErr;
+        }
+      }
+    })();
 
-      const handle: WatcherHandle = {
-        backend: "rust",
-        close: async () => {
-          if (activeWatcherHandle === handle) {
-            activeWatcherHandle = null;
-          }
-          if (debounceTimer) {
-            clearTimeout(debounceTimer);
-            debounceTimer = null;
-          }
-          coalescer.clear();
-          snapshotManager.removeEngine(engine.projectId);
-          logger.logStop("rust");
-          nativeWatcher.stop();
-          await options?.onClose?.();
-        },
-        getMetrics: () => coalescer.getMetrics(),
-        getLogger: () => logger,
-        flushNow: () => flush(),
-        getEngine: () => engine,
-      };
+    const handle: WatcherHandle = {
+      backend: "rust",
+      ready: async () => {
+        await initialization;
+      },
+      isCoverageUncertain: () =>
+        coverageUncertain ||
+        Boolean(nativeWatcher?.isRescanNeeded?.()) ||
+        Boolean(fallbackHandle?.isCoverageUncertain?.()),
+      close: async () => {
+        if (closed) return;
+        closed = true;
+        rejectCoverage(new Error("Watcher closed before coverage was established"));
+        if (activeWatcherHandles.get(watcherKey) === handle) activeWatcherHandles.delete(watcherKey);
+        if (lastActiveWatcherKey === watcherKey) lastActiveWatcherKey = null;
+        if (debounceTimer) {
+          clearTimeout(debounceTimer);
+          debounceTimer = null;
+        }
+        coalescer.clear();
+        snapshotManager.removeEngine(engine.projectId);
+        logger.logStop("rust");
 
-      activeWatcherHandle = handle;
-      return handle;
-    } catch (err) {
-      logger.logError("Failed to initialize Rust watcher, falling back to Chokidar", err);
-      return startChokidar();
-    }
+        if (fallbackHandle) {
+          await fallbackHandle.close();
+          fallbackHandle = null;
+          return;
+        }
+
+        const nw = nativeWatcher ?? (await nativeStartPromise.catch(() => null));
+        nativeWatcher = null;
+        await stopNative(nw);
+        await options?.onClose?.();
+      },
+      getMetrics: () => fallbackHandle?.getMetrics() ?? coalescer.getMetrics(),
+      getLogger: () => fallbackHandle?.getLogger() ?? logger,
+      flushNow: () => {
+        if (fallbackHandle) {
+          fallbackHandle.flushNow();
+        } else {
+          flush();
+        }
+      },
+      getEngine: () => fallbackHandle?.getEngine() ?? engine,
+    };
+
+    activeWatcherHandles.set(watcherKey, handle);
+    lastActiveWatcherKey = watcherKey;
+    return handle;
   }
 
   return startChokidar();

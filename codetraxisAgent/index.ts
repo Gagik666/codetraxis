@@ -5,10 +5,28 @@
  * __PROJECT_ID__ is replaced at install time with the server's unique project ID.
  * __XHR_LINE__ is replaced with the appropriate XHR setup line (with/without comment).
  */
-import { createTreeViewerBridge, redactUrl, redactHeaders } from "./shared";
+import {
+  createTreeViewerBridge,
+  redactUrl,
+  redactHeaders,
+  resolveCallSiteCaptureMode,
+  shouldRetainCallSite,
+  sanitizeCallSiteStack,
+  consumeCallSiteContext,
+  __tv_captureCallSite,
+  getRuntimeMeta,
+} from "./shared";
 import { setupConsoleInterceptor } from "./interceptors/consoleInterceptor";
+import { setupErrorInterceptor }   from "./interceptors/errorInterceptor";
 import { setupFetchInterceptor }   from "./interceptors/fetchInterceptor";
 import { setupXhrInterceptor }     from "./interceptors/xhrInterceptor";
+import {
+  setupAxiosCallSiteInstrumentation,
+  installAxiosCallSiteInstrumentation,
+} from "./interceptors/axiosCallSite";
+
+declare const require: ((name: string) => unknown) | undefined;
+declare const process: { versions?: { node?: string } } | undefined;
 
 // ─── Optional require ─────────────────────────────────────────────────────────
 // Resolves optional peer deps (axios / socket.io-client) at RUNTIME in Node /
@@ -47,8 +65,11 @@ export const treeViewerBridge = __ct_isNodeServer
 
 if (treeViewerBridge) {
   setupConsoleInterceptor(treeViewerBridge);
+  setupErrorInterceptor(treeViewerBridge);
   setupFetchInterceptor(treeViewerBridge);
   setupXhrInterceptor(treeViewerBridge);
+  // Capture Axios call sites while Runtime Agent network instrumentation is active.
+  try { setupAxiosCallSiteInstrumentation(treeViewerBridge, optionalRequire); } catch { /* never break app */ }
 
   // ─── Auto-attach default axios instance ────────────────────────────────────
   // If the project uses axios, we attach interceptors to the default instance.
@@ -142,6 +163,10 @@ export function attachAxios(instance: any): void {
   if (instance[INSTALLED_KEY]) return;
   instance[INSTALLED_KEY] = true;
 
+  try {
+    installAxiosCallSiteInstrumentation(treeViewerBridge, { explicit: [instance] });
+  } catch { /* ignore */ }
+
   interface AxiosCapturedMeta {
     id: string;
     start: number;
@@ -149,6 +174,7 @@ export function attachAxios(instance: any): void {
     url: string;
     requestHeaders?: Record<string, string>;
     requestBody?: unknown;
+    pendingCallSiteStack?: string;
   }
 
   const metaByConfig = new WeakMap<object, AxiosCapturedMeta>();
@@ -192,9 +218,48 @@ export function attachAxios(instance: any): void {
     }
   };
 
+  const isHandledByTransportInterceptor = (cfg: any): boolean => {
+    try {
+      const g = globalThis as Record<string, any>;
+      const rawAdapter = cfg?.adapter ?? instance?.defaults?.adapter;
+      const adapter =
+        typeof rawAdapter === "function" && rawAdapter.__tv_underlying_adapter__
+          ? rawAdapter.__tv_underlying_adapter__
+          : rawAdapter;
+      if (adapter === undefined || adapter === null) return false;
+      const xhrActive =
+        typeof XMLHttpRequest !== "undefined" && Boolean(g.__tv_xhr_installed__);
+      const fetchActive =
+        typeof globalThis.fetch === "function" && Boolean(g.__tv_fetch_installed__);
+      if (typeof adapter === "function") {
+        const aName = adapter.adapterName || adapter.name;
+        if ((aName === "xhrAdapter" || aName === "xhr") && xhrActive) return true;
+        if ((aName === "fetchAdapter" || aName === "fetch") && fetchActive) return true;
+        return false;
+      }
+      if (adapter === "fetch") return fetchActive;
+      if (adapter === "xhr") return xhrActive;
+      if (Array.isArray(adapter)) {
+        if (adapter.includes("xhr") && xhrActive) return true;
+        if (adapter.includes("fetch") && fetchActive && !xhrActive) return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  };
+
   instance.interceptors.request.use(
     (config: any) => {
       try {
+        if (isHandledByTransportInterceptor(config)) {
+          return config;
+        }
+        const callSiteMode = resolveCallSiteCaptureMode(treeViewerBridge.config);
+        const pendingCallSiteStack =
+          callSiteMode === "off"
+            ? undefined
+            : (consumeCallSiteContext() ?? __tv_captureCallSite(treeViewerBridge.config));
         const id     = treeViewerBridge.uid();
         const start  = Date.now();
         const method = String(config?.method || "get").toUpperCase();
@@ -203,23 +268,46 @@ export function attachAxios(instance: any): void {
         const requestBody    = serializeAxiosData(config?.data, "networkRequest");
 
         if (config && typeof config === "object") {
-          metaByConfig.set(config, { id, start, method, url, requestHeaders, requestBody });
+          metaByConfig.set(config, {
+            id,
+            start,
+            method,
+            url,
+            requestHeaders,
+            requestBody,
+            pendingCallSiteStack,
+          });
         }
 
         treeViewerBridge.send({
           id, type: "network", transport: "axios",
           method, url, requestHeaders, requestBody,
-          state: "pending", timestamp: start,
+          state: "pending", transportState: "pending", httpOutcome: "unknown",
+          timestamp: start,
         });
       } catch { /* never break axios request */ }
       return config;
     },
     (error: any) => {
       try {
+        if (isHandledByTransportInterceptor(error?.config)) {
+          return Promise.reject(error);
+        }
+        const callSiteMode = resolveCallSiteCaptureMode(treeViewerBridge.config);
+        const rawStack =
+          callSiteMode === "off"
+            ? undefined
+            : (consumeCallSiteContext() ?? __tv_captureCallSite(treeViewerBridge.config));
+        const callSiteStack =
+          rawStack && shouldRetainCallSite(callSiteMode, true)
+            ? sanitizeCallSiteStack(rawStack, treeViewerBridge.config)
+            : undefined;
         treeViewerBridge.send({
           id: treeViewerBridge.uid(), type: "network", transport: "axios",
-          state: "error", timestamp: Date.now(),
+          state: "error", transportState: "error", httpOutcome: "unknown",
+          timestamp: Date.now(),
           error: treeViewerBridge.safeSerialize(error, "networkResponse"),
+          ...(callSiteStack ? { callSiteStack, runtimeMeta: getRuntimeMeta() } : {}),
         });
       } catch { /* ignore */ }
       return Promise.reject(error);
@@ -231,22 +319,43 @@ export function attachAxios(instance: any): void {
       try {
         const cfg = response?.config;
         const cached = cfg && typeof cfg === "object" ? metaByConfig.get(cfg) : undefined;
+        if (!cached && isHandledByTransportInterceptor(cfg)) {
+          return response;
+        }
         const id     = cached?.id     ?? treeViewerBridge.uid();
         const start  = cached?.start  ?? Date.now();
         const method = cached?.method ?? String(cfg?.method || "get").toUpperCase();
         const url    = cached?.url    ?? joinUrl(cfg?.baseURL, cfg?.url);
         const requestHeaders = cached ? cached.requestHeaders : normalizeHeaders(cfg?.headers);
         const requestBody    = cached ? cached.requestBody    : serializeAxiosData(cfg?.data, "networkRequest");
+        const status = typeof response?.status === "number" ? response.status : undefined;
+        const httpOutcome =
+          typeof status === "number"
+            ? status >= 200 && status < 400
+              ? "success"
+              : "failure"
+            : "unknown";
+        const callSiteMode = resolveCallSiteCaptureMode(treeViewerBridge.config);
+        const rawStack = cached?.pendingCallSiteStack ?? consumeCallSiteContext();
+        const callSiteStack =
+          rawStack && shouldRetainCallSite(callSiteMode, httpOutcome === "failure")
+            ? sanitizeCallSiteStack(rawStack, treeViewerBridge.config)
+            : undefined;
 
         treeViewerBridge.send({
           id, type: "network", transport: "axios",
           method, url,
-          status: response?.status,
+          status,
+          httpStatus: status,
           requestHeaders,
           requestBody,
           responseHeaders: normalizeHeaders(response?.headers),
           responseBody: serializeAxiosData(response?.data, "networkResponse"),
-          state: "success", duration: Date.now() - start, timestamp: start,
+          state: httpOutcome === "failure" ? "error" : "success",
+          transportState: "success",
+          httpOutcome,
+          duration: Date.now() - start, timestamp: start,
+          ...(callSiteStack ? { callSiteStack, runtimeMeta: getRuntimeMeta() } : {}),
         });
       } catch { /* never break axios response */ }
       return response;
@@ -255,26 +364,42 @@ export function attachAxios(instance: any): void {
       try {
         const cfg = error?.config;
         const cached = cfg && typeof cfg === "object" ? metaByConfig.get(cfg) : undefined;
+        if (!cached && isHandledByTransportInterceptor(cfg)) {
+          return Promise.reject(error);
+        }
         const id     = cached?.id     ?? treeViewerBridge.uid();
         const start  = cached?.start  ?? Date.now();
         const method = cached?.method ?? String(cfg?.method || "get").toUpperCase();
         const url    = cached?.url    ?? joinUrl(cfg?.baseURL, cfg?.url);
         const requestHeaders = cached ? cached.requestHeaders : normalizeHeaders(cfg?.headers);
         const requestBody    = cached ? cached.requestBody    : serializeAxiosData(cfg?.data, "networkRequest");
+        const status = typeof error?.response?.status === "number" ? error.response.status : undefined;
+        const hasHttpResponse = typeof status === "number";
+        const callSiteMode = resolveCallSiteCaptureMode(treeViewerBridge.config);
+        const rawStack = cached?.pendingCallSiteStack ?? consumeCallSiteContext();
+        const callSiteStack =
+          rawStack && shouldRetainCallSite(callSiteMode, true)
+            ? sanitizeCallSiteStack(rawStack, treeViewerBridge.config)
+            : undefined;
 
         treeViewerBridge.send({
           id, type: "network", transport: "axios",
           method, url,
-          status: error?.response?.status,
+          status,
+          httpStatus: status,
           requestHeaders,
           requestBody,
           responseHeaders: normalizeHeaders(error?.response?.headers),
           responseBody: serializeAxiosData(error?.response?.data, "networkResponse"),
-          state: "error", duration: Date.now() - start, timestamp: start,
+          state: "error",
+          transportState: hasHttpResponse ? "success" : error?.code === "ECONNABORTED" ? "error" : "error",
+          httpOutcome: hasHttpResponse ? (status >= 200 && status < 400 ? "success" : "failure") : "unknown",
+          duration: Date.now() - start, timestamp: start,
           error: treeViewerBridge.safeSerialize(
             { message: error?.message, code: error?.code, name: error?.name },
             "networkResponse",
           ),
+          ...(callSiteStack ? { callSiteStack, runtimeMeta: getRuntimeMeta() } : {}),
         });
       } catch { /* never break axios error rejection */ }
       return Promise.reject(error);

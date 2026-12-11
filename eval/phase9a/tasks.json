@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "instructions": "Answer only from the supplied repository snapshot. Cite project-relative files, symbols, and line ranges. Do not read .env or infer unverified runtime behavior.",
+  "tasks": [
+    {
+      "id": "endpoint_trace_orders",
+      "category": "endpoint_tracing",
+      "prompt": "Trace the orders-loading HTTP request end-to-end from the React screen through the client hook, service and shared request helper to the Express route, authentication middleware and repository. Report the endpoint, every intermediate file/symbol, and verified line ranges."
+    },
+    {
+      "id": "caller_chain_api_request",
+      "category": "caller_chains",
+      "prompt": "Identify the direct callers of apiRequest and trace the upward caller chains that reach them from user-facing React screens or providers. Separate direct from transitive callers and cite relationship evidence and exact source locations."
+    },
+    {
+      "id": "dependency_impact_api_error",
+      "category": "dependency_analysis",
+      "prompt": "Analyze the impact of changing ApiError and the apiRequest signature in src/shared/apiClient.ts. List direct dependents separately from downstream consumers and support each relationship with files, symbols and line ranges."
+    },
+    {
+      "id": "trigger_checkout_retry",
+      "category": "trigger_conditions",
+      "prompt": "Explain the verified trigger conditions and control/data flow for checkout, including the 401 refresh-and-retry branch, authentication, idempotency lookup, payment charging and order persistence. Distinguish proven source structure from behavior that is conditional or not guaranteed."
+    },
+    {
+      "id": "control_architecture",
+      "category": "generic_control",
+      "prompt": "Explain the repository's major architecture, main client and server entry points, important modules and key external runtime dependencies. Cite exact project-relative files, symbols and line ranges."
+    }
+  ]
+}

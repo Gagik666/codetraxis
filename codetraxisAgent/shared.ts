@@ -48,7 +48,13 @@ export interface CaptureConfig {
     maxBytes: number;
   };
   redaction: RedactionConfig;
+  /** @deprecated Network instrumentation always captures bounded request call sites. */
+  captureCallSiteStack?: boolean;
+  /** @deprecated Retained for configuration compatibility; the effective mode is always "all". */
+  captureCallSiteStackMode?: CallSiteCaptureMode;
 }
+
+export type CallSiteCaptureMode = "off" | "failures" | "all";
 
 export const REDACTED_VALUE = "[REDACTED]";
 
@@ -212,6 +218,8 @@ export const DEFAULT_CAPTURE_CONFIG: CaptureConfig = {
     redactPatterns: true,
     replacement: REDACTED_VALUE,
   },
+  captureCallSiteStack: true,
+  captureCallSiteStackMode: "all",
 };
 
 export interface QueueStats {
@@ -233,6 +241,8 @@ export interface TreeViewerBridge {
   getQueueStats: () => QueueStats;
   isBatchingEnabled: () => boolean;
   isWeb: boolean;
+  /** Registers a listener invoked when the server pushes a new call-site capture mode. */
+  onCaptureModeChange: (listener: (mode: CallSiteCaptureMode) => void) => void;
 }
 
 const textEncoder = typeof TextEncoder !== "undefined" ? new TextEncoder() : null;
@@ -649,9 +659,15 @@ function redactSerializedValue(
 const STRUCTURAL_EVENT_KEYS = new Set([
   "id",
   "type",
+  "subtype",
+  "streamId",
   "sequence",
   "timestamp",
   "transport",
+  "transportState",
+  "httpStatus",
+  "httpOutcome",
+  "isFatal",
   "method",
   "level",
   "status",
@@ -1227,10 +1243,35 @@ export function createTreeViewerBridge(
     }, config.batch.flushIntervalMs);
   };
 
+  const captureModeListeners: Array<(mode: CallSiteCaptureMode) => void> = [];
+  const onCaptureModeChange = (listener: (mode: CallSiteCaptureMode) => void): void => {
+    captureModeListeners.push(listener);
+  };
+
   const handleServerMessage = (raw: unknown) => {
     if (typeof raw !== "string") return;
     try {
       const msg = JSON.parse(raw) as Record<string, unknown>;
+      if (
+        msg &&
+        msg.kind === "protocol_control" &&
+        msg.action === "capture_config"
+      ) {
+        // Project/session-scoped opt-in pushed by the local CodeTraxis server.
+        const m = msg.captureCallSiteStackMode;
+        if (m === "off" || m === "failures" || m === "all") {
+          config.captureCallSiteStackMode = m;
+        } else if (m === null) {
+          delete config.captureCallSiteStackMode;
+        } else {
+          return;
+        }
+        const effective = resolveCallSiteCaptureMode(config);
+        for (const l of captureModeListeners) {
+          try { l(effective); } catch { /* listener must never break the control channel */ }
+        }
+        return;
+      }
       if (
         msg &&
         msg.kind === "protocol_control" &&
@@ -1353,8 +1394,11 @@ export function createTreeViewerBridge(
       const source = typeof event.type === "string" ? event.type : "unknown";
       const id = typeof event.id === "string" ? event.id : undefined;
       const sequence = nextSequence++;
-      const eventWithSeq: TreeViewerEvent =
-        typeof event.sequence === "number" ? event : { ...event, sequence };
+      const eventWithSeq: TreeViewerEvent = {
+        ...event,
+        streamId: typeof event.streamId === "string" && event.streamId ? event.streamId : streamId,
+        sequence: typeof event.sequence === "number" ? event.sequence : sequence,
+      };
       const sanitizedEvent = redactEvent(eventWithSeq, config);
 
       const serialized = enforceEventByteBudget(sanitizedEvent);
@@ -1444,6 +1488,7 @@ export function createTreeViewerBridge(
     getQueueStats,
     isBatchingEnabled,
     isWeb,
+    onCaptureModeChange,
   };
 }
 
@@ -1462,6 +1507,169 @@ const SYSTEM_URL_PATTERNS = [
   "__nextjs_original-stack-frame",
   "on-demand-entries-ping",
 ];
+
+// ─── Call-site stack capture (mode resolution, probe, sanitization) ──────────
+
+/** Legacy compatibility helper. Active network instrumentation always captures call sites. */
+export function resolveCallSiteCaptureMode(
+  _config?: Partial<CaptureConfig> | null,
+): CallSiteCaptureMode {
+  return "all";
+}
+
+/** Active network instrumentation retains bounded call sites for every request outcome. */
+export function shouldRetainCallSite(_mode: CallSiteCaptureMode, _requestFailed: boolean): boolean {
+  return true;
+}
+
+/**
+ * Injectable stack probe. The ONLY place that constructs an Error for call-site capture,
+ * keeping capture bounded and directly testable.
+ */
+export const callSiteCaptureProbe = {
+  __tv_probeStack(): string | undefined {
+    return new Error().stack;
+  },
+};
+
+/** Captures the current JS stack synchronously for active network instrumentation. */
+export function __tv_captureCallSite(_config?: Partial<CaptureConfig> | null): string | undefined {
+  try {
+    const s = callSiteCaptureProbe.__tv_probeStack();
+    return typeof s === "string" && s ? s : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// Per-request call-site context handed from the Axios `_request` entry to the transport
+// (xhr.send / fetch) invoked SYNCHRONOUSLY inside the wrapped adapter. The slot is set and
+// restored (try/finally, stack discipline) around that single synchronous adapter call and can be
+// consumed at most once, so it cannot leak into other requests or outlive the adapter invocation.
+let activeCallSiteContext: { stack: string; consumed: boolean } | null = null;
+
+export function __tv_runWithCallSiteContext<T>(stack: string, fn: () => T): T {
+  const prev = activeCallSiteContext;
+  activeCallSiteContext = { stack, consumed: false };
+  try {
+    return fn();
+  } finally {
+    activeCallSiteContext = prev;
+  }
+}
+
+export function consumeCallSiteContext(): string | undefined {
+  const ctx = activeCallSiteContext;
+  if (!ctx || ctx.consumed) return undefined;
+  ctx.consumed = true;
+  return ctx.stack;
+}
+
+export const MAX_CALL_SITE_USEFUL_FRAMES = 14;
+export const MAX_CALL_SITE_STACK_CHARS = 2048;
+
+const FRAME_LINE_RE = /^\s*(?:at\s+|[^@\s()]*@)/;
+const HARD_INTERNAL_FRAME_RE =
+  /InternalBytecode\.js|\(native\)|\[native code\]|codetraxisAgent[\\/]|__tv_|tvFetch|tvXhr/;
+// Unambiguous Axios adapter/internal frames (never removed when they are the only evidence).
+const AXIOS_INTERNAL_FRAME_RE =
+  /\b(?:dispatchXhrRequest|sendRequest|dispatchRequest|\?anon_\d+_httpMethod|httpMethod|\?anon_\d+_request)\b/;
+const BUNDLE_QUERY_ALLOW = new Set(["platform", "dev", "minify", "modulesOnly", "runModule"]);
+
+/** Strips credentials/fragment and every query parameter except bundle-identification flags. */
+export function sanitizeStackUrlsInLine(line: string): string {
+  return line.replace(
+    /(https?:\/\/)([^\s/?#)]*@)?([^\s/?#)]+)([^\s?#)]*)(\?[^\s#)]*?)?(#[^\s)]*?)?(:\d+:\d+)?(?=\)|\s|$)/gi,
+    (_m, scheme: string, _userinfo, host: string, path: string, query: string | undefined, _frag, pos: string | undefined) => {
+      let q = "";
+      if (query && query.length > 1) {
+        const kept = query
+          .slice(1)
+          .split("&")
+          .filter((kv) => BUNDLE_QUERY_ALLOW.has(kv.split("=")[0]));
+        if (kept.length > 0) q = `?${kept.join("&")}`;
+      }
+      return `${scheme}${host}${path}${q}${pos ?? ""}`;
+    },
+  );
+}
+
+/**
+ * Filters BEFORE truncating: removes internal/native/agent frames (and unambiguous Axios adapter
+ * internals when application frames remain), then keeps at most MAX_CALL_SITE_USEFUL_FRAMES frames
+ * and MAX_CALL_SITE_STACK_CHARS characters (whole lines only, original frame text preserved).
+ */
+export function sanitizeCallSiteStack(
+  rawStack: string | undefined,
+  config: CaptureConfig = DEFAULT_CAPTURE_CONFIG,
+  maxFrames: number = MAX_CALL_SITE_USEFUL_FRAMES,
+): string | undefined {
+  if (!rawStack || typeof rawStack !== "string") return undefined;
+  const redaction = getRedactionConfig(config);
+  const frames: string[] = [];
+  for (const line of rawStack.split(/\r?\n/)) {
+    if (!line || !line.trim() || !FRAME_LINE_RE.test(line)) continue;
+    if (HARD_INTERNAL_FRAME_RE.test(line)) continue;
+    frames.push(line.trim());
+  }
+  if (frames.length === 0) return undefined;
+  const withoutAxios = frames.filter((l) => !AXIOS_INTERNAL_FRAME_RE.test(l));
+  const useful = (withoutAxios.length > 0 ? withoutAxios : frames).slice(0, Math.max(1, maxFrames));
+  const out: string[] = [];
+  let total = 0;
+  for (const raw of useful) {
+    const scrubbed = redactStringValue(sanitizeStackUrlsInLine(raw), redaction);
+    if (total + scrubbed.length + 1 > MAX_CALL_SITE_STACK_CHARS) break;
+    out.push(scrubbed);
+    total += scrubbed.length + 1;
+  }
+  return out.length > 0 ? out.join("\n") : undefined;
+}
+
+export interface RuntimeMeta {
+  engine: "hermes" | "jsc" | "unknown";
+  platform: "ios" | "android" | "web" | "unknown";
+  dev: boolean | null;
+  buildId?: string;
+}
+
+let cachedRuntimeMeta: RuntimeMeta | null = null;
+
+/** Small, non-secret runtime descriptor used server-side only as an untrusted symbolication hint. */
+export function getRuntimeMeta(): RuntimeMeta {
+  if (cachedRuntimeMeta) return cachedRuntimeMeta;
+  const g = globalThis as Record<string, any>;
+  let engine: RuntimeMeta["engine"] = "unknown";
+  let platform: RuntimeMeta["platform"] = "unknown";
+  try {
+    if (typeof g.HermesInternal === "object" && g.HermesInternal !== null) engine = "hermes";
+    else if (typeof g.navigator === "object" && g.navigator?.product === "ReactNative") engine = "jsc";
+  } catch { /* ignore */ }
+  try {
+    if (typeof g.document !== "undefined" && typeof g.window !== "undefined" && engine === "unknown") {
+      platform = "web";
+    } else if (typeof g.__turboModuleProxy === "function") {
+      const pc = g.__turboModuleProxy("PlatformConstants");
+      const c = typeof pc?.getConstants === "function" ? pc.getConstants() : null;
+      if (c && typeof c.systemName === "string") platform = "ios";
+      else if (c && (c.Release !== undefined || c.Brand !== undefined)) platform = "android";
+    }
+  } catch { /* platform stays unknown */ }
+  let dev: boolean | null = null;
+  try { if (typeof g.__DEV__ === "boolean") dev = g.__DEV__; } catch { /* ignore */ }
+  let buildId: string | undefined;
+  try {
+    const b = g.__CODETRAXIS_BUILD_ID__;
+    if (typeof b === "string" && /^[A-Za-z0-9._:-]{1,96}$/.test(b)) buildId = b;
+  } catch { /* ignore */ }
+  cachedRuntimeMeta = { engine, platform, dev, ...(buildId ? { buildId } : {}) };
+  return cachedRuntimeMeta;
+}
+
+/** Test hook: clears the cached runtime meta. */
+export function __tv_resetRuntimeMetaCache(): void {
+  cachedRuntimeMeta = null;
+}
 
 export function isSystemUrl(url: unknown): boolean {
   if (typeof url !== "string") return false;

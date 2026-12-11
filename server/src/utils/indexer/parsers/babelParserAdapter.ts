@@ -17,7 +17,6 @@ import {
 const BABEL_PARSER_ID = "babel";
 const MAX_DIAGNOSTIC_MESSAGE_CHARS = 320;
 const MAX_DIAGNOSTICS_PER_FILE = 32;
-const MAX_LITERAL_VALUE_CHARS = 128;
 
 const MODIFIER_FLAG_KEYS = [
   "async",
@@ -38,6 +37,7 @@ const MODIFIER_FLAG_KEYS = [
   "accessibility",
   "operator",
   "method",
+  "phase",
 ] as const;
 
 const IGNORED_NODE_KEYS = new Set([
@@ -101,6 +101,20 @@ function resolveSourceType(relativePath: string): "module" | "script" | "unambig
   return "unambiguous";
 }
 
+function getEffectiveParserConfig(language: SupportedParseLanguage, relativePath: string) {
+  return {
+    extension: path.extname(relativePath).toLowerCase(),
+    language,
+    sourceType: resolveSourceType(relativePath),
+    plugins: getPluginsForFile(language, relativePath),
+    errorRecovery: true,
+    ranges: false,
+    tokens: false,
+    attachComment: false,
+    allowAwaitOutsideFunction: true,
+  } as const;
+}
+
 function sanitizeDiagnosticMessage(raw: unknown): string {
   const msg = typeof raw === "string" ? raw : String(raw ?? "Syntax error");
   // Drop any embedded Babel code frame so source snippets are never persisted or logged.
@@ -158,14 +172,37 @@ function createNormalizedShell(raw: RawAstRecord, fieldName?: string): Normalize
     (raw.type === "StringLiteral" || raw.type === "DirectiveLiteral") &&
     typeof raw.value === "string"
   ) {
-    node.n =
-      raw.value.length <= MAX_LITERAL_VALUE_CHARS
-        ? raw.value
-        : raw.value.slice(0, MAX_LITERAL_VALUE_CHARS);
+    node.n = raw.value;
   } else if (raw.type === "NumericLiteral" && typeof raw.value === "number") {
     node.n = String(raw.value);
   } else if (raw.type === "BooleanLiteral" && typeof raw.value === "boolean") {
     node.n = String(raw.value);
+  } else if (
+    (raw.type === "BigIntLiteral" || raw.type === "DecimalLiteral") &&
+    typeof raw.value === "string"
+  ) {
+    node.n = raw.value;
+  }
+
+  if (raw.type === "TemplateElement" && raw.value && typeof raw.value === "object") {
+    const value = raw.value as { cooked?: unknown; raw?: unknown };
+    const semantic: Record<string, string | null> = {};
+    if (typeof value.raw === "string") semantic.raw = value.raw;
+    if (typeof value.cooked === "string" || value.cooked === null) {
+      semantic.cooked = value.cooked;
+    }
+    if (Object.keys(semantic).length > 0) node.v = semantic;
+  } else if (raw.type === "RegExpLiteral") {
+    const semantic: Record<string, string> = {};
+    if (typeof raw.pattern === "string") semantic.pattern = raw.pattern;
+    if (typeof raw.flags === "string") semantic.flags = raw.flags;
+    if (Object.keys(semantic).length > 0) node.v = semantic;
+  } else if (
+    (raw.type === "StringLiteral" || raw.type === "DirectiveLiteral") &&
+    raw.extra && typeof raw.extra === "object"
+  ) {
+    const extra = raw.extra as { raw?: unknown };
+    if (typeof extra.raw === "string") node.v = { raw: extra.raw };
   }
 
   let flags: Record<string, string | boolean> | undefined;
@@ -297,8 +334,14 @@ export class BabelParserAdapter implements ParserAdapter {
     return this.supportedLanguages.includes(language);
   }
 
-  public getConfigFingerprint(language?: SupportedParseLanguage): string {
-    const key = language ?? "__global__";
+  public getConfigFingerprint(
+    language?: SupportedParseLanguage,
+    relativePath?: string
+  ): string {
+    const effectivePath = relativePath ?? (language === "tsx" ? "a.tsx" : `a.${language}`);
+    const key = language
+      ? JSON.stringify(getEffectiveParserConfig(language, effectivePath))
+      : "__global__";
     const cached = this.configFingerprints.get(key);
     if (cached) return cached;
 
@@ -308,18 +351,25 @@ export class BabelParserAdapter implements ParserAdapter {
           parserVersion: this.parserVersion,
           astFormat: AST_FORMAT_ID,
           astNormalizationVersion: this.astNormalizationVersion,
-          language,
-          plugins: getPluginsForFile(language, language === "tsx" ? "a.tsx" : `a.${language}`),
+          effectiveConfig: getEffectiveParserConfig(language, effectivePath),
         }
       : {
           parserId: this.parserId,
           parserVersion: this.parserVersion,
           astFormat: AST_FORMAT_ID,
           astNormalizationVersion: this.astNormalizationVersion,
-          languages: this.supportedLanguages.map((lang) => ({
-            lang,
-            plugins: getPluginsForFile(lang, lang === "tsx" ? "a.tsx" : `a.${lang}`),
-          })),
+          effectiveProfiles: [
+            ["javascript", "a.js"],
+            ["javascript", "a.mjs"],
+            ["javascript", "a.cjs"],
+            ["jsx", "a.jsx"],
+            ["typescript", "a.ts"],
+            ["typescript", "a.mts"],
+            ["typescript", "a.cts"],
+            ["tsx", "a.tsx"],
+          ].map(([lang, file]) =>
+            getEffectiveParserConfig(lang as SupportedParseLanguage, file)
+          ),
         };
 
     const digest = crypto
@@ -333,19 +383,18 @@ export class BabelParserAdapter implements ParserAdapter {
 
   public parse(input: ParserInput): ParserOutput {
     const started = performance.now();
-    const plugins = getPluginsForFile(input.language, input.relativePath);
-    const sourceType = resolveSourceType(input.relativePath);
-    const parserConfigFingerprint = this.getConfigFingerprint(input.language);
+    const effectiveConfig = getEffectiveParserConfig(input.language, input.relativePath);
+    const parserConfigFingerprint = this.getConfigFingerprint(input.language, input.relativePath);
 
     try {
       const fileAst = parse(input.sourceText, {
-        sourceType,
-        plugins,
-        errorRecovery: true,
-        ranges: false,
-        tokens: false,
-        attachComment: false,
-        allowAwaitOutsideFunction: true,
+        sourceType: effectiveConfig.sourceType,
+        plugins: effectiveConfig.plugins,
+        errorRecovery: effectiveConfig.errorRecovery,
+        ranges: effectiveConfig.ranges,
+        tokens: effectiveConfig.tokens,
+        attachComment: effectiveConfig.attachComment,
+        allowAwaitOutsideFunction: effectiveConfig.allowAwaitOutsideFunction,
       });
 
       const rawErrors = (fileAst as unknown as { errors?: BabelParseErrorLike[] }).errors;
@@ -377,6 +426,10 @@ export class BabelParserAdapter implements ParserAdapter {
         astFormat: AST_FORMAT_ID,
         parserId: this.parserId,
         parserVersion: this.parserVersion,
+        parserConfigFingerprint,
+        sourceContentHash:
+          input.contentHash ??
+          crypto.createHash("sha256").update(input.sourceText, "utf8").digest("hex"),
         language: input.language,
         sourceType: detectedSourceType,
         nodeCount,

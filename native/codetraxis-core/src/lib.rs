@@ -8,7 +8,7 @@ use napi_derive::napi;
 
 pub use scanner::{
     get_entry_metadata, scan_project, scan_project_sync, scan_subtree, scan_subtree_sync,
-    ScanEntry, ScanNode, ScanOptions, ScanResult, ScannerError,
+    ScanEntry, ScanIssue, ScanNode, ScanOptions, ScanResult, ScannerError,
 };
 pub use storage::{
     checkpoint_project_storage, close_all_project_storages, close_project_storage,
@@ -19,11 +19,12 @@ pub use storage::{
     get_dependency_config_state, get_dependency_counts, get_exports_by_file_id, get_file_by_path,
     get_file_dependencies, get_file_dependents, get_files_by_directory, get_files_by_extension,
     get_files_by_paths, get_imports_by_file_id, get_parent_symbol, get_parse_results_by_file_ids,
-    get_stage_state, get_storage_stats, get_symbol_by_id, get_symbol_name_file_frequencies,
-    get_symbols_by_file_id,
-    list_classifications, list_dependencies_by_status, list_dependency_candidates_cursor,
-    list_exported_symbols, list_files_cursor, list_parse_candidates_cursor, list_parse_results,
-    list_stage_states, list_symbol_candidates_cursor, list_symbols_by_kind, open_project_storage,
+    get_stage_state, get_storage_stats, get_storage_write_epoch, get_symbol_by_id,
+    get_symbol_name_file_frequencies,
+    get_symbols_by_file_id, list_classifications, list_dependencies_by_status,
+    list_dependency_candidates_cursor, list_exported_symbols, list_files_cursor,
+    list_parse_candidates_cursor, list_parse_results, list_stage_states,
+    list_symbol_candidates_cursor, list_symbols_by_kind, open_project_storage,
     prune_files_before_revision, remove_project_storage, rename_stored_file,
     replace_file_dependencies_batch, replace_file_symbols_batch, save_dependency_config_state,
     update_stage_state, update_stage_states_batch, upsert_classifications_batch,
@@ -42,7 +43,10 @@ pub use storage::{
     SymbolKindQueryOptions, SymbolNameFrequencyRecord, SymbolPageOptions, SymbolRecordInput,
     SymbolSearchOptions,
 };
-pub use watcher::{start_project_watcher, NativeWatcher, WatchEvent, WatchOptions, WatcherError};
+pub use watcher::{
+    start_project_watcher, start_project_watcher_async, NativeWatcher, WatchEvent, WatchOptions,
+    WatcherError,
+};
 
 /// Information about the CodeTraxis Rust Core native module.
 #[napi(object)]

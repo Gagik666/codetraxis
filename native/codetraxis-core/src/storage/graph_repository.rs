@@ -3,15 +3,17 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 use std::time::Instant;
 
-use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
+use rusqlite::{
+    params, params_from_iter, types::Value, Connection, OptionalExtension, TransactionBehavior,
+};
 
 use crate::storage::connection_manager::{now_unix_ms, ProjectStorageInstance};
 use crate::storage::errors::StorageError;
 use crate::storage::paths::sha256_hex;
 use crate::storage::types::{
-    GraphEdge, GraphEdgeQueryOptions, GraphNeighborhoodOptions, GraphNeighborhoodResult, GraphNode,
-    GraphNodeDegreeRecord, GraphPathOptions, GraphPathResult, GraphQueryFilterOptions,
-    GraphRelatedFileRecord, GraphStatsResult, GraphSyncBatchResult,
+    GraphEdge, GraphEdgePageResult, GraphEdgeQueryOptions, GraphNeighborhoodOptions,
+    GraphNeighborhoodResult, GraphNode, GraphNodeDegreeRecord, GraphPathOptions, GraphPathResult,
+    GraphQueryFilterOptions, GraphRelatedFileRecord, GraphStatsResult, GraphSyncBatchResult,
     GraphUnresolvedDependencyRecord, GraphVerificationResult, DEFAULT_GRAPH_DEPTH,
     DEFAULT_GRAPH_MAX_EDGES, DEFAULT_GRAPH_MAX_NODES, DEFAULT_GRAPH_PAGE_LIMIT,
     HARD_GRAPH_PAGE_LIMIT, HARD_MAX_GRAPH_DEPTH, HARD_MAX_GRAPH_EDGES, HARD_MAX_GRAPH_NODES,
@@ -474,8 +476,9 @@ pub fn get_graph_node_internal(
     node_id: &str,
 ) -> Result<Option<GraphNode>, StorageError> {
     let _op = instance.begin_op()?;
-    let lease = instance.readers.acquire()?;
-    let conn = lease.conn();
+    let mut lease = instance.readers.acquire()?;
+    let tx = lease.begin_read_tx()?;
+    let conn: &Connection = &tx;
     let lookup = get_or_refresh_lookup_cache(instance, conn)?;
     fetch_node_by_id_conn(instance, conn, &lookup, node_id)
 }
@@ -486,8 +489,9 @@ pub fn get_graph_node_by_entity_internal(
     entity_id: &str,
 ) -> Result<Option<GraphNode>, StorageError> {
     let _op = instance.begin_op()?;
-    let lease = instance.readers.acquire()?;
-    let conn = lease.conn();
+    let mut lease = instance.readers.acquire()?;
+    let tx = lease.begin_read_tx()?;
+    let conn: &Connection = &tx;
     let lookup = get_or_refresh_lookup_cache(instance, conn)?;
 
     match entity_type.trim() {
@@ -542,6 +546,35 @@ struct EdgeFilter {
     include_unresolved: bool,
 }
 
+struct EdgeCollector {
+    edges: Vec<GraphEdge>,
+    offset: usize,
+    capacity: usize,
+    matched: usize,
+}
+
+impl EdgeCollector {
+    fn new(offset: usize, capacity: usize) -> Self {
+        Self {
+            edges: Vec::with_capacity(capacity),
+            offset,
+            capacity,
+            matched: 0,
+        }
+    }
+
+    fn push(&mut self, edge: GraphEdge) {
+        if self.matched >= self.offset && self.edges.len() < self.capacity {
+            self.edges.push(edge);
+        }
+        self.matched = self.matched.saturating_add(1);
+    }
+
+    fn is_full(&self) -> bool {
+        self.edges.len() >= self.capacity
+    }
+}
+
 impl EdgeFilter {
     fn from_opts(opts: &GraphEdgeQueryOptions) -> Self {
         let mut explicit_unres = false;
@@ -578,7 +611,7 @@ impl EdgeFilter {
 }
 
 fn push_structural_edge(
-    out: &mut Vec<GraphEdge>,
+    out: &mut EdgeCollector,
     filter: &EdgeFilter,
     edge_id: String,
     from_node_id: String,
@@ -605,6 +638,7 @@ fn push_structural_edge(
         start_line: None,
         resolved_package_name: None,
         diagnostic: None,
+        evidence_provenance: None,
     });
 }
 
@@ -623,6 +657,258 @@ fn parent_container_node_id(
     }
 }
 
+const SYMBOL_REFERENCE_EDGE_TYPES: [&str; 5] = [
+    "calls_symbol",
+    "references_symbol",
+    "binds_handler",
+    "renders_component",
+    "dispatches_thunk",
+];
+
+fn wants_symbol_reference_edges(filter: &EdgeFilter) -> bool {
+    SYMBOL_REFERENCE_EDGE_TYPES
+        .iter()
+        .any(|edge_type| filter.allows(edge_type, None))
+}
+
+fn symbol_reference_kind_predicate(filter: &EdgeFilter) -> Option<String> {
+    let kinds: Vec<&str> = SYMBOL_REFERENCE_EDGE_TYPES
+        .iter()
+        .copied()
+        .filter(|edge_type| filter.allows(edge_type, None))
+        .collect();
+    if kinds.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "sr.ref_kind IN ({})",
+        kinds
+            .iter()
+            .map(|kind| format!("'{kind}'"))
+            .collect::<Vec<_>>()
+            .join(",")
+    ))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn push_symbol_reference_edge(
+    out: &mut EdgeCollector,
+    filter: &EdgeFilter,
+    reference_id: String,
+    from_symbol_id: String,
+    from_symbol_name: Option<String>,
+    target_symbol_id: String,
+    target_symbol_name: Option<String>,
+    ref_kind: String,
+    line: u32,
+) {
+    if !filter.allows(&ref_kind, None) {
+        return;
+    }
+
+    out.push(GraphEdge {
+        edge_id: format!("edge:sref:{reference_id}"),
+        from_node_id: make_symbol_node_id(&from_symbol_id),
+        to_node_id: Some(make_symbol_node_id(&target_symbol_id)),
+        edge_type: ref_kind.clone(),
+        source_record_id: Some(reference_id),
+        source_specifier: None,
+        dependency_kind: Some(ref_kind),
+        resolution_status: Some("resolved".to_string()),
+        is_type_only: None,
+        imported_name: target_symbol_name,
+        local_name: from_symbol_name,
+        source_export_name: None,
+        start_line: Some(line),
+        resolved_package_name: None,
+        diagnostic: None,
+        evidence_provenance: Some("static_reference_index".to_string()),
+    });
+}
+
+fn collect_symbol_reference_edges(
+    instance: &ProjectStorageInstance,
+    conn: &Connection,
+    symbol_id: &str,
+    want_out: bool,
+    want_in: bool,
+    filter: &EdgeFilter,
+    out: &mut EdgeCollector,
+) -> Result<(), StorageError> {
+    if !wants_symbol_reference_edges(filter) {
+        return Ok(());
+    }
+
+    let query_limit = out
+        .offset
+        .saturating_add(out.capacity)
+        .saturating_add(1)
+        .min(i64::MAX as usize) as i64;
+    let Some(kind_predicate) = symbol_reference_kind_predicate(filter) else {
+        return Ok(());
+    };
+    if want_out {
+        let sql = format!(
+            "SELECT reference_id, from_symbol_id, from_symbol_name,
+                    target_symbol_id, target_symbol_name, ref_kind, line
+             FROM symbol_references sr
+             INNER JOIN reference_index_files rif
+                ON rif.file_id = sr.file_id AND rif.index_status = 'indexed'
+             WHERE sr.project_id = ?1
+               AND sr.from_symbol_id = ?2
+               AND sr.resolution_status = 'resolved'
+               AND sr.target_symbol_id IS NOT NULL
+               AND {kind_predicate}
+             ORDER BY sr.line ASC, sr.start_offset ASC, sr.reference_id ASC
+             LIMIT ?3"
+        );
+        let mut stmt = conn.prepare(&sql)?;
+        let mut rows = stmt.query(params![instance.project_id, symbol_id, query_limit])?;
+        while let Some(row) = rows.next()? {
+            if out.is_full() {
+                break;
+            }
+            push_symbol_reference_edge(
+                out,
+                filter,
+                row.get(0)?,
+                row.get::<_, Option<String>>(1)?.unwrap_or_default(),
+                row.get(2)?,
+                row.get::<_, Option<String>>(3)?.unwrap_or_default(),
+                row.get(4)?,
+                row.get(5)?,
+                row.get::<_, i64>(6)?.max(0) as u32,
+            );
+        }
+    }
+
+    if want_in {
+        let self_edge_exclusion = if want_out {
+            "AND sr.from_symbol_id != ?2"
+        } else {
+            ""
+        };
+        let sql = format!(
+            "SELECT reference_id, from_symbol_id, from_symbol_name,
+                    target_symbol_id, target_symbol_name, ref_kind, line
+             FROM symbol_references sr
+             INNER JOIN reference_index_files rif
+                ON rif.file_id = sr.file_id AND rif.index_status = 'indexed'
+             WHERE sr.project_id = ?1
+               AND sr.target_symbol_id = ?2
+               AND sr.resolution_status = 'resolved'
+               AND sr.from_symbol_id IS NOT NULL
+               {self_edge_exclusion}
+               AND {kind_predicate}
+             ORDER BY sr.line ASC, sr.start_offset ASC, sr.reference_id ASC
+             LIMIT ?3"
+        );
+        let mut stmt = conn.prepare(&sql)?;
+        let mut rows = stmt.query(params![instance.project_id, symbol_id, query_limit])?;
+        while let Some(row) = rows.next()? {
+            if out.is_full() {
+                break;
+            }
+            push_symbol_reference_edge(
+                out,
+                filter,
+                row.get(0)?,
+                row.get::<_, Option<String>>(1)?.unwrap_or_default(),
+                row.get(2)?,
+                row.get::<_, Option<String>>(3)?.unwrap_or_default(),
+                row.get(4)?,
+                row.get(5)?,
+                row.get::<_, i64>(6)?.max(0) as u32,
+            );
+        }
+    }
+
+    Ok(())
+}
+
+fn collect_reference_resolved_import_symbol_edges(
+    conn: &Connection,
+    importer_file_id: Option<i64>,
+    target_symbol_id: Option<&str>,
+    filter: &EdgeFilter,
+    out: &mut EdgeCollector,
+) -> Result<(), StorageError> {
+    if !filter.allows("imports_symbol", None) {
+        return Ok(());
+    }
+    let (predicate, value): (&str, Value) = match (importer_file_id, target_symbol_id) {
+        (Some(file_id), None) => ("sr.file_id = ?1", Value::Integer(file_id)),
+        (None, Some(symbol_id)) => (
+            "sr.target_symbol_id = ?1",
+            Value::Text(symbol_id.to_string()),
+        ),
+        _ => return Ok(()),
+    };
+    let sql = format!(
+        "SELECT MIN(sr.reference_id), sr.file_id, sr.target_symbol_id,
+                MIN(sr.target_symbol_name), MIN(sr.source_name), MIN(sr.line)
+         FROM symbol_references sr
+         INNER JOIN reference_index_files rif
+            ON rif.file_id = sr.file_id AND rif.index_status = 'indexed'
+         WHERE {predicate}
+           AND sr.resolution_status = 'resolved'
+           AND sr.target_symbol_id IS NOT NULL
+           AND sr.resolution_reason IN ('resolved_import', 'resolved_import_overload')
+           AND NOT EXISTS (
+             SELECT 1
+             FROM module_dependencies d
+             JOIN module_exports e
+               ON e.file_id = d.target_file_id
+              AND e.exported_name = COALESCE(d.source_export_name, d.imported_name)
+             WHERE d.importer_file_id = sr.file_id
+               AND d.resolution_status = 'resolved_internal'
+               AND e.local_symbol_id = sr.target_symbol_id
+               AND COALESCE(d.source_export_name, d.imported_name) IS NOT NULL
+               AND COALESCE(d.source_export_name, d.imported_name) != '*'
+               AND (SELECT COUNT(*) FROM module_exports e2
+                    WHERE e2.file_id = d.target_file_id
+                      AND e2.exported_name = COALESCE(d.source_export_name, d.imported_name)) = 1
+           )
+         GROUP BY sr.file_id, sr.target_symbol_id
+         ORDER BY sr.file_id ASC, sr.target_symbol_id ASC,
+                  MIN(sr.line) ASC, MIN(sr.start_offset) ASC, MIN(sr.reference_id) ASC"
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let mut rows = stmt.query(params_from_iter([value].iter()))?;
+    while let Some(row) = rows.next()? {
+        if out.is_full() {
+            break;
+        }
+        let reference_id: String = row.get(0)?;
+        let file_id: i64 = row.get(1)?;
+        let symbol_id: String = row.get::<_, Option<String>>(2)?.unwrap_or_default();
+        if symbol_id.is_empty() {
+            continue;
+        }
+        let from_node_id = make_file_node_id(file_id);
+        let to_node_id = make_symbol_node_id(&symbol_id);
+        out.push(GraphEdge {
+            edge_id: format!("edge:isymref:{file_id}:{symbol_id}"),
+            from_node_id,
+            to_node_id: Some(to_node_id),
+            edge_type: "imports_symbol".to_string(),
+            source_record_id: Some(reference_id),
+            source_specifier: None,
+            dependency_kind: Some("resolved_import_reference".to_string()),
+            resolution_status: Some("resolved".to_string()),
+            is_type_only: None,
+            imported_name: row.get(3)?,
+            local_name: row.get(4)?,
+            source_export_name: None,
+            start_line: Some(row.get::<_, i64>(5)?.max(0) as u32),
+            resolved_package_name: None,
+            diagnostic: None,
+            evidence_provenance: Some("static_reference_index".to_string()),
+        });
+    }
+    Ok(())
+}
+
 #[allow(clippy::too_many_arguments)]
 fn collect_node_edges_conn(
     instance: &ProjectStorageInstance,
@@ -631,7 +917,7 @@ fn collect_node_edges_conn(
     node_id: &str,
     direction: &str,
     filter: &EdgeFilter,
-    out: &mut Vec<GraphEdge>,
+    out: &mut EdgeCollector,
 ) -> Result<(), StorageError> {
     let want_out = direction == "outgoing" || direction == "both";
     let want_in = direction == "incoming" || direction == "both";
@@ -646,6 +932,9 @@ fn collect_node_edges_conn(
                 if filter.allows("contains_directory", None) {
                     if let Some(children) = lookup.child_dirs_by_parent.get("") {
                         for rel in children {
+                            if out.is_full() {
+                                break;
+                            }
                             if let Some(d) = lookup.dirs_by_rel_path.get(rel) {
                                 push_structural_edge(
                                     out,
@@ -666,6 +955,9 @@ fn collect_node_edges_conn(
                     )?;
                     let mut rows = stmt.query([])?;
                     while let Some(r) = rows.next()? {
+                        if out.is_full() {
+                            break;
+                        }
                         let fid: i64 = r.get(0)?;
                         push_structural_edge(
                             out,
@@ -703,6 +995,9 @@ fn collect_node_edges_conn(
                 if filter.allows("contains_directory", None) {
                     if let Some(children) = lookup.child_dirs_by_parent.get(&dir.relative_path) {
                         for rel in children {
+                            if out.is_full() {
+                                break;
+                            }
                             if let Some(child_dir) = lookup.dirs_by_rel_path.get(rel) {
                                 push_structural_edge(
                                     out,
@@ -723,6 +1018,9 @@ fn collect_node_edges_conn(
                     )?;
                     let mut rows = stmt.query(params![dir.relative_path])?;
                     while let Some(r) = rows.next()? {
+                        if out.is_full() {
+                            break;
+                        }
                         let fid: i64 = r.get(0)?;
                         push_structural_edge(
                             out,
@@ -779,6 +1077,9 @@ fn collect_node_edges_conn(
                     )?;
                     let mut rows = stmt.query(params![fid])?;
                     while let Some(r) = rows.next()? {
+                        if out.is_full() {
+                            break;
+                        }
                         let dep_id: String = r.get(0)?;
                         let importer_fid: i64 = r.get(1)?;
                         let specifier: String = r.get(2)?;
@@ -813,6 +1114,7 @@ fn collect_node_edges_conn(
                                 start_line: Some(start_line),
                                 resolved_package_name: None,
                                 diagnostic: None,
+                                evidence_provenance: None,
                             });
                         }
                     }
@@ -826,6 +1128,9 @@ fn collect_node_edges_conn(
                     )?;
                     let mut rows = stmt.query(params![fid])?;
                     while let Some(r) = rows.next()? {
+                        if out.is_full() {
+                            break;
+                        }
                         let sid: String = r.get(0)?;
                         push_structural_edge(
                             out,
@@ -854,6 +1159,9 @@ fn collect_node_edges_conn(
                     )?;
                     let mut rows = stmt.query(params![fid])?;
                     while let Some(r) = rows.next()? {
+                        if out.is_full() {
+                            break;
+                        }
                         let dep_id: String = r.get(0)?;
                         let target_fid: Option<i64> = r.get(1)?;
                         let specifier: String = r.get(2)?;
@@ -894,6 +1202,7 @@ fn collect_node_edges_conn(
                                         start_line: Some(start_line),
                                         resolved_package_name: None,
                                         diagnostic,
+                                        evidence_provenance: None,
                                     });
                                 }
                             }
@@ -917,6 +1226,7 @@ fn collect_node_edges_conn(
                                         start_line: Some(start_line),
                                         resolved_package_name: Some(pkg),
                                         diagnostic,
+                                        evidence_provenance: None,
                                     });
                                 }
                             }
@@ -937,6 +1247,7 @@ fn collect_node_edges_conn(
                                 start_line: Some(start_line),
                                 resolved_package_name: pkg_name,
                                 diagnostic,
+                                evidence_provenance: None,
                             });
                         }
                     }
@@ -966,6 +1277,9 @@ fn collect_node_edges_conn(
                     )?;
                     let mut rows = stmt.query(params![fid])?;
                     while let Some(r) = rows.next()? {
+                        if out.is_full() {
+                            break;
+                        }
                         let dep_id: String = r.get(0)?;
                         let specifier: String = r.get(1)?;
                         let dep_kind: String = r.get(2)?;
@@ -993,9 +1307,17 @@ fn collect_node_edges_conn(
                                 start_line: Some(start_line),
                                 resolved_package_name: None,
                                 diagnostic: None,
+                                evidence_provenance: None,
                             });
                         }
                     }
+                    collect_reference_resolved_import_symbol_edges(
+                        conn,
+                        Some(fid),
+                        None,
+                        filter,
+                        out,
+                    )?;
                 }
             }
         }
@@ -1057,6 +1379,9 @@ fn collect_node_edges_conn(
                     )?;
                     let mut rows = stmt.query(params![sid])?;
                     while let Some(r) = rows.next()? {
+                        if out.is_full() {
+                            break;
+                        }
                         let dep_id: String = r.get(0)?;
                         let importer_fid: i64 = r.get(1)?;
                         let specifier: String = r.get(2)?;
@@ -1084,9 +1409,17 @@ fn collect_node_edges_conn(
                                 start_line: Some(start_line),
                                 resolved_package_name: None,
                                 diagnostic: None,
+                                evidence_provenance: None,
                             });
                         }
                     }
+                    collect_reference_resolved_import_symbol_edges(
+                        conn,
+                        None,
+                        Some(sid),
+                        filter,
+                        out,
+                    )?;
                 }
             }
 
@@ -1096,6 +1429,9 @@ fn collect_node_edges_conn(
                 )?;
                 let mut rows = stmt.query(params![sid])?;
                 while let Some(r) = rows.next()? {
+                    if out.is_full() {
+                        break;
+                    }
                     let child_sid: String = r.get(0)?;
                     push_structural_edge(
                         out,
@@ -1108,6 +1444,8 @@ fn collect_node_edges_conn(
                     );
                 }
             }
+
+            collect_symbol_reference_edges(instance, conn, sid, want_out, want_in, filter, out)?;
         }
         ParsedNodeId::ExternalPackage(nid) => {
             let Some(pkg_name) = lookup.pkg_by_node_id.get(nid) else {
@@ -1125,6 +1463,9 @@ fn collect_node_edges_conn(
                 )?;
                 let mut rows = stmt.query(params![pkg_name])?;
                 while let Some(r) = rows.next()? {
+                    if out.is_full() {
+                        break;
+                    }
                     let dep_id: String = r.get(0)?;
                     let importer_fid: i64 = r.get(1)?;
                     let specifier: String = r.get(2)?;
@@ -1152,6 +1493,7 @@ fn collect_node_edges_conn(
                             start_line: Some(start_line),
                             resolved_package_name: Some(pkg_name.clone()),
                             diagnostic: None,
+                            evidence_provenance: None,
                         });
                     }
                 }
@@ -1164,35 +1506,124 @@ fn collect_node_edges_conn(
 
 // ── Public Query APIs ─────────────────────────────────────────────────────────
 
-pub fn get_graph_edges_internal(
+pub fn get_graph_edges_page_internal(
     instance: &ProjectStorageInstance,
     node_id: &str,
     options: Option<GraphEdgeQueryOptions>,
-) -> Result<Vec<GraphEdge>, StorageError> {
+) -> Result<GraphEdgePageResult, StorageError> {
     let _op = instance.begin_op()?;
     let opts = options.unwrap_or_default();
     let direction = normalize_direction(opts.direction.as_deref())?;
     let limit = opts
         .limit
         .unwrap_or(DEFAULT_GRAPH_PAGE_LIMIT)
-        .clamp(1, HARD_GRAPH_PAGE_LIMIT) as usize;
-    let offset = opts.offset.unwrap_or(0) as usize;
+        .clamp(1, HARD_GRAPH_PAGE_LIMIT);
+    let offset = opts.offset.unwrap_or(0);
     let filter = EdgeFilter::from_opts(&opts);
 
-    let lease = instance.readers.acquire()?;
-    let conn = lease.conn();
-    let lookup = get_or_refresh_lookup_cache(instance, conn)?;
+    let mut lease = instance.readers.acquire()?;
+    let tx = lease.begin_read_tx()?;
+    let conn: &Connection = &tx;
 
-    let mut edges = Vec::new();
-    collect_node_edges_conn(
-        instance, conn, &lookup, node_id, direction, &filter, &mut edges,
-    )?;
+    let only_reference_edges = filter.allowed_types.as_ref().is_some_and(|types| {
+        !types.is_empty()
+            && types
+                .iter()
+                .all(|edge_type| SYMBOL_REFERENCE_EDGE_TYPES.contains(&edge_type.as_str()))
+    });
 
-    if offset >= edges.len() {
-        return Ok(Vec::new());
+    if only_reference_edges {
+        if let ParsedNodeId::Symbol(symbol_id) = parse_node_id(node_id)? {
+            let Some(kind_predicate) = symbol_reference_kind_predicate(&filter) else {
+                return Ok(GraphEdgePageResult {
+                    edges: Vec::new(),
+                    offset,
+                    limit,
+                    has_more: false,
+                });
+            };
+            let direction_predicate = match direction {
+                "outgoing" => "sr.from_symbol_id = ?2",
+                "incoming" => "sr.target_symbol_id = ?2 AND sr.from_symbol_id IS NOT NULL",
+                _ => "(sr.from_symbol_id = ?2 OR (sr.target_symbol_id = ?2 AND sr.from_symbol_id IS NOT NULL))",
+            };
+            let sql = format!(
+                "SELECT sr.reference_id, sr.from_symbol_id, sr.from_symbol_name,
+                        sr.target_symbol_id, sr.target_symbol_name, sr.ref_kind, sr.line
+                 FROM symbol_references sr
+                 INNER JOIN reference_index_files rif
+                    ON rif.file_id = sr.file_id AND rif.index_status = 'indexed'
+                 WHERE sr.project_id = ?1
+                   AND {direction_predicate}
+                   AND sr.resolution_status = 'resolved'
+                   AND sr.target_symbol_id IS NOT NULL
+                   AND sr.from_symbol_id IS NOT NULL
+                   AND {kind_predicate}
+                 ORDER BY sr.line ASC, sr.start_offset ASC, sr.reference_id ASC
+                 LIMIT ?3 OFFSET ?4"
+            );
+            let values = [
+                Value::Text(instance.project_id.clone()),
+                Value::Text(symbol_id.to_string()),
+                Value::Integer(i64::from(limit) + 1),
+                Value::Integer(i64::from(offset)),
+            ];
+            let mut stmt = conn.prepare(&sql)?;
+            let mut rows = stmt.query(params_from_iter(values.iter()))?;
+            let mut collector = EdgeCollector::new(0, limit as usize + 1);
+            while let Some(row) = rows.next()? {
+                push_symbol_reference_edge(
+                    &mut collector,
+                    &filter,
+                    row.get(0)?,
+                    row.get::<_, Option<String>>(1)?.unwrap_or_default(),
+                    row.get(2)?,
+                    row.get::<_, Option<String>>(3)?.unwrap_or_default(),
+                    row.get(4)?,
+                    row.get(5)?,
+                    row.get::<_, i64>(6)?.max(0) as u32,
+                );
+            }
+            let mut edges = collector.edges;
+            let has_more = edges.len() > limit as usize;
+            edges.truncate(limit as usize);
+            return Ok(GraphEdgePageResult {
+                edges,
+                offset,
+                limit,
+                has_more,
+            });
+        }
     }
-    let end = (offset + limit).min(edges.len());
-    Ok(edges[offset..end].to_vec())
+
+    let lookup = get_or_refresh_lookup_cache(instance, conn)?;
+    let mut collector = EdgeCollector::new(offset as usize, limit as usize + 1);
+    collect_node_edges_conn(
+        instance,
+        conn,
+        &lookup,
+        node_id,
+        direction,
+        &filter,
+        &mut collector,
+    )?;
+    let mut edges = collector.edges;
+    let has_more = edges.len() > limit as usize;
+    edges.truncate(limit as usize);
+    Ok(GraphEdgePageResult {
+        has_more,
+        edges,
+        offset,
+        limit,
+    })
+}
+
+pub fn get_graph_edges_internal(
+    instance: &ProjectStorageInstance,
+    node_id: &str,
+    options: Option<GraphEdgeQueryOptions>,
+) -> Result<Vec<GraphEdge>, StorageError> {
+    Ok(get_graph_edges_page_internal(instance, node_id, options)?.edges)
 }
 
 pub fn get_graph_neighborhood_internal(
@@ -1231,8 +1662,9 @@ pub fn get_graph_neighborhood_internal(
         }
     });
 
-    let lease = instance.readers.acquire()?;
-    let conn = lease.conn();
+    let mut lease = instance.readers.acquire()?;
+    let tx = lease.begin_read_tx()?;
+    let conn: &Connection = &tx;
     let lookup = get_or_refresh_lookup_cache(instance, conn)?;
 
     let Some(root_node) = fetch_node_by_id_conn(instance, conn, &lookup, &options.root_node_id)?
@@ -1260,7 +1692,7 @@ pub fn get_graph_neighborhood_internal(
         if current_depth >= depth {
             continue;
         }
-        let mut incident = Vec::new();
+        let mut incident = EdgeCollector::new(0, HARD_MAX_GRAPH_EDGES as usize + 1);
         collect_node_edges_conn(
             instance,
             conn,
@@ -1271,7 +1703,7 @@ pub fn get_graph_neighborhood_internal(
             &mut incident,
         )?;
 
-        for edge in incident {
+        for edge in incident.edges {
             let Some(ref target_nid) = edge.to_node_id else {
                 continue;
             };
@@ -1374,8 +1806,9 @@ pub fn find_graph_path_internal(
         offset: None,
     });
 
-    let lease = instance.readers.acquire()?;
-    let conn = lease.conn();
+    let mut lease = instance.readers.acquire()?;
+    let tx = lease.begin_read_tx()?;
+    let conn: &Connection = &tx;
     let lookup = get_or_refresh_lookup_cache(instance, conn)?;
 
     let Some(start_node) = fetch_node_by_id_conn(instance, conn, &lookup, &options.from_node_id)?
@@ -1431,7 +1864,7 @@ pub fn find_graph_path_internal(
         if depth >= max_depth {
             continue;
         }
-        let mut incident = Vec::new();
+        let mut incident = EdgeCollector::new(0, HARD_MAX_GRAPH_EDGES as usize + 1);
         collect_node_edges_conn(
             instance,
             conn,
@@ -1441,7 +1874,7 @@ pub fn find_graph_path_internal(
             &edge_filter,
             &mut incident,
         )?;
-        for edge in incident {
+        for edge in incident.edges {
             let Some(ref target_nid) = edge.to_node_id else {
                 continue;
             };
@@ -1523,8 +1956,9 @@ pub fn get_graph_stats_internal(
 ) -> Result<GraphStatsResult, StorageError> {
     let _op = instance.begin_op()?;
     let started = Instant::now();
-    let lease = instance.readers.acquire()?;
-    let conn = lease.conn();
+    let mut lease = instance.readers.acquire()?;
+    let tx = lease.begin_read_tx()?;
+    let conn: &Connection = &tx;
     let lookup = get_or_refresh_lookup_cache(instance, conn)?;
 
     let directory_node_count = lookup.dirs_by_rel_path.len() as i64;
@@ -1573,22 +2007,56 @@ pub fn get_graph_stats_internal(
         [],
         |r| r.get(0),
     )?;
-    let imports_symbol_edge_count: i64 = conn.query_row(
+    let (direct_imports_symbol_edge_count, reference_imports_symbol_edge_count): (i64, i64) = conn
+        .query_row(
+            "WITH unique_exports AS MATERIALIZED (
+               SELECT file_id, exported_name, MIN(local_symbol_id) AS local_symbol_id
+               FROM module_exports
+               WHERE local_symbol_id IS NOT NULL
+               GROUP BY file_id, exported_name
+               HAVING COUNT(*) = 1
+             ),
+             direct_imports AS MATERIALIZED (
+               SELECT d.importer_file_id, ue.local_symbol_id
+               FROM module_dependencies d
+               JOIN unique_exports ue
+                 ON ue.file_id = d.target_file_id
+                AND ue.exported_name = COALESCE(d.source_export_name, d.imported_name)
+               JOIN symbols s ON s.symbol_id = ue.local_symbol_id
+               WHERE d.resolution_status = 'resolved_internal'
+                 AND d.target_file_id IS NOT NULL
+                 AND COALESCE(d.source_export_name, d.imported_name) IS NOT NULL
+                 AND COALESCE(d.source_export_name, d.imported_name) != '*'
+             ),
+             reference_imports AS (
+               SELECT DISTINCT sr.file_id, sr.target_symbol_id
+               FROM symbol_references sr
+               INNER JOIN reference_index_files rif
+                  ON rif.file_id = sr.file_id AND rif.index_status = 'indexed'
+               WHERE sr.project_id = ?1
+                 AND sr.resolution_status = 'resolved'
+                 AND sr.target_symbol_id IS NOT NULL
+                 AND sr.resolution_reason IN ('resolved_import', 'resolved_import_overload')
+               EXCEPT
+               SELECT DISTINCT importer_file_id, local_symbol_id FROM direct_imports
+             )
+             SELECT (SELECT COUNT(*) FROM direct_imports),
+                    (SELECT COUNT(*) FROM reference_imports)",
+            params![instance.project_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+    let imports_symbol_edge_count =
+        direct_imports_symbol_edge_count + reference_imports_symbol_edge_count;
+    let symbol_reference_edge_count: i64 = conn.query_row(
         "SELECT COUNT(*)
-         FROM module_dependencies d
-         JOIN module_exports e
-           ON e.file_id = d.target_file_id
-          AND e.exported_name = COALESCE(d.source_export_name, d.imported_name)
-         JOIN symbols s
-           ON s.symbol_id = e.local_symbol_id
-         WHERE d.resolution_status = 'resolved_internal'
-           AND d.target_file_id IS NOT NULL
-           AND COALESCE(d.source_export_name, d.imported_name) IS NOT NULL
-           AND COALESCE(d.source_export_name, d.imported_name) != '*'
-           AND (SELECT COUNT(*) FROM module_exports e2
-                WHERE e2.file_id = d.target_file_id
-                  AND e2.exported_name = COALESCE(d.source_export_name, d.imported_name)) = 1",
-        [],
+         FROM symbol_references sr
+         INNER JOIN reference_index_files rif
+            ON rif.file_id = sr.file_id AND rif.index_status = 'indexed'
+         WHERE sr.project_id = ?1
+           AND sr.resolution_status = 'resolved'
+           AND sr.from_symbol_id IS NOT NULL
+           AND sr.target_symbol_id IS NOT NULL",
+        params![instance.project_id],
         |r| r.get(0),
     )?;
     let tracked_file_state_count: i64 =
@@ -1612,7 +2080,8 @@ pub fn get_graph_stats_internal(
         + imports_module_edge_count
         + reexports_module_edge_count
         + depends_on_package_edge_count
-        + imports_symbol_edge_count;
+        + imports_symbol_edge_count
+        + symbol_reference_edge_count;
 
     Ok(GraphStatsResult {
         project_id: instance.project_id.clone(),
@@ -1630,6 +2099,7 @@ pub fn get_graph_stats_internal(
         reexports_module_edge_count,
         depends_on_package_edge_count,
         imports_symbol_edge_count,
+        symbol_reference_edge_count,
         unresolved_dependency_count,
         total_edge_count,
         tracked_file_state_count,
@@ -1649,8 +2119,9 @@ pub fn list_isolated_files_internal(
         .clamp(1, HARD_GRAPH_PAGE_LIMIT) as i64;
     let offset = opts.offset.unwrap_or(0) as i64;
 
-    let lease = instance.readers.acquire()?;
-    let conn = lease.conn();
+    let mut lease = instance.readers.acquire()?;
+    let tx = lease.begin_read_tx()?;
+    let conn: &Connection = &tx;
     let mut stmt = conn.prepare_cached(
         "SELECT f.file_id, f.relative_path, f.file_name, f.parent_dir,
                 c.language, c.file_role, c.is_test
@@ -1707,8 +2178,9 @@ pub fn list_high_degree_nodes_internal(
         }
     });
 
-    let lease = instance.readers.acquire()?;
-    let conn = lease.conn();
+    let mut lease = instance.readers.acquire()?;
+    let tx = lease.begin_read_tx()?;
+    let conn: &Connection = &tx;
     let lookup = get_or_refresh_lookup_cache(instance, conn)?;
 
     let mut degrees: HashMap<String, (i64, i64)> = HashMap::new(); // (in, out)
@@ -1851,8 +2323,9 @@ pub fn get_symbols_in_file_internal(
         .clamp(1, HARD_GRAPH_PAGE_LIMIT) as i64;
     let offset = offset.unwrap_or(0) as i64;
 
-    let lease = instance.readers.acquire()?;
-    let conn = lease.conn();
+    let mut lease = instance.readers.acquire()?;
+    let tx = lease.begin_read_tx()?;
+    let conn: &Connection = &tx;
     let mut stmt = conn.prepare_cached(
         "SELECT s.symbol_id, s.file_id, f.relative_path, s.name, s.language,
                 s.kind, s.semantic_role, s.is_exported
@@ -1898,8 +2371,9 @@ pub fn get_files_related_to_symbol_internal(
     let limit = limit
         .unwrap_or(DEFAULT_GRAPH_PAGE_LIMIT)
         .clamp(1, HARD_GRAPH_PAGE_LIMIT) as usize;
-    let lease = instance.readers.acquire()?;
-    let conn = lease.conn();
+    let mut lease = instance.readers.acquire()?;
+    let tx = lease.begin_read_tx()?;
+    let conn: &Connection = &tx;
 
     let Some(owner_fid): Option<i64> = conn
         .prepare_cached("SELECT file_id FROM symbols WHERE symbol_id = ?1")?
@@ -1931,6 +2405,7 @@ pub fn get_files_related_to_symbol_internal(
                 start_line: None,
                 resolved_package_name: None,
                 diagnostic: None,
+                evidence_provenance: None,
             }),
         });
     }
@@ -1991,6 +2466,7 @@ pub fn get_files_related_to_symbol_internal(
                     start_line: Some(start_line),
                     resolved_package_name: None,
                     diagnostic: None,
+                    evidence_provenance: None,
                 }),
             });
         }
@@ -2011,8 +2487,9 @@ pub fn list_unresolved_dependencies_graph_internal(
         .clamp(1, HARD_GRAPH_PAGE_LIMIT) as i64;
     let offset = opts.offset.unwrap_or(0) as i64;
 
-    let lease = instance.readers.acquire()?;
-    let conn = lease.conn();
+    let mut lease = instance.readers.acquire()?;
+    let tx = lease.begin_read_tx()?;
+    let conn: &Connection = &tx;
 
     let mut sql = String::from(
         "SELECT d.dependency_id, d.importer_file_id, f.relative_path, d.source_specifier,
@@ -2095,8 +2572,9 @@ pub fn list_graph_state_candidates_cursor_internal(
     let _op = instance.begin_op()?;
     let after = after_file_id.unwrap_or(0);
     let lim = limit.unwrap_or(1_000).clamp(1, MAX_CURSOR_LIMIT) as i64;
-    let lease = instance.readers.acquire()?;
-    let conn = lease.conn();
+    let mut lease = instance.readers.acquire()?;
+    let tx = lease.begin_read_tx()?;
+    let conn: &Connection = &tx;
     let mut stmt = conn.prepare_cached(
         "SELECT file_id FROM files WHERE file_id > ?1 ORDER BY file_id ASC LIMIT ?2",
     )?;
@@ -2309,7 +2787,7 @@ pub fn sync_graph_file_states_batch_internal(
                 }
             }
         }
-        tx.commit()?;
+        instance.commit_write_tx(tx)?;
     }
 
     if inserted > 0 || updated > 0 || deleted_stale > 0 {
@@ -2332,8 +2810,9 @@ pub fn verify_project_graph_internal(
 ) -> Result<GraphVerificationResult, StorageError> {
     let _op = instance.begin_op()?;
     let started = Instant::now();
-    let lease = instance.readers.acquire()?;
-    let conn = lease.conn();
+    let mut lease = instance.readers.acquire()?;
+    let tx = lease.begin_read_tx()?;
+    let conn: &Connection = &tx;
     let lookup = get_or_refresh_lookup_cache(instance, conn)?;
 
     let total_files: i64 = conn.query_row("SELECT COUNT(*) FROM files", [], |r| r.get(0))?;

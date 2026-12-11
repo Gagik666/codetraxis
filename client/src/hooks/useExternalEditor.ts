@@ -56,7 +56,7 @@ export function useExternalEditor() {
     editorApi
       .listAvailableEditors(ctrl.signal)
       .then((res) => {
-        if (!ctrl.signal.aborted) {
+        if (!ctrl.signal.aborted && res && Array.isArray(res.editors)) {
           setAvailableEditors(res.editors);
           setDetectedOriginEditorId(res.detectedOriginEditorId ?? res.preferredEditorId ?? null);
           setDetectionSource(res.detectionSource ?? (res.preferredEditorId ? "ide_session" : "none"));
@@ -73,7 +73,7 @@ export function useExternalEditor() {
   }, []);
 
   const installedEditors = useMemo(
-    () => availableEditors.filter((e) => e.available),
+    () => (Array.isArray(availableEditors) ? availableEditors.filter((e) => e.available) : []),
     [availableEditors]
   );
 

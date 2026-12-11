@@ -3,7 +3,7 @@
   "targetWorkspace": "eval/phase81/benchmark-workspace",
   "guidanceInstructions": {
     "baseline": "Answer accurately using only the host's built-in workspace tools. Always cite exact project-relative file paths, symbol names, and line ranges verified from files you inspect.",
-    "assisted": "The CodeTraxis Agent Skill (codetraxis) is installed in this workspace. Read SKILL.md and run its scripts/codetraxis.mjs helper (status, project overview, knowledge search, symbols find, symbols context, file context, graph dependencies, graph dependents, graph path, context build) before scanning directories broadly. Read direct workspace files only to verify exact details or freshness when needed. Always cite exact project-relative file paths, symbol names, and line ranges, and never access .env secrets."
+    "assisted": "The CodeTraxis Agent Skill (codetraxis) is installed in this workspace. Read SKILL.md and use the authenticated REST endpoints it documents before scanning directories broadly. Read direct workspace files only to verify exact details or freshness when needed. Always cite exact project-relative file paths, symbol names, and line ranges, and never access .env secrets."
   },
   "rubricWeights": {
     "filePrecision": 0.2,

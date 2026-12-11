@@ -1,0 +1,25 @@
+Analyzed SKILL.md:L1-25
+Analyzed rest-api.md:L1-26
+Ran query CodeTraxis context pack · Exited with code 7
+Ran query CodeTraxis context pack
+Ran inspect ChatSendBar file context
+Ran inspect chatModel file context
+Analyzed ChatSendBar.tsx:L1-60
+Analyzed ChatSendItem.tsx:L1-154
+Analyzed chatModel.tsx:L1-24
+Ran find ChatSendBar references
+Analyzed SmbChat1.tsx:L1-232
+Analyzed CommunityChatMessagesScreen.tsx:L1-270
+Analyzed ChatMessages.tsx:L1-200
+Ran find sendChatMessage symbols
+Analyzed ChatMessages.tsx:L201-410
+Analyzed SmartChatSend.tsx:L1-250
+Analyzed SmartChatSend.tsx:L251-431
+Analyzed chatService.ts:L100-140
+Analyzed chatEndpoints.ts:L1-28
+Analyzed ChatSlice.ts:L1-180
+Analyzed chatService.ts:L1-30
+Analyzed ChatSlice.ts:L181-245
+Analyzed reducers.ts:L1-200
+Analyzed reducers.ts:L201-255
+Analyzed axios.ts:L1-130

@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "experiment": "phase7ec",
+  "stage": "offline_harness_validation",
+  "dataset": {
+    "source": "../phase81/halper-tasks-and-ground-truth.json",
+    "taskIds": [
+      "halper_01_chat_halper_send_flow",
+      "halper_02_origin_post_halper_response",
+      "halper_03_inapp_chat_send_flow",
+      "halper_04_community_chat_post_flow",
+      "halper_05_login_auth_flow",
+      "halper_06_registration_autologin_flow",
+      "halper_07_401_token_refresh_flow",
+      "halper_08_oauth_redirect_start_screen",
+      "halper_09_consumers_messaging_halper_messages",
+      "halper_10_consumers_check_payment",
+      "halper_11_consumers_halper_unread_count",
+      "halper_12_consumers_calendar_state",
+      "halper_13_profile_status_gating",
+      "halper_14_stripe_connect_flow",
+      "halper_15_notification_list_flow",
+      "halper_16_halper_chat_mark_read",
+      "halper_17_impact_post_login",
+      "halper_18_navigation_chat_routing",
+      "halper_blind_01_ai_chat_feedback_reaction",
+      "halper_blind_04_expired_session_concurrent_logout"
+    ],
+    "goldIsolation": "The provider receives task text only. Gold is loaded by the scorer after the session ends."
+  },
+  "repository": {
+    "root": "/Users/garik/Documents/MyFiles/Halper/updatedSdk",
+    "projectId": "d7221d2e4e6dd53fcc1b171379268354",
+    "gitRevision": "2162f358e65a5e45f9a76a170d26573c1d7afa06",
+    "dirtyStateSha256": "9b86ff8aa7e66878cc151d5d7c34d7f289e3dd206db1c692d895080fde1048a3"
+  },
+  "codetraxis": {
+    "baseUrl": "http://127.0.0.1:3333",
+    "tokenBudget": 4000,
+    "evidenceMode": "static-only"
+  },
+  "conditions": {
+    "A": { "gateway": "conventional", "policy": "baseline" },
+    "B0": { "gateway": "codetraxis", "policy": "existing" },
+    "B1": { "gateway": "codetraxis", "policy": "evidence-sufficiency" }
+  },
+  "provider": {
+    "name": null,
+    "modelId": null,
+    "reasoning": null,
+    "caching": null,
+    "budgetAuthorized": false
+  }
+}

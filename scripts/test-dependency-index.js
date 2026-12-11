@@ -16,12 +16,18 @@ const {
   createSourceParsingStage,
   createSymbolIndexStage,
   createDependencyIndexStage,
+  createProjectGraphStage,
+  createKnowledgeIndexStage,
+  createProjectKnowledgeService,
   SOURCE_PARSING_STAGE_ID,
   SYMBOL_INDEX_STAGE_ID,
   DEPENDENCY_INDEX_STAGE_ID,
   traceModuleDependencyChain,
   traceBarrelExportTargets,
 } = require("../server/dist/utils/indexer");
+const {
+  createReferenceIndexStage,
+} = require("../server/dist/utils/indexer/stages/referenceIndexStage");
 
 function makeTempDir(label) {
   return fs.mkdtempSync(path.join(os.tmpdir(), `codetraxis-p57-${label}-`));
@@ -133,6 +139,26 @@ async function testInternalResolutionConfigAndDynamic(dataDir) {
     writeFileSyncEnsure(path.join(projectRoot, "src/internal/env.ts"), `export const ENV = "dev";\n`);
     writeFileSyncEnsure(path.join(projectRoot, "src/data/config.json"), `{"ok":true}\n`);
     writeFileSyncEnsure(path.join(projectRoot, "src/esm/util.mts"), `export const u = 1;\n`);
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/runtime-package/package.json"),
+      JSON.stringify({ types: "./index.d.ts", main: "./index.js" })
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/runtime-package/index.d.ts"),
+      `export declare const runtimeValue: string;\n`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/runtime-package/index.js"),
+      `export const runtimeValue = "runtime";\n`
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/types-only-package/package.json"),
+      JSON.stringify({ types: "./index.d.ts" })
+    );
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/types-only-package/index.d.ts"),
+      `export declare const declarationOnly: string;\n`
+    );
     writeFileSyncEnsure(path.join(projectRoot, "src/ui/Button.tsx"), `export function Button() { return null; }\n`);
     writeFileSyncEnsure(path.join(projectRoot, "src/ui/Card.tsx"), `export default function Card() { return null; }\n`);
     writeFileSyncEnsure(
@@ -170,6 +196,10 @@ import { ENV } from "#internal/env";
 import { add } from "@company/shared";
 import { Button, Card } from "./ui/barrel";
 import { u } from "./esm/util.mts";
+import { runtimeValue } from "./runtime-package";
+import type { runtimeValue as RuntimeValueType } from "./runtime-package";
+import { declarationOnly } from "./types-only-package";
+import type { declarationOnly as DeclarationOnlyType } from "./types-only-package";
 import missingMod from "./does-not-exist";
 import undeclaredPkg from "totally-missing-npm-pkg";
 import blockedSub from "pkg-with-exports/private";
@@ -186,6 +216,7 @@ export async function loadDynamic() {
   const m2 = await import(dynVar);
   return [m1, m2, cjs, cjsDyn];
 }
+
 `
     );
     writeFileSyncEnsure(
@@ -234,6 +265,15 @@ export async function loadDynamic() {
     assert.ok(entryDeps.some((d) => d.sourceSpecifier === "./esm/util.mts" && d.dependencyKind === "side_effect_import"));
     assert.ok(entryDeps.some((d) => d.sourceSpecifier === "./data/config.json" && d.dependencyKind === "require" && d.resolutionStatus === "resolved_internal"));
     assert.ok(entryDeps.some((d) => d.sourceSpecifier === "./ui/Button" && d.dependencyKind === "dynamic_import" && d.resolutionStatus === "resolved_internal"));
+    const runtimePackageDeps = bySpec.get("./runtime-package") ?? [];
+    const runtimeTarget = await core.getFileByPath(projectRoot, "src/runtime-package/index.js");
+    const typeTarget = await core.getFileByPath(projectRoot, "src/runtime-package/index.d.ts");
+    assert.equal(runtimePackageDeps.find((d) => !d.isTypeOnly)?.targetFileId, runtimeTarget.fileId);
+    assert.equal(runtimePackageDeps.find((d) => d.isTypeOnly)?.targetFileId, typeTarget.fileId);
+    const typesOnlyDeps = bySpec.get("./types-only-package") ?? [];
+    assert.equal(typesOnlyDeps.find((d) => !d.isTypeOnly)?.resolutionStatus, "unresolved");
+    const declarationOnlyTarget = await core.getFileByPath(projectRoot, "src/types-only-package/index.d.ts");
+    assert.equal(typesOnlyDeps.find((d) => d.isTypeOnly)?.targetFileId, declarationOnlyTarget.fileId);
 
     // Unresolved, blocked & unsupported assertions
     assert.equal(bySpec.get("./does-not-exist")?.[0]?.resolutionStatus, "unresolved");
@@ -272,6 +312,52 @@ export async function loadDynamic() {
   console.log("OK");
 }
 
+async function testDeclarationPagination(dataDir) {
+  process.stdout.write("1b. Testing exhaustive import/export pagination beyond 2,000 declarations... ");
+  const projectRoot = makeTempDir("declaration-pages");
+  try {
+    writeFileSyncEnsure(path.join(projectRoot, "package.json"), JSON.stringify({ name: "declaration-pages" }));
+    const declarations = Array.from(
+      { length: 2005 },
+      (_, index) => `import "./missing-${String(index).padStart(4, "0")}";`
+    );
+    declarations.push(`import type { MissingType } from "./missing-type";`);
+    declarations.push(`export { missingValue } from "./missing-export";`);
+    declarations.push(`export const lazy = () => import("./missing-dynamic");`);
+    writeFileSyncEnsure(path.join(projectRoot, "src/many.ts"), `${declarations.join("\n")}\n`);
+
+    const mgr = new IndexPipelineManager({ dataDir });
+    mgr.registerStages(makeAllStages());
+    await mgr.startProjectIndexing(projectRoot, { revision: 1 });
+    const status = await mgr.waitForProjectIdle(projectRoot);
+    assert.equal(status.stages[DEPENDENCY_INDEX_STAGE_ID].status, "completed");
+
+    const file = await core.getFileByPath(projectRoot, "src/many.ts");
+    const importPages = [];
+    for (let offset = 0;; offset += 1000) {
+      const page = await core.getImportsByFileId(projectRoot, file.fileId, { limit: 1000, offset });
+      importPages.push(...page);
+      if (page.length < 1000) break;
+    }
+    const exportPages = [];
+    for (let offset = 0;; offset += 1000) {
+      const page = await core.getExportsByFileId(projectRoot, file.fileId, { limit: 1000, offset });
+      exportPages.push(...page);
+      if (page.length < 1000) break;
+    }
+    const counts = await core.getDependencyCounts(projectRoot, file.fileId);
+    assert.equal(importPages.length, 2007);
+    assert.equal(exportPages.filter((record) => record.sourceSpecifier === "./missing-export").length, 1);
+    assert.equal(counts.total, 2008);
+    assert.equal(counts.unresolved, 2008);
+    assert.equal(new Set(importPages.map((record) => record.importId)).size, importPages.length);
+    await mgr.shutdownPipeline();
+  } finally {
+    rmSafe(projectRoot);
+  }
+  console.log("OK");
+}
+
 async function testIncrementalCandidateResolutionAndConfigUpdates(dataDir) {
   process.stdout.write("2. Testing incremental target add/delete/rename, ambiguity clear, tsconfig change, README skip & isolation... ");
   const projA = makeTempDir("inc-a");
@@ -294,10 +380,21 @@ async function testIncrementalCandidateResolutionAndConfigUpdates(dataDir) {
     );
     writeFileSyncEnsure(path.join(projA, "src/v1/item.ts"), `export const a = 1;\n`);
     writeFileSyncEnsure(path.join(projA, "src/v2/item.ts"), `export const a = 2;\n`);
+    writeFileSyncEnsure(path.join(projA, "src/v1/user.ts"), `export function getUser() { return "v1"; }\n`);
+    writeFileSyncEnsure(path.join(projA, "src/v2/user.ts"), `export function getUser() { return "v2"; }\n`);
+    writeFileSyncEnsure(
+      path.join(projA, "src/user-runner.ts"),
+      `import { getUser } from "@alias/user";\nexport function runUser() { return getUser(); }\n`
+    );
     writeFileSyncEnsure(path.join(projA, "src/r1/Shared.ts"), `export const p = 1;\n`);
     writeFileSyncEnsure(path.join(projA, "src/r2/Shared.ts"), `export const p = 2;\n`);
     writeFileSyncEnsure(path.join(projA, "src/r1/bridge.ts"), `export { p } from "./Shared";\n`);
     writeFileSyncEnsure(path.join(projA, "README.md"), `# Docs v1\n`);
+    writeFileSyncEnsure(path.join(projA, "src/dir-target/value.ts"), `export const value = 1;\n`);
+    writeFileSyncEnsure(
+      path.join(projA, "src/dir-importer.ts"),
+      `import { value } from "./dir-target/value"; export { value };\n`
+    );
     writeFileSyncEnsure(path.join(projB, "src/onlyB.ts"), `export const onlyB = 1;\n`);
 
     let depExecCount = 0;
@@ -311,7 +408,12 @@ async function testIncrementalCandidateResolutionAndConfigUpdates(dataDir) {
     };
 
     const mgr = new IndexPipelineManager({ dataDir });
-    mgr.registerStages(makeAllStages({ depStage: countedDep }));
+    mgr.registerStages([
+      ...makeAllStages({ depStage: countedDep }),
+      createReferenceIndexStage(),
+      createProjectGraphStage(),
+      createKnowledgeIndexStage(),
+    ]);
     await mgr.startProjectIndexing(projA, { revision: 1 });
     await mgr.startProjectIndexing(projB, { revision: 1 });
     await mgr.waitForProjectIdle(projA);
@@ -320,6 +422,37 @@ async function testIncrementalCandidateResolutionAndConfigUpdates(dataDir) {
 
     const impRec = await core.getFileByPath(projA, "src/importer.ts");
     const bridgeRec = await core.getFileByPath(projA, "src/r1/bridge.ts");
+    const userRunnerRec = await core.getFileByPath(projA, "src/user-runner.ts");
+    const v1UserRec = await core.getFileByPath(projA, "src/v1/user.ts");
+    const v2UserRec = await core.getFileByPath(projA, "src/v2/user.ts");
+    const v1GetUser = (await core.findSymbolsByName(projA, { name: "getUser", exact: true, limit: 10 }))
+      .find((symbol) => symbol.fileId === v1UserRec.fileId);
+    const v2GetUser = (await core.findSymbolsByName(projA, { name: "getUser", exact: true, limit: 10 }))
+      .find((symbol) => symbol.fileId === v2UserRec.fileId);
+    assert.ok(v1GetUser && v2GetUser);
+    const runUser = (await core.findSymbolsByName(projA, { name: "runUser", exact: true, limit: 10 }))[0];
+    assert.ok(runUser);
+    const knowledge = createProjectKnowledgeService(projA, mgr);
+    const initialContentHash = userRunnerRec.contentHash;
+    const initialParse = (await core.getParseResultsByFileIds(projA, [userRunnerRec.fileId]))[0];
+    let userRefs = await core.queryOutgoingReferences(projA, userRunnerRec.fileId, {
+      resolvedOnly: true,
+      limit: 100,
+    });
+    const initialGetUserRef = userRefs.find((reference) => reference.sourceName === "getUser");
+    assert.equal(initialGetUserRef?.targetSymbolId, v1GetUser.symbolId);
+    assert.equal(initialGetUserRef?.fromSymbolId, runUser.symbolId);
+    assert.equal(initialGetUserRef?.resolutionStatus, "resolved");
+    assert.equal(initialGetUserRef?.provenance, "call_expr");
+    const initialReferenceId = initialGetUserRef.referenceId;
+    const initialGraph = await core.getGraphEdges(projA, `sym:${runUser.symbolId}`, {
+      direction: "outgoing",
+      edgeTypes: ["calls_symbol"],
+      limit: 20,
+    });
+    assert.ok(initialGraph.some((edge) => edge.toNodeId === `sym:${v1GetUser.symbolId}`));
+    const v1Context = await knowledge.buildProjectContext("runUser getUser", { maxTokens: 4000 });
+    assert.ok(v1Context.excerpts.some((excerpt) => excerpt.relativePath === "src/v1/user.ts"));
 
     // Initially `./lateUtils` is unresolved and bridge's `./Shared` is ambiguous
     let impDeps = await core.getFileDependencies(projA, impRec.fileId);
@@ -382,13 +515,87 @@ async function testIncrementalCandidateResolutionAndConfigUpdates(dataDir) {
     const v2ItemRec = await core.getFileByPath(projA, "src/v2/item.ts");
     impDeps = await core.getFileDependencies(projA, impRec.fileId);
     assert.equal(impDeps.find((d) => d.sourceSpecifier === "@alias/item")?.targetFileId, v2ItemRec.fileId);
+    assert.equal(
+      (await core.getFileDependencies(projA, userRunnerRec.fileId))
+        .find((dependency) => dependency.sourceSpecifier === "@alias/user")?.targetFileId,
+      v2UserRec.fileId
+    );
+    const parseAfterRetarget = (await core.getParseResultsByFileIds(projA, [userRunnerRec.fileId]))[0];
+    assert.equal(parseAfterRetarget.parseFingerprint, initialParse.parseFingerprint);
+    assert.equal((await core.getFileByPath(projA, "src/user-runner.ts")).contentHash, initialContentHash);
+    userRefs = await core.queryOutgoingReferences(projA, userRunnerRec.fileId, {
+      resolvedOnly: true,
+      limit: 100,
+    });
+    assert.equal(userRefs.find((reference) => reference.sourceName === "getUser")?.targetSymbolId, v2GetUser.symbolId);
+    assert.ok(!userRefs.some((reference) => reference.targetSymbolId === v1GetUser.symbolId));
+    assert.equal((await core.getReferenceIndexFile(projA, userRunnerRec.fileId)).indexStatus, "indexed");
+    const graphEdges = await core.getGraphEdges(projA, `sym:${runUser.symbolId}`, {
+      direction: "outgoing",
+      edgeTypes: ["calls_symbol"],
+      limit: 20,
+    });
+    assert.ok(graphEdges.some((edge) => edge.toNodeId === `sym:${v2GetUser.symbolId}`));
+    assert.ok(!graphEdges.some((edge) => edge.toNodeId === `sym:${v1GetUser.symbolId}`));
+    const v2Context = await knowledge.buildProjectContext("runUser getUser", { maxTokens: 4000 });
+    assert.ok(v2Context.excerpts.some((excerpt) => excerpt.relativePath === "src/v2/user.ts"));
+    assert.ok(v2Context.relationships.some((relationship) =>
+      relationship.fromNodeId === `sym:${runUser.symbolId}` &&
+      relationship.toNodeId === `sym:${v2GetUser.symbolId}` &&
+      relationship.edgeType === "calls_symbol"
+    ));
+    assert.ok(!v2Context.relationships.some((relationship) =>
+      relationship.fromNodeId === `sym:${runUser.symbolId}` &&
+      relationship.toNodeId === `sym:${v1GetUser.symbolId}` &&
+      relationship.edgeType === "calls_symbol"
+    ));
+
+    // Retarget back without touching the importer: references, graph, and ContextPack follow v1 again.
+    writeFileSyncEnsure(
+      path.join(projA, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: {
+          baseUrl: ".",
+          paths: { "@alias/*": ["src/v1/*"] },
+          rootDirs: ["src/r1", "src/r2"],
+        },
+      })
+    );
+    await mgr.invalidateFromChange(projA, [{ kind: "change", path: "tsconfig.json", revision: 7 }]);
+    await mgr.waitForProjectIdle(projA);
+    userRefs = await core.queryOutgoingReferences(projA, userRunnerRec.fileId, {
+      resolvedOnly: true,
+      limit: 100,
+    });
+    assert.equal(userRefs.find((reference) => reference.sourceName === "getUser")?.targetSymbolId, v1GetUser.symbolId);
+    assert.ok(!userRefs.some((reference) => reference.targetSymbolId === v2GetUser.symbolId));
+    assert.equal(userRefs.filter((reference) => reference.referenceId === initialReferenceId).length, 1);
+    const restoredGraph = await core.getGraphEdges(projA, `sym:${runUser.symbolId}`, {
+      direction: "outgoing",
+      edgeTypes: ["calls_symbol"],
+      limit: 20,
+    });
+    assert.ok(restoredGraph.some((edge) => edge.toNodeId === `sym:${v1GetUser.symbolId}`));
+    assert.ok(!restoredGraph.some((edge) => edge.toNodeId === `sym:${v2GetUser.symbolId}`));
+    const restoredContext = await knowledge.buildProjectContext("runUser getUser", { maxTokens: 4000 });
+    assert.ok(restoredContext.excerpts.some((excerpt) => excerpt.relativePath === "src/v1/user.ts"));
+    assert.ok(restoredContext.relationships.some((relationship) =>
+      relationship.fromNodeId === `sym:${runUser.symbolId}` &&
+      relationship.toNodeId === `sym:${v1GetUser.symbolId}` &&
+      relationship.edgeType === "calls_symbol"
+    ));
+    assert.ok(!restoredContext.relationships.some((relationship) =>
+      relationship.fromNodeId === `sym:${runUser.symbolId}` &&
+      relationship.toNodeId === `sym:${v2GetUser.symbolId}` &&
+      relationship.edgeType === "calls_symbol"
+    ));
 
     // 6. Change package.json dependencies -> missing npm package becomes resolved_external!
     writeFileSyncEnsure(
       path.join(projA, "src/ext.ts"),
       `import foo from "newly-declared-pkg";\nexport { foo };\n`
     );
-    await mgr.invalidateFromChange(projA, [{ kind: "add", path: "src/ext.ts", revision: 7 }]);
+    await mgr.invalidateFromChange(projA, [{ kind: "add", path: "src/ext.ts", revision: 8 }]);
     await mgr.waitForProjectIdle(projA);
     const extRec = await core.getFileByPath(projA, "src/ext.ts");
     assert.equal((await core.getFileDependencies(projA, extRec.fileId))[0]?.resolutionStatus, "unresolved");
@@ -397,17 +604,34 @@ async function testIncrementalCandidateResolutionAndConfigUpdates(dataDir) {
       path.join(projA, "package.json"),
       JSON.stringify({ name: "inc-a", dependencies: { "newly-declared-pkg": "^1.0.0" } })
     );
-    await mgr.invalidateFromChange(projA, [{ kind: "change", path: "package.json", revision: 8 }]);
+    await mgr.invalidateFromChange(projA, [{ kind: "change", path: "package.json", revision: 9 }]);
     await mgr.waitForProjectIdle(projA);
     assert.equal((await core.getFileDependencies(projA, extRec.fileId))[0]?.resolutionStatus, "resolved_external");
 
     // 7. Classifier exclusion (ext.ts -> ext.d.ts) cleans its outgoing dependencies!
     fs.renameSync(path.join(projA, "src/ext.ts"), path.join(projA, "src/ext.d.ts"));
     await mgr.invalidateFromChange(projA, [
-      { kind: "rename", path: "src/ext.d.ts", oldPath: "src/ext.ts", revision: 9 },
+      { kind: "rename", path: "src/ext.d.ts", oldPath: "src/ext.ts", revision: 10 },
     ]);
     await mgr.waitForProjectIdle(projA);
     assert.equal((await core.getFileDependencies(projA, extRec.fileId)).length, 0);
+
+    // 8. A directory-only rename forces safe reconciliation of all descendants/importers.
+    fs.renameSync(path.join(projA, "src/dir-target"), path.join(projA, "src/dir-target-renamed"));
+    await mgr.invalidateFromChange(projA, [{
+      kind: "rename",
+      path: "src/dir-target-renamed",
+      oldPath: "src/dir-target",
+      isDir: true,
+      revision: 11,
+    }]);
+    await mgr.waitForProjectIdle(projA);
+    assert.equal(await core.getFileByPath(projA, "src/dir-target/value.ts"), null);
+    assert.ok(await core.getFileByPath(projA, "src/dir-target-renamed/value.ts"));
+    const dirImporter = await core.getFileByPath(projA, "src/dir-importer.ts");
+    const dirDependency = (await core.getFileDependencies(projA, dirImporter.fileId))[0];
+    assert.equal(dirDependency.resolutionStatus, "unresolved");
+    assert.equal(dirDependency.targetFileId == null, true);
 
     // Project B isolation check
     assert.equal((await core.listDependenciesByStatus(projB, { status: "unresolved" })).length, 0);
@@ -426,6 +650,13 @@ async function testRecoveryCancellationAndLifecycle(dataDir) {
   try {
     writeFileSyncEnsure(path.join(projectRoot, "src/helper.ts"), `export const h = 1;\n`);
     writeFileSyncEnsure(path.join(projectRoot, "src/index.ts"), `import { h } from "./helper";\nexport { h };\n`);
+    writeFileSyncEnsure(path.join(projectRoot, "src/services/user.ts"), `export const user = "user";\n`);
+    writeFileSyncEnsure(path.join(projectRoot, "src/services/nested/detail.ts"), `export const detail = "detail";\n`);
+    writeFileSyncEnsure(path.join(projectRoot, "src/services/index.ts"), `export * from "./user";\nexport * from "./nested/detail";\n`);
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/app.ts"),
+      `import { user, detail } from "./services";\nexport const app = user + detail;\n`
+    );
 
     // A. Interrupted `running` state recovery
     const mgr1 = new IndexPipelineManager({ dataDir });
@@ -477,6 +708,58 @@ async function testRecoveryCancellationAndLifecycle(dataDir) {
       const unres = await core.listDependenciesByStatus(canonicalRoot, { status: "unresolved" });
       return unres.length === 0;
     }, 10000, 80);
+
+    const appFile = await core.getFileByPath(canonicalRoot, "src/app.ts");
+    const servicesFile = await core.getFileByPath(canonicalRoot, "src/services/index.ts");
+    assert.ok((await core.getFileDependencies(canonicalRoot, appFile.fileId)).some(
+      (dependency) => dependency.targetFileId === servicesFile.fileId
+    ));
+
+    // Real native directory rename: descendants disappear and the external importer becomes unresolved.
+    fs.renameSync(path.join(projectRoot, "src/services"), path.join(projectRoot, "src/api"));
+    await waitFor(async () => {
+      await controller.watcherAdapter.flushProject(canonicalRoot).catch(() => {});
+      const st = controller.pipelineManager.getStageStatus(canonicalRoot, DEPENDENCY_INDEX_STAGE_ID);
+      if (st?.status !== "completed") return false;
+      const oldTarget = await core.getFileByPath(canonicalRoot, "src/services/index.ts");
+      const renamedTarget = await core.getFileByPath(canonicalRoot, "src/api/index.ts");
+      const dependency = (await core.getFileDependencies(canonicalRoot, appFile.fileId))[0];
+      return oldTarget === null && renamedTarget != null &&
+        dependency?.resolutionStatus === "unresolved" && dependency?.targetFileId == null;
+    }, 10000, 80);
+
+    // Real native directory delete: all nested descendants leave the current inventory.
+    fs.rmSync(path.join(projectRoot, "src/api"), { recursive: true });
+    await waitFor(async () => {
+      await controller.watcherAdapter.flushProject(canonicalRoot).catch(() => {});
+      const st = controller.pipelineManager.getStageStatus(canonicalRoot, DEPENDENCY_INDEX_STAGE_ID);
+      if (st?.status !== "completed") return false;
+      return (await core.getFileByPath(canonicalRoot, "src/api/nested/detail.ts")) === null;
+    }, 10000, 80);
+    const deletedDependency = (await core.getFileDependencies(canonicalRoot, appFile.fileId))[0];
+    assert.equal(deletedDependency.resolutionStatus, "unresolved");
+    assert.equal(deletedDependency.targetFileId == null, true);
+
+    // Re-creation at the expected path resolves the previously unresolved barrel import.
+    writeFileSyncEnsure(path.join(projectRoot, "src/services/user.ts"), `export const user = "user-v2";\n`);
+    writeFileSyncEnsure(path.join(projectRoot, "src/services/nested/detail.ts"), `export const detail = "detail-v2";\n`);
+    writeFileSyncEnsure(path.join(projectRoot, "src/services/index.ts"), `export * from "./user";\nexport * from "./nested/detail";\n`);
+    try {
+      await waitFor(async () => {
+        await controller.watcherAdapter.flushProject(canonicalRoot).catch(() => {});
+        const st = controller.pipelineManager.getStageStatus(canonicalRoot, DEPENDENCY_INDEX_STAGE_ID);
+        if (st?.status !== "completed") return false;
+        const recreatedTarget = await core.getFileByPath(canonicalRoot, "src/services/index.ts");
+        const dependency = (await core.getFileDependencies(canonicalRoot, appFile.fileId))[0];
+        return recreatedTarget != null && dependency?.resolutionStatus === "resolved_internal" &&
+          dependency?.targetFileId === recreatedTarget.fileId;
+      }, 10000, 80);
+    } catch (error) {
+      const recreatedTarget = await core.getFileByPath(canonicalRoot, "src/services/index.ts");
+      const dependencies = await core.getFileDependencies(canonicalRoot, appFile.fileId);
+      const stage = controller.pipelineManager.getStageStatus(canonicalRoot, DEPENDENCY_INDEX_STAGE_ID);
+      throw new Error(`directory recreation failed: ${JSON.stringify({ recreatedTarget, dependencies, stage })}`, { cause: error });
+    }
 
     await controller.shutdown();
 
@@ -676,7 +959,7 @@ async function testResolverV2UpgradeSafety() {
     await mgrV1.shutdownPipeline();
     await core.closeAllProjectStorages();
 
-    // 2. Copy the v1 SQLite database directory cleanly to dataDirV2 and open with updated resolver v2
+    // 2. Copy the v1 SQLite database directory cleanly and open with the current resolver.
     fs.cpSync(dataDirV1, dataDirV2, { recursive: true });
 
     let parseResV2 = null;
@@ -711,13 +994,13 @@ async function testResolverV2UpgradeSafety() {
     assert.equal(symResV2?.metrics?.filesExtracted ?? -1, 0, `Expected 0 files re-extracted on v2 upgrade, got ${JSON.stringify(symResV2?.metrics)}`);
     assert.equal(symResV2?.metrics?.filesReused >= 5, true);
     assert.ok((depResV2?.metrics?.filesResolved ?? 0) >= 5, `Expected stale v1 dependency records to re-resolve, got ${JSON.stringify(depResV2?.metrics)}`);
-    assert.equal(JSON.parse(mgrV2.getStageStatus(projectRoot, DEPENDENCY_INDEX_STAGE_ID).checkpointMeta).resolverVersion, 2);
+    assert.equal(JSON.parse(mgrV2.getStageStatus(projectRoot, DEPENDENCY_INDEX_STAGE_ID).checkpointMeta).resolverVersion, 3);
 
-    // Verify all candidates upgraded cleanly to resolverVersion === 2
+    // Verify all candidates upgraded cleanly to the current resolver version.
     const candsV2 = await core.listDependencyCandidatesCursor(projectRoot, { afterFileId: 0, limit: 100 });
     for (const c of candsV2) {
       if (c.parseStatus === "completed" && c.symbolInputFingerprint) {
-        assert.equal(c.indexedResolverVersion, 2, `Expected ${c.relativePath} indexedResolverVersion === 2`);
+        assert.equal(c.indexedResolverVersion, 3, `Expected ${c.relativePath} indexedResolverVersion === 3`);
       }
     }
 
@@ -748,14 +1031,97 @@ async function testResolverV2UpgradeSafety() {
   console.log("OK");
 }
 
+async function testReverseImporterPagination() {
+  process.stdout.write("6. Testing reverse-importer cursor pagination beyond 2,000 importers... ");
+  const projectRoot = makeTempDir("reverse-pages-project");
+  const dataDir = makeTempDir("reverse-pages-data");
+  try {
+    await core.openProjectStorage(projectRoot, { dataDir });
+    const files = [{
+      relativePath: "src/target.ts", fileName: "target.ts", parentDir: "src",
+      extension: "ts", entryType: "file", sizeBytes: 1, modifiedMs: 1,
+      contentHash: "target", lastObservedRevision: 1,
+    }];
+    for (let index = 0; index < 2005; index++) {
+      files.push({
+        relativePath: `src/importer-${index}.ts`, fileName: `importer-${index}.ts`,
+        parentDir: "src", extension: "ts", entryType: "file", sizeBytes: 1,
+        modifiedMs: 1, contentHash: `importer-${index}`, lastObservedRevision: 1,
+      });
+    }
+    for (let offset = 0; offset < files.length; offset += 1000) {
+      await core.upsertFilesBatch(projectRoot, files.slice(offset, offset + 1000));
+    }
+    const target = await core.getFileByPath(projectRoot, "src/target.ts");
+    const storedFiles = [];
+    let afterFileId = 0;
+    for (;;) {
+      const page = await core.listFilesCursor(projectRoot, { afterFileId, limit: 1000, entryType: "file" });
+      storedFiles.push(...page);
+      if (page.length < 1000) break;
+      afterFileId = page[page.length - 1].fileId;
+    }
+    const bundles = storedFiles.filter((file) => file.fileId !== target.fileId).map((file, index) => ({
+      fileId: file.fileId,
+      symbolInputFingerprint: `symbol-${index}`,
+      configFingerprint: "config",
+      resolverVersion: 3,
+      inputFingerprint: `dependency-${index}`,
+      dependencies: [{
+        dependencyId: `dep-${index}`, targetFileId: target.fileId,
+        sourceSpecifier: "./target", dependencyKind: "static_import",
+        resolutionStatus: "resolved_internal", resolutionMode: "ts_bundler",
+        isTypeOnly: false, importedName: "value", localName: "value",
+        startOffset: index, endOffset: index + 1, startLine: 1, startColumn: 0,
+        endLine: 1, endColumn: 1, candidatePaths: ["src/target.ts"],
+      }],
+    }));
+    for (let offset = 0; offset < bundles.length; offset += 1000) {
+      await core.replaceFileDependenciesBatch(projectRoot, bundles.slice(offset, offset + 1000));
+    }
+    const collect = async (query) => {
+      const ids = [];
+      let cursor = 0;
+      for (;;) {
+        const page = await query(cursor);
+        ids.push(...page);
+        if (page.length < 1000) break;
+        cursor = page[page.length - 1];
+      }
+      return ids;
+    };
+    const byTarget = await collect((cursor) =>
+      core.findImportersByTargetFileIds(projectRoot, [target.fileId], 1000, cursor)
+    );
+    const byCandidate = await collect((cursor) =>
+      core.findImportersByCandidatePaths(projectRoot, ["src/target.ts"], 1000, cursor)
+    );
+    assert.equal(byTarget.length, 2005);
+    assert.equal(byCandidate.length, 2005);
+    assert.equal(new Set(byTarget).size, 2005);
+    assert.deepEqual(byCandidate, byTarget);
+  } finally {
+    await core.closeProjectStorage(projectRoot).catch(() => {});
+    rmSafe(projectRoot);
+    rmSafe(dataDir);
+  }
+  console.log("OK");
+}
+
 async function main() {
   const dataDir = makeTempDir("appdata");
   try {
+    if (process.env.CODETRAXIS_DEP_TEST_SECTION === "incremental") {
+      await testIncrementalCandidateResolutionAndConfigUpdates(dataDir);
+      return;
+    }
     await testInternalResolutionConfigAndDynamic(dataDir);
+    await testDeclarationPagination(dataDir);
     await testIncrementalCandidateResolutionAndConfigUpdates(dataDir);
-    await testRecoveryCancellationAndLifecycle(dataDir);
     await testCompoundExtensionSpecifierResolution(dataDir);
     await testResolverV2UpgradeSafety();
+    await testReverseImporterPagination();
+    await testRecoveryCancellationAndLifecycle(dataDir);
     console.log("\nALL PHASE 5.7 DEPENDENCY INDEX TESTS PASSED!");
   } finally {
     await core.closeAllProjectStorages().catch(() => {});

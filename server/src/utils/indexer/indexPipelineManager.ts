@@ -8,6 +8,7 @@ import {
   type StageSlotLease,
 } from "./resourceLimiter";
 import {
+  IncompleteInputError,
   IndexerError,
   ResourceBudgetError,
   StageCancelledError,
@@ -64,6 +65,8 @@ interface ProjectPipelineState {
   stageStates: Map<string, StageStateRecord>;
   pendingScopes: Map<string, InvalidationScope>;
   stageGenerations: Map<string, number>;
+  inFlightTransitions: Map<string, number>;
+  uncertainStages: Set<string>;
   runningStages: Map<string, RunningStageExecution>;
   relevantPathsByStage: Map<string, Set<string>>;
   stageRuntimeMeta: Map<string, StageRuntimeMeta>;
@@ -258,6 +261,43 @@ export class IndexPipelineManager {
     return project.stageGenerations.get(stageId) ?? 0;
   }
 
+  /**
+   * Synchronous reference-counted publication barrier for stage transitions.
+   * Must be acquired BEFORE any asynchronous SQLite persistence begins so queries
+   * cannot observe a stale in-memory "completed" status across the commit/publication gap.
+   */
+  private beginStageTransition(
+    project: ProjectPipelineState,
+    stageIds: readonly string[]
+  ): () => void {
+    const unique = Array.from(new Set(stageIds));
+    for (const id of unique) {
+      project.inFlightTransitions.set(id, (project.inFlightTransitions.get(id) ?? 0) + 1);
+    }
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      for (const id of unique) {
+        const next = (project.inFlightTransitions.get(id) ?? 1) - 1;
+        if (next <= 0) {
+          project.inFlightTransitions.delete(id);
+        } else {
+          project.inFlightTransitions.set(id, next);
+        }
+      }
+    };
+  }
+
+  private markStagesUncertain(
+    project: ProjectPipelineState,
+    stageIds: readonly string[]
+  ): void {
+    for (const id of stageIds) {
+      project.uncertainStages.add(id);
+    }
+  }
+
   private buildUpstreamOutputs(
     project: ProjectPipelineState,
     stage: IndexStage
@@ -434,6 +474,8 @@ export class IndexPipelineManager {
           stageStates: new Map(),
           pendingScopes: new Map(),
           stageGenerations: new Map(),
+          inFlightTransitions: new Map(),
+          uncertainStages: new Set(),
           runningStages: new Map(),
           relevantPathsByStage: new Map(),
           stageRuntimeMeta: new Map(),
@@ -512,166 +554,184 @@ export class IndexPipelineManager {
    * validates stage versions and deterministic fingerprints, and reuses unchanged completed stages.
    */
   private async recoverProjectStateInternal(project: ProjectPipelineState): Promise<void> {
-    const persisted = await this.repository.listStageStates(project.canonicalRoot);
-    project.stageStates.clear();
-    for (const rec of persisted) {
-      project.stageStates.set(rec.stageId, rec);
-      if (rec.inputRevision > project.currentRevision) {
-        project.currentRevision = rec.inputRevision;
-      }
-    }
-
     const graph = this.registry.getGraph();
-    const updates = [];
-    const invalidatedSet = new Set<string>();
-    const failedUpstreamSet = new Set<string>();
-
-    for (const stageId of graph.getTopologicalOrder()) {
-      const stage = this.registry.requireStage(stageId);
-      const existing = project.stageStates.get(stageId);
-
-      // Check if an upstream dependency was invalidated, failed, or not yet completed
-      let blockedReason: string | null = null;
-      let staleUpstreamReason: string | null = null;
-      for (const depId of stage.dependencies) {
-        if (failedUpstreamSet.has(depId)) {
-          blockedReason = `Blocked by failed prerequisite '${depId}'`;
-          break;
-        }
-        const depState = project.stageStates.get(depId);
-        if (invalidatedSet.has(depId) || depState?.status !== "completed") {
-          staleUpstreamReason = `Upstream dependency '${depId}' is not completed`;
+    const registeredIds = graph.getTopologicalOrder();
+    const releaseTransition = this.beginStageTransition(project, registeredIds);
+    try {
+      const persisted = await this.repository.listStageStates(project.canonicalRoot);
+      project.stageStates.clear();
+      for (const rec of persisted) {
+        project.stageStates.set(rec.stageId, rec);
+        if (rec.inputRevision > project.currentRevision) {
+          project.currentRevision = rec.inputRevision;
         }
       }
 
-      if (blockedReason) {
-        failedUpstreamSet.add(stageId);
-        if (!existing || existing.status !== "blocked") {
-          updates.push(
-            this.buildPendingStageInput(stage, existing, {
-              status: "blocked",
-              invalidationReason: blockedReason,
-            })
-          );
+      const updates = [];
+      const invalidatedSet = new Set<string>();
+      const failedUpstreamSet = new Set<string>();
+      let filesystemSnapshotChanged = false;
+
+      for (const stageId of registeredIds) {
+        const stage = this.registry.requireStage(stageId);
+        const existing = project.stageStates.get(stageId);
+
+        // Check if an upstream dependency was invalidated, failed, or not yet completed
+        let blockedReason: string | null = null;
+        let staleUpstreamReason: string | null = null;
+        for (const depId of stage.dependencies) {
+          if (failedUpstreamSet.has(depId)) {
+            blockedReason = `Blocked by failed prerequisite '${depId}'`;
+            break;
+          }
+          const depState = project.stageStates.get(depId);
+          if (invalidatedSet.has(depId) || depState?.status !== "completed") {
+            staleUpstreamReason = `Upstream dependency '${depId}' is not completed`;
+          }
         }
-        continue;
-      }
 
-      // Interrupted running or queued stage from an abrupt termination must never look completed.
-      if (existing?.status === "running" || existing?.status === "queued") {
-        invalidatedSet.add(stageId);
-        project.recoveredFromInterruption = true;
-        const meta = this.getOrCreateStageMeta(project, stageId);
-        meta.recoveredFromCrash = true;
-        const reason =
-          existing.status === "running"
-            ? "Interrupted while running before completion commit"
-            : "Interrupted while queued before execution";
-        updates.push(
-          this.buildPendingStageInput(stage, existing, {
-            status: "stale",
-            invalidationReason: reason,
-          })
-        );
-        continue;
-      }
+        if (blockedReason) {
+          failedUpstreamSet.add(stageId);
+          if (!existing || existing.status !== "blocked") {
+            updates.push(
+              this.buildPendingStageInput(stage, existing, {
+                status: "blocked",
+                invalidationReason: blockedReason,
+              })
+            );
+          }
+          continue;
+        }
 
-      if (existing?.status === "failed") {
-        failedUpstreamSet.add(stageId);
-        project.lastError = existing.errorInfo ?? project.lastError;
-        continue;
-      }
-
-      if (staleUpstreamReason) {
-        invalidatedSet.add(stageId);
-        if (!existing || existing.status === "completed") {
+        // Interrupted running or queued stage from an abrupt termination must never look completed.
+        if (existing?.status === "running" || existing?.status === "queued") {
+          invalidatedSet.add(stageId);
+          project.recoveredFromInterruption = true;
+          const meta = this.getOrCreateStageMeta(project, stageId);
+          meta.recoveredFromCrash = true;
+          const reason =
+            existing.status === "running"
+              ? "Interrupted while running before completion commit"
+              : "Interrupted while queued before execution";
           updates.push(
             this.buildPendingStageInput(stage, existing, {
               status: "stale",
-              invalidationReason: staleUpstreamReason,
+              invalidationReason: reason,
             })
           );
+          continue;
         }
-        continue;
-      }
 
-      if (!existing) {
-        invalidatedSet.add(stageId);
-        const fp = await this.computeStageFingerprint(project, stage);
-        updates.push(
-          this.buildPendingStageInput(stage, undefined, {
-            inputRevision: project.currentRevision,
-            inputFingerprint: fp,
-            outputRevision: 0,
-            status: "pending",
-          })
-        );
-        continue;
-      }
+        if (existing?.status === "failed") {
+          failedUpstreamSet.add(stageId);
+          project.lastError = existing.errorInfo ?? project.lastError;
+          continue;
+        }
 
-      if (existing.stageVersion !== stage.version) {
-        invalidatedSet.add(stageId);
-        const fp = await this.computeStageFingerprint(project, stage);
-        updates.push(
-          this.buildPendingStageInput(stage, existing, {
-            inputRevision: project.currentRevision,
-            inputFingerprint: fp,
-            status: "stale",
-            invalidationReason: `Stage version changed (${existing.stageVersion} -> ${stage.version})`,
-          })
-        );
-        continue;
-      }
-
-      if (existing.status === "completed") {
-        const expectedFp = await this.computeStageFingerprint(project, stage);
-        if (existing.inputFingerprint !== expectedFp) {
+        if (staleUpstreamReason) {
           invalidatedSet.add(stageId);
+          if (!existing || existing.status === "completed") {
+            updates.push(
+              this.buildPendingStageInput(stage, existing, {
+                status: "stale",
+                invalidationReason: staleUpstreamReason,
+              })
+            );
+          }
+          continue;
+        }
+
+        if (!existing) {
+          invalidatedSet.add(stageId);
+          const fp = await this.computeStageFingerprint(project, stage);
+          updates.push(
+            this.buildPendingStageInput(stage, undefined, {
+              inputRevision: project.currentRevision,
+              inputFingerprint: fp,
+              outputRevision: 0,
+              status: "pending",
+            })
+          );
+          continue;
+        }
+
+        if (existing.stageVersion !== stage.version) {
+          invalidatedSet.add(stageId);
+          const fp = await this.computeStageFingerprint(project, stage);
           updates.push(
             this.buildPendingStageInput(stage, existing, {
               inputRevision: project.currentRevision,
-              inputFingerprint: expectedFp,
+              inputFingerprint: fp,
               status: "stale",
-              invalidationReason: "Input fingerprint changed",
+              invalidationReason: `Stage version changed (${existing.stageVersion} -> ${stage.version})`,
             })
           );
-        } else {
-          // Stage is valid and unchanged: reuse completed state cleanly!
-          project.lastCompletedStage = stageId;
-          project.reusedExistingIndex = true;
-          const meta = this.getOrCreateStageMeta(project, stageId);
-          meta.reusedOnRestart = true;
+          continue;
         }
-      } else {
-        // pending, stale, cancelled -> eligible to run
-        invalidatedSet.add(stageId);
-      }
-    }
 
-    if (updates.length > 0) {
-      const saved = await this.repository.saveStageStatesBatch(
-        project.canonicalRoot,
-        updates
-      );
-      for (const rec of saved) {
-        project.stageStates.set(rec.stageId, rec);
+        if (existing.status === "completed") {
+          const expectedFp = await this.computeStageFingerprint(project, stage);
+          if (existing.inputFingerprint !== expectedFp) {
+            invalidatedSet.add(stageId);
+            if (stageId === "project-discovery") {
+              filesystemSnapshotChanged = true;
+            }
+            updates.push(
+              this.buildPendingStageInput(stage, existing, {
+                inputRevision: project.currentRevision,
+                inputFingerprint: expectedFp,
+                status: "stale",
+                invalidationReason: "Input fingerprint changed",
+              })
+            );
+          } else {
+            // Stage is valid and unchanged: reuse completed state cleanly!
+            project.lastCompletedStage = stageId;
+            project.reusedExistingIndex = true;
+            const meta = this.getOrCreateStageMeta(project, stageId);
+            meta.reusedOnRestart = true;
+          }
+        } else {
+          // pending, stale, cancelled -> eligible to run
+          invalidatedSet.add(stageId);
+        }
       }
-    }
 
-    // Determine whether this project already had persisted index work or is indexing for the first time.
-    const registeredIds = graph.getTopologicalOrder();
-    const anyPriorOutput = registeredIds.some((id) => (project.stageStates.get(id)?.outputRevision ?? 0) > 0);
-    project.isInitialIndexing = !anyPriorOutput;
-    const allCompleted =
-      registeredIds.length > 0 &&
-      registeredIds.every((id) => project.stageStates.get(id)?.status === "completed");
-    if (allCompleted) {
-      let maxCompleted = 0;
-      for (const id of registeredIds) {
-        const c = project.stageStates.get(id)?.completedAtMs ?? 0;
-        if (c > maxCompleted) maxCompleted = c;
+      if (filesystemSnapshotChanged) {
+        project.currentRevision += 1;
       }
-      project.readyAtMs = maxCompleted > 0 ? maxCompleted : Date.now();
+
+      if (updates.length > 0) {
+        const saved = await this.repository.saveStageStatesBatch(
+          project.canonicalRoot,
+          updates
+        );
+        for (const rec of saved) {
+          project.stageStates.set(rec.stageId, rec);
+        }
+      }
+
+      project.uncertainStages.clear();
+
+      // Determine whether this project already had persisted index work or is indexing for the first time.
+      const anyPriorOutput = registeredIds.some((id) => (project.stageStates.get(id)?.outputRevision ?? 0) > 0);
+      project.isInitialIndexing = !anyPriorOutput;
+      const allCompleted =
+        registeredIds.length > 0 &&
+        registeredIds.every((id) => project.stageStates.get(id)?.status === "completed");
+      if (allCompleted) {
+        let maxCompleted = 0;
+        for (const id of registeredIds) {
+          const c = project.stageStates.get(id)?.completedAtMs ?? 0;
+          if (c > maxCompleted) maxCompleted = c;
+        }
+        project.readyAtMs = maxCompleted > 0 ? maxCompleted : Date.now();
+      }
+    } catch (err) {
+      this.markStagesUncertain(project, registeredIds);
+      throw err;
+    } finally {
+      releaseTransition();
     }
   }
 
@@ -739,12 +799,24 @@ export class IndexPipelineManager {
     }
 
     if (queuedUpdates.length > 0) {
-      const saved = await this.repository.saveStageStatesBatch(
-        project.canonicalRoot,
-        queuedUpdates
-      );
-      for (const rec of saved) {
-        project.stageStates.set(rec.stageId, rec);
+      const queuedIds = queuedUpdates.map((u) => u.stageId);
+      const capturedGens = new Map(queuedIds.map((id) => [id, this.getStageGeneration(project, id)]));
+      const releaseTransition = this.beginStageTransition(project, queuedIds);
+      try {
+        const saved = await this.repository.saveStageStatesBatch(
+          project.canonicalRoot,
+          queuedUpdates
+        );
+        for (const rec of saved) {
+          if (this.getStageGeneration(project, rec.stageId) === capturedGens.get(rec.stageId)) {
+            project.stageStates.set(rec.stageId, rec);
+          }
+        }
+      } catch (err) {
+        this.markStagesUncertain(project, queuedIds);
+        throw err;
+      } finally {
+        releaseTransition();
       }
     }
   }
@@ -770,18 +842,32 @@ export class IndexPipelineManager {
         ? graph.getAncestorsInclusive(stage.id)
         : [stage.id];
 
-    // If explicitly triggered for retry from failed/cancelled/completed, mark target stale so it executes
+    // If explicitly triggered for retry from failed/cancelled/uncertain, mark target stale so it executes
     const cur = project.stageStates.get(stageId);
     let extraUnblocked: string[] = [];
-    if (cur && (cur.status === "failed" || cur.status === "cancelled")) {
-      const resetRec = await this.repository.saveStageState(
-        project.canonicalRoot,
-        this.buildPendingStageInput(stage, cur, {
-          status: "stale",
-          invalidationReason: options.reason ?? "Manual retry requested",
-        })
-      );
-      project.stageStates.set(stageId, resetRec);
+    if (
+      (cur && (cur.status === "failed" || cur.status === "cancelled")) ||
+      project.uncertainStages.has(stageId)
+    ) {
+      const capturedGen = this.getStageGeneration(project, stageId);
+      const releaseTransition = this.beginStageTransition(project, [stageId]);
+      try {
+        const resetRec = await this.repository.saveStageState(
+          project.canonicalRoot,
+          this.buildPendingStageInput(stage, cur, {
+            status: "stale",
+            invalidationReason: options.reason ?? "Manual retry requested",
+          })
+        );
+        if (this.getStageGeneration(project, stageId) === capturedGen) {
+          project.stageStates.set(stageId, resetRec);
+        }
+      } catch (err) {
+        this.markStagesUncertain(project, [stageId]);
+        throw err;
+      } finally {
+        releaseTransition();
+      }
       // Unblock downstream stages that were blocked solely by this failed stage
       extraUnblocked = await this.unblockDescendants(project, stageId);
     }
@@ -817,12 +903,25 @@ export class IndexPipelineManager {
       }
     }
     if (updates.length > 0) {
-      const saved = await this.repository.saveStageStatesBatch(
-        project.canonicalRoot,
-        updates
+      const capturedGens = new Map(
+        unblockedIds.map((id) => [id, this.getStageGeneration(project, id)])
       );
-      for (const r of saved) {
-        project.stageStates.set(r.stageId, r);
+      const releaseTransition = this.beginStageTransition(project, unblockedIds);
+      try {
+        const saved = await this.repository.saveStageStatesBatch(
+          project.canonicalRoot,
+          updates
+        );
+        for (const r of saved) {
+          if (this.getStageGeneration(project, r.stageId) === capturedGens.get(r.stageId)) {
+            project.stageStates.set(r.stageId, r);
+          }
+        }
+      } catch (err) {
+        this.markStagesUncertain(project, unblockedIds);
+        throw err;
+      } finally {
+        releaseTransition();
       }
     }
     return unblockedIds;
@@ -842,9 +941,11 @@ export class IndexPipelineManager {
     const affected = [stageId, ...graph.getDescendants(stageId)];
     const updates = [];
 
+    const capturedGens = new Map<string, number>();
     for (const id of affected) {
       const st = this.registry.requireStage(id);
-      this.bumpStageGeneration(project, id);
+      const nextGen = this.bumpStageGeneration(project, id);
+      capturedGens.set(id, nextGen);
 
       const running = project.runningStages.get(id);
       if (running) {
@@ -870,12 +971,23 @@ export class IndexPipelineManager {
       );
     }
 
-    const saved = await this.repository.saveStageStatesBatch(
-      project.canonicalRoot,
-      updates
-    );
-    for (const rec of saved) {
-      project.stageStates.set(rec.stageId, rec);
+    const releaseTransition = this.beginStageTransition(project, affected);
+    try {
+      const saved = await this.repository.saveStageStatesBatch(
+        project.canonicalRoot,
+        updates
+      );
+      for (const rec of saved) {
+        if (this.getStageGeneration(project, rec.stageId) === capturedGens.get(rec.stageId)) {
+          project.stageStates.set(rec.stageId, rec);
+          project.uncertainStages.delete(rec.stageId);
+        }
+      }
+    } catch (err) {
+      this.markStagesUncertain(project, affected);
+      throw err;
+    } finally {
+      releaseTransition();
     }
 
     if (options.autoSchedule) {
@@ -896,19 +1008,26 @@ export class IndexPipelineManager {
       return this.buildProjectStatus(project);
     }
 
-    if (options.revision !== undefined && options.revision > project.currentRevision) {
-      project.currentRevision = options.revision;
-    } else {
-      let maxChangeRev = project.currentRevision;
-      for (const ch of changes) {
-        if (ch.revision !== undefined && ch.revision > maxChangeRev) {
-          maxChangeRev = ch.revision;
-        }
+    const explicitRevisions: number[] = [];
+    if (options.revision !== undefined) {
+      explicitRevisions.push(options.revision);
+    }
+    for (const change of changes) {
+      if (change.revision !== undefined) {
+        explicitRevisions.push(change.revision);
       }
-      project.currentRevision =
-        maxChangeRev > project.currentRevision
-          ? maxChangeRev
-          : project.currentRevision + 1;
+    }
+
+    if (explicitRevisions.length > 0) {
+      // Watcher revisions are authoritative and monotonic. A delayed or duplicate
+      // batch must not manufacture a newer project revision.
+      project.currentRevision = Math.max(
+        project.currentRevision,
+        ...explicitRevisions
+      );
+    } else {
+      // Direct callers without a watcher revision still represent a new logical input.
+      project.currentRevision += 1;
     }
 
     const graph = this.registry.getGraph();
@@ -988,6 +1107,9 @@ export class IndexPipelineManager {
     }
 
     if (invalidatedList.length > 0) {
+      const capturedGens = new Map(
+        invalidatedList.map((id) => [id, this.getStageGeneration(project, id)])
+      );
       const updates = invalidatedList.map((id) => {
         const st = this.registry.requireStage(id);
         return this.buildPendingStageInput(st, project.stageStates.get(id), {
@@ -996,12 +1118,23 @@ export class IndexPipelineManager {
         });
       });
 
-      const saved = await this.repository.saveStageStatesBatch(
-        project.canonicalRoot,
-        updates
-      );
-      for (const rec of saved) {
-        project.stageStates.set(rec.stageId, rec);
+      const releaseTransition = this.beginStageTransition(project, invalidatedList);
+      try {
+        const saved = await this.repository.saveStageStatesBatch(
+          project.canonicalRoot,
+          updates
+        );
+        for (const rec of saved) {
+          if (this.getStageGeneration(project, rec.stageId) === capturedGens.get(rec.stageId)) {
+            project.stageStates.set(rec.stageId, rec);
+            project.uncertainStages.delete(rec.stageId);
+          }
+        }
+      } catch (err) {
+        this.markStagesUncertain(project, invalidatedList);
+        throw err;
+      } finally {
+        releaseTransition();
       }
 
       if (options.autoSchedule !== false && !project.paused && !project.closing) {
@@ -1043,14 +1176,25 @@ export class IndexPipelineManager {
     if (queued) {
       cancelled = true;
       const existing = project.stageStates.get(stageId);
-      const saved = await this.repository.saveStageState(
-        project.canonicalRoot,
-        this.buildPendingStageInput(stage, existing, {
-          status: "cancelled",
-          invalidationReason: reason,
-        })
-      );
-      project.stageStates.set(stageId, saved);
+      const capturedGen = this.bumpStageGeneration(project, stageId);
+      const releaseTransition = this.beginStageTransition(project, [stageId]);
+      try {
+        const saved = await this.repository.saveStageState(
+          project.canonicalRoot,
+          this.buildPendingStageInput(stage, existing, {
+            status: "cancelled",
+            invalidationReason: reason,
+          })
+        );
+        if (this.getStageGeneration(project, stageId) === capturedGen) {
+          project.stageStates.set(stageId, saved);
+        }
+      } catch (err) {
+        this.markStagesUncertain(project, [stageId]);
+        throw err;
+      } finally {
+        releaseTransition();
+      }
     }
 
     const running = project.runningStages.get(stageId);
@@ -1135,7 +1279,11 @@ export class IndexPipelineManager {
       if (!depState || depState.status !== "completed") {
         return false;
       }
-      if (project.runningStages.has(depId)) {
+      if (
+        project.runningStages.has(depId) ||
+        (project.inFlightTransitions.get(depId) ?? 0) > 0 ||
+        project.uncertainStages.has(depId)
+      ) {
         return false;
       }
     }
@@ -1179,11 +1327,12 @@ export class IndexPipelineManager {
         const expectedFingerprint = await this.computeStageFingerprint(project, stage);
         const existing = project.stageStates.get(stage.id);
 
-        // Reuse check: unchanged version & fingerprint while already completed
+        // Reuse check: unchanged version & fingerprint while already completed and not uncertain
         if (
           existing?.status === "completed" &&
           existing.stageVersion === stage.version &&
-          existing.inputFingerprint === expectedFingerprint
+          existing.inputFingerprint === expectedFingerprint &&
+          !project.uncertainStages.has(stage.id)
         ) {
           project.pendingScopes.delete(stage.id);
           return;
@@ -1215,12 +1364,45 @@ export class IndexPipelineManager {
         );
         project.stageStates.set(stage.id, runningRec);
 
+        const stageStorage = this.repository.createStageStorageFacade(project.canonicalRoot);
         const scopeSnapshot: InvalidationScope = {
           fullReset: job.scope.fullReset,
           affectedPaths: [...job.scope.affectedPaths],
           reasons: [...job.scope.reasons],
           renames: [...(job.scope.renames ?? [])],
         };
+
+        // Watchers report a directory as one affected path, while downstream stages operate on
+        // file rows. Expand persisted subtrees through bounded Rust cursors. If the scope grows
+        // beyond the bounded orchestration envelope, use each stage's exhaustive full cursor.
+        if (!scopeSnapshot.fullReset && scopeSnapshot.affectedPaths.length > 0) {
+          const lookup = await stageStorage.getFilesByPaths(scopeSnapshot.affectedPaths);
+          const directories = lookup.records.filter((record) => record.entryType === "folder");
+          const expanded = new Set(scopeSnapshot.affectedPaths);
+          const maxExpandedPaths = 5_000;
+          for (const directory of directories) {
+            let afterFileId = 0;
+            for (;;) {
+              const page = await stageStorage.listFilesByPrefixCursor({
+                prefix: directory.relativePath,
+                afterFileId,
+                limit: 500,
+              });
+              for (const record of page) {
+                expanded.add(record.relativePath);
+                if (expanded.size > maxExpandedPaths) {
+                  scopeSnapshot.fullReset = true;
+                  scopeSnapshot.reasons.push("directory_subtree_scope_exceeded_bounded_limit");
+                  break;
+                }
+              }
+              if (scopeSnapshot.fullReset || page.length < 500) break;
+              afterFileId = page[page.length - 1]!.fileId;
+            }
+            if (scopeSnapshot.fullReset) break;
+          }
+          scopeSnapshot.affectedPaths = scopeSnapshot.fullReset ? [] : Array.from(expanded);
+        }
 
         const stageRuntime = this.getOrCreateStageMeta(project, stage.id);
         stageRuntime.isIncremental =
@@ -1274,7 +1456,7 @@ export class IndexPipelineManager {
             }
             this.emitLifecycleEvent(project, "stage_progress", { stageId: stage.id });
           },
-          storage: this.repository.createStageStorageFacade(project.canonicalRoot),
+          storage: stageStorage,
         };
 
         const result = await stage.execute(context);
@@ -1395,9 +1577,41 @@ export class IndexPipelineManager {
             checkpointMeta: mergedCheckpointMeta,
           })
         );
+
+        // Re-check supersession AFTER persistence so a concurrent invalidation during
+        // saveStageState cannot be overwritten by a stale completion commit.
+        const supersededAfterCommit =
+          controller.signal.aborted ||
+          this.getStageGeneration(project, stage.id) !== startGeneration ||
+          project.currentRevision !== startRevision;
+        if (supersededAfterCommit) {
+          try {
+            const staleRec = await this.repository.saveStageState(
+              project.canonicalRoot,
+              this.buildPendingStageInput(stage, project.stageStates.get(stage.id), {
+                status: "stale",
+                completedAtMs: null,
+                invalidationReason: "Invalidated while completion commit was persisting",
+              })
+            );
+            if (this.getStageGeneration(project, stage.id) === startGeneration) {
+              project.stageStates.set(stage.id, staleRec);
+            }
+          } catch {
+            this.markStagesUncertain(project, [stage.id]);
+          }
+          return;
+        }
+
         project.stageStates.set(stage.id, completedRec);
+        project.uncertainStages.delete(stage.id);
         project.pendingScopes.delete(stage.id);
         project.lastCompletedStage = stage.id;
+        // Release runningStages barrier right after durable persistence + in-memory sync
+        // so stage_completed listeners and queries observe the published ready state cleanly.
+        if (project.runningStages.get(stage.id) === executionEntry) {
+          project.runningStages.delete(stage.id);
+        }
         this.emitLifecycleEvent(project, "stage_completed", { stageId: stage.id });
 
         const allStages = this.registry.getRegisteredStages();
@@ -1415,45 +1629,81 @@ export class IndexPipelineManager {
         const message = err instanceof Error ? err.message : String(err);
         const curState = project.stageStates.get(stage.id);
 
-        if (controller.signal.aborted || err instanceof StageCancelledError) {
-          const isInvalidatedAbort =
-            controller.signal.reason instanceof StageCancelledError &&
-            (controller.signal.reason.message.includes("Invalidated") ||
-              controller.signal.reason.message.includes("Superseded"));
-          const saved = await this.repository.saveStageState(
+        try {
+          if (err instanceof IncompleteInputError) {
+            const staleRec = await this.repository.saveStageState(
+              project.canonicalRoot,
+              this.buildPendingStageInput(stage, curState, {
+                status: "stale",
+                completedAtMs: null,
+                errorInfo: message,
+                invalidationReason: message,
+              })
+            );
+            if (this.getStageGeneration(project, stage.id) === startGeneration) {
+              project.stageStates.set(stage.id, staleRec);
+            }
+            project.lastError = message;
+            await this.markDescendantsBlocked(project, stage.id, message);
+            this.emitLifecycleEvent(project, "stage_stale", { stageId: stage.id });
+            this.emitLifecycleEvent(project, "indexing_updated", {
+              stageId: stage.id,
+              message,
+            });
+            return;
+          }
+
+          if (controller.signal.aborted || err instanceof StageCancelledError) {
+            const isInvalidatedAbort =
+              controller.signal.reason instanceof StageCancelledError &&
+              (controller.signal.reason.message.includes("Invalidated") ||
+                controller.signal.reason.message.includes("Superseded"));
+            const saved = await this.repository.saveStageState(
+              project.canonicalRoot,
+              this.buildPendingStageInput(stage, curState, {
+                status: isInvalidatedAbort ? "stale" : "cancelled",
+                invalidationReason: message,
+                completedAtMs: null,
+              })
+            );
+            if (this.getStageGeneration(project, stage.id) === startGeneration) {
+              project.stageStates.set(stage.id, saved);
+            }
+            this.emitLifecycleEvent(project, isInvalidatedAbort ? "stage_stale" : "stage_failed", {
+              stageId: stage.id,
+            });
+            return;
+          }
+
+          project.lastError = message;
+          const failedRec = await this.repository.saveStageState(
             project.canonicalRoot,
             this.buildPendingStageInput(stage, curState, {
-              status: isInvalidatedAbort ? "stale" : "cancelled",
-              invalidationReason: message,
-              completedAtMs: null,
+              status: "failed",
+              completedAtMs: Date.now(),
+              errorInfo: message,
+              retryCount: (curState?.retryCount ?? 0) + 1,
             })
           );
-          project.stageStates.set(stage.id, saved);
-          this.emitLifecycleEvent(project, isInvalidatedAbort ? "stage_stale" : "stage_failed", {
+          if (this.getStageGeneration(project, stage.id) === startGeneration) {
+            project.stageStates.set(stage.id, failedRec);
+          }
+
+          // Cascade blocked state to downstream dependents & unqueue any queued downstream jobs
+          await this.markDescendantsBlocked(project, stage.id, message);
+          this.emitLifecycleEvent(project, "stage_failed", { stageId: stage.id });
+          this.emitLifecycleEvent(project, "indexing_failed", {
             stageId: stage.id,
+            message,
           });
-          return;
+        } catch {
+          // Fail closed: if persistence itself failed while recording error/cancellation,
+          // mark this stage and its descendants uncertain so queries never trust stale state.
+          this.markStagesUncertain(project, [
+            stage.id,
+            ...this.registry.getGraph().getDescendants(stage.id),
+          ]);
         }
-
-        project.lastError = message;
-        const failedRec = await this.repository.saveStageState(
-          project.canonicalRoot,
-          this.buildPendingStageInput(stage, curState, {
-            status: "failed",
-            completedAtMs: Date.now(),
-            errorInfo: message,
-            retryCount: (curState?.retryCount ?? 0) + 1,
-          })
-        );
-        project.stageStates.set(stage.id, failedRec);
-
-        // Cascade blocked state to downstream dependents & unqueue any queued downstream jobs
-        await this.markDescendantsBlocked(project, stage.id, message);
-        this.emitLifecycleEvent(project, "stage_failed", { stageId: stage.id });
-        this.emitLifecycleEvent(project, "indexing_failed", {
-          stageId: stage.id,
-          message,
-        });
       } finally {
         if (project.runningStages.get(stage.id) === executionEntry) {
           project.runningStages.delete(stage.id);
@@ -1485,12 +1735,26 @@ export class IndexPipelineManager {
       );
     }
     if (updates.length > 0) {
-      const saved = await this.repository.saveStageStatesBatch(
-        project.canonicalRoot,
-        updates
+      const descIds = updates.map((u) => u.stageId);
+      const capturedGens = new Map(
+        descIds.map((id) => [id, this.getStageGeneration(project, id)])
       );
-      for (const r of saved) {
-        project.stageStates.set(r.stageId, r);
+      const releaseTransition = this.beginStageTransition(project, descIds);
+      try {
+        const saved = await this.repository.saveStageStatesBatch(
+          project.canonicalRoot,
+          updates
+        );
+        for (const r of saved) {
+          if (this.getStageGeneration(project, r.stageId) === capturedGens.get(r.stageId)) {
+            project.stageStates.set(r.stageId, r);
+          }
+        }
+      } catch (err) {
+        this.markStagesUncertain(project, descIds);
+        throw err;
+      } finally {
+        releaseTransition();
       }
     }
   }
@@ -1525,6 +1789,10 @@ export class IndexPipelineManager {
     for (const stage of this.registry.getRegisteredStages()) {
       const rec = project.stageStates.get(stage.id);
       const status = (rec?.status ?? "pending") as StageStatus;
+      const transitioning =
+        (project.inFlightTransitions.get(stage.id) ?? 0) > 0 ||
+        project.runningStages.has(stage.id);
+      const publicationUncertain = project.uncertainStages.has(stage.id);
       statusCounts[status] = (statusCounts[status] ?? 0) + 1;
       stages[stage.id] = {
         stageId: stage.id,
@@ -1540,6 +1808,9 @@ export class IndexPipelineManager {
         lastError: rec?.errorInfo ?? null,
         invalidationReason: rec?.invalidationReason ?? null,
         checkpointMeta: rec?.checkpointMeta ?? null,
+        dependencies: [...stage.dependencies],
+        transitioning,
+        publicationUncertain,
       };
     }
 
@@ -1552,6 +1823,8 @@ export class IndexPipelineManager {
       currentRevision: project.currentRevision,
       paused: project.paused,
       closing: project.closing,
+      publicationBlocked:
+        project.inFlightTransitions.size > 0 || project.uncertainStages.size > 0,
       lastCompletedStage: project.lastCompletedStage,
       pendingJobs: queuedJobs + statusCounts.pending,
       activeJobs: project.runningStages.size,

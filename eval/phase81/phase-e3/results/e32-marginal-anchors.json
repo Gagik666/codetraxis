@@ -1,0 +1,1193 @@
+[
+  {
+    "task": "endpoint_trace_orders",
+    "category": "endpoint_tracing",
+    "view": "contextPack",
+    "budget": 1500,
+    "requiredCost": null,
+    "volume": 25688,
+    "pages": 19,
+    "maxPage": 1492,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "insufficient",
+      "exhaustive": false,
+      "requiredSatisfied": 0,
+      "requiredTotal": 3,
+      "optionalSatisfied": 0,
+      "optionalTotal": 1,
+      "stoppingReason": "resource_limit_reached",
+      "blockingReasons": [
+        "target_not_resolved",
+        "resource_limit_reached"
+      ]
+    },
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 1,
+      "verifiedRangeHits": 1,
+      "verifiedExcerptRecall": 0.3333,
+      "verifiedRangeRecall": 0.3333
+    }
+  },
+  {
+    "task": "endpoint_trace_orders",
+    "category": "endpoint_tracing",
+    "view": "navigation",
+    "budget": 1500,
+    "requiredCost": null,
+    "volume": 11207,
+    "pages": 8,
+    "maxPage": 1487,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "insufficient",
+      "exhaustive": false,
+      "requiredSatisfied": 0,
+      "requiredTotal": 3,
+      "optionalSatisfied": 0,
+      "optionalTotal": 1,
+      "stoppingReason": "resource_limit_reached",
+      "blockingReasons": [
+        "target_not_resolved",
+        "resource_limit_reached"
+      ]
+    },
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    }
+  },
+  {
+    "task": "endpoint_trace_orders",
+    "category": "endpoint_tracing",
+    "view": "contextPack",
+    "budget": 2000,
+    "requiredCost": null,
+    "volume": 25152,
+    "pages": 13,
+    "maxPage": 1996,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "insufficient",
+      "exhaustive": false,
+      "requiredSatisfied": 0,
+      "requiredTotal": 3,
+      "optionalSatisfied": 0,
+      "optionalTotal": 1,
+      "stoppingReason": "resource_limit_reached",
+      "blockingReasons": [
+        "target_not_resolved",
+        "resource_limit_reached"
+      ]
+    },
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 1,
+      "verifiedRangeHits": 1,
+      "verifiedExcerptRecall": 0.3333,
+      "verifiedRangeRecall": 0.3333
+    }
+  },
+  {
+    "task": "endpoint_trace_orders",
+    "category": "endpoint_tracing",
+    "view": "navigation",
+    "budget": 2000,
+    "requiredCost": null,
+    "volume": 11022,
+    "pages": 6,
+    "maxPage": 1989,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "insufficient",
+      "exhaustive": false,
+      "requiredSatisfied": 0,
+      "requiredTotal": 3,
+      "optionalSatisfied": 0,
+      "optionalTotal": 1,
+      "stoppingReason": "resource_limit_reached",
+      "blockingReasons": [
+        "target_not_resolved",
+        "resource_limit_reached"
+      ]
+    },
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    }
+  },
+  {
+    "task": "endpoint_trace_orders",
+    "category": "endpoint_tracing",
+    "view": "contextPack",
+    "budget": 4000,
+    "requiredCost": null,
+    "volume": 24513,
+    "pages": 7,
+    "maxPage": 3999,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "insufficient",
+      "exhaustive": false,
+      "requiredSatisfied": 0,
+      "requiredTotal": 3,
+      "optionalSatisfied": 0,
+      "optionalTotal": 1,
+      "stoppingReason": "resource_limit_reached",
+      "blockingReasons": [
+        "target_not_resolved",
+        "resource_limit_reached"
+      ]
+    },
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 1,
+      "verifiedRangeHits": 1,
+      "verifiedExcerptRecall": 0.3333,
+      "verifiedRangeRecall": 0.3333
+    }
+  },
+  {
+    "task": "endpoint_trace_orders",
+    "category": "endpoint_tracing",
+    "view": "navigation",
+    "budget": 4000,
+    "requiredCost": null,
+    "volume": 10516,
+    "pages": 3,
+    "maxPage": 3939,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "insufficient",
+      "exhaustive": false,
+      "requiredSatisfied": 0,
+      "requiredTotal": 3,
+      "optionalSatisfied": 0,
+      "optionalTotal": 1,
+      "stoppingReason": "resource_limit_reached",
+      "blockingReasons": [
+        "target_not_resolved",
+        "resource_limit_reached"
+      ]
+    },
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    }
+  },
+  {
+    "task": "caller_chain_api_request",
+    "category": "caller_chains",
+    "view": "contextPack",
+    "budget": 1500,
+    "requiredCost": {
+      "pages": 3,
+      "volume": 4107
+    },
+    "volume": 20542,
+    "pages": 15,
+    "maxPage": 1494,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "partially_sufficient",
+      "exhaustive": false,
+      "requiredSatisfied": 2,
+      "requiredTotal": 5,
+      "optionalSatisfied": 0,
+      "optionalTotal": 3,
+      "stoppingReason": "deferred_to_continuation",
+      "blockingReasons": [
+        "target_not_resolved",
+        "resource_limit_reached",
+        "partial_path_only",
+        "unresolved_path_endpoint",
+        "deferred_to_continuation",
+        "enumeration_truncated_by_resource_limit"
+      ]
+    },
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 3,
+      "verifiedRangeHits": 3,
+      "verifiedExcerptRecall": 1,
+      "verifiedRangeRecall": 1
+    }
+  },
+  {
+    "task": "caller_chain_api_request",
+    "category": "caller_chains",
+    "view": "navigation",
+    "budget": 1500,
+    "requiredCost": null,
+    "volume": 9378,
+    "pages": 7,
+    "maxPage": 1480,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "partially_sufficient",
+      "exhaustive": false,
+      "requiredSatisfied": 1,
+      "requiredTotal": 5,
+      "optionalSatisfied": 0,
+      "optionalTotal": 3,
+      "stoppingReason": "deferred_to_continuation",
+      "blockingReasons": [
+        "deferred_to_continuation",
+        "target_not_resolved",
+        "resource_limit_reached",
+        "partial_path_only",
+        "unresolved_path_endpoint",
+        "partially_deferred_to_continuation"
+      ]
+    },
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    }
+  },
+  {
+    "task": "caller_chain_api_request",
+    "category": "caller_chains",
+    "view": "contextPack",
+    "budget": 2000,
+    "requiredCost": {
+      "pages": 3,
+      "volume": 5292
+    },
+    "volume": 20172,
+    "pages": 11,
+    "maxPage": 1997,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "partially_sufficient",
+      "exhaustive": false,
+      "requiredSatisfied": 2,
+      "requiredTotal": 5,
+      "optionalSatisfied": 0,
+      "optionalTotal": 3,
+      "stoppingReason": "deferred_to_continuation",
+      "blockingReasons": [
+        "target_not_resolved",
+        "resource_limit_reached",
+        "partial_path_only",
+        "unresolved_path_endpoint",
+        "enumeration_truncated_by_resource_limit",
+        "partially_deferred_to_continuation"
+      ]
+    },
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 3,
+      "verifiedRangeHits": 3,
+      "verifiedExcerptRecall": 1,
+      "verifiedRangeRecall": 1
+    }
+  },
+  {
+    "task": "caller_chain_api_request",
+    "category": "caller_chains",
+    "view": "navigation",
+    "budget": 2000,
+    "requiredCost": null,
+    "volume": 9201,
+    "pages": 5,
+    "maxPage": 1989,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "partially_sufficient",
+      "exhaustive": false,
+      "requiredSatisfied": 1,
+      "requiredTotal": 5,
+      "optionalSatisfied": 0,
+      "optionalTotal": 3,
+      "stoppingReason": "deferred_to_continuation",
+      "blockingReasons": [
+        "deferred_to_continuation",
+        "target_not_resolved",
+        "resource_limit_reached",
+        "partial_path_only",
+        "unresolved_path_endpoint",
+        "enumeration_truncated_by_resource_limit"
+      ]
+    },
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    }
+  },
+  {
+    "task": "caller_chain_api_request",
+    "category": "caller_chains",
+    "view": "contextPack",
+    "budget": 4000,
+    "requiredCost": {
+      "pages": 2,
+      "volume": 7736
+    },
+    "volume": 19578,
+    "pages": 5,
+    "maxPage": 3994,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "partially_sufficient",
+      "exhaustive": false,
+      "requiredSatisfied": 2,
+      "requiredTotal": 5,
+      "optionalSatisfied": 0,
+      "optionalTotal": 3,
+      "stoppingReason": "resource_limit_reached",
+      "blockingReasons": [
+        "target_not_resolved",
+        "resource_limit_reached",
+        "partial_path_only",
+        "unresolved_path_endpoint",
+        "enumeration_truncated_by_resource_limit"
+      ]
+    },
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 3,
+      "verifiedRangeHits": 3,
+      "verifiedExcerptRecall": 1,
+      "verifiedRangeRecall": 1
+    }
+  },
+  {
+    "task": "caller_chain_api_request",
+    "category": "caller_chains",
+    "view": "navigation",
+    "budget": 4000,
+    "requiredCost": null,
+    "volume": 8770,
+    "pages": 3,
+    "maxPage": 3996,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "partially_sufficient",
+      "exhaustive": false,
+      "requiredSatisfied": 2,
+      "requiredTotal": 5,
+      "optionalSatisfied": 0,
+      "optionalTotal": 3,
+      "stoppingReason": "resource_limit_reached",
+      "blockingReasons": [
+        "target_not_resolved",
+        "resource_limit_reached",
+        "partial_path_only",
+        "unresolved_path_endpoint",
+        "enumeration_truncated_by_resource_limit"
+      ]
+    },
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    }
+  },
+  {
+    "task": "dependency_impact_api_error",
+    "category": "dependency_analysis",
+    "view": "contextPack",
+    "budget": 1500,
+    "requiredCost": {
+      "pages": 3,
+      "volume": 4289
+    },
+    "volume": 20628,
+    "pages": 15,
+    "maxPage": 1483,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "partially_sufficient",
+      "exhaustive": false,
+      "requiredSatisfied": 3,
+      "requiredTotal": 4,
+      "optionalSatisfied": 2,
+      "optionalTotal": 5,
+      "stoppingReason": "deferred_to_continuation",
+      "blockingReasons": [
+        "enumeration_truncated_by_resource_limit",
+        "partially_deferred_to_continuation"
+      ]
+    },
+    "first": {
+      "total": 2,
+      "verifiedExcerptHits": 1,
+      "verifiedRangeHits": 1,
+      "verifiedExcerptRecall": 0.5,
+      "verifiedRangeRecall": 0.5
+    },
+    "cumulative": {
+      "total": 2,
+      "verifiedExcerptHits": 2,
+      "verifiedRangeHits": 2,
+      "verifiedExcerptRecall": 1,
+      "verifiedRangeRecall": 1
+    }
+  },
+  {
+    "task": "dependency_impact_api_error",
+    "category": "dependency_analysis",
+    "view": "navigation",
+    "budget": 1500,
+    "requiredCost": null,
+    "volume": 8471,
+    "pages": 6,
+    "maxPage": 1500,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "partially_sufficient",
+      "exhaustive": false,
+      "requiredSatisfied": 1,
+      "requiredTotal": 4,
+      "optionalSatisfied": 1,
+      "optionalTotal": 5,
+      "stoppingReason": "deferred_to_continuation",
+      "blockingReasons": [
+        "deferred_to_continuation",
+        "enumeration_truncated_by_resource_limit",
+        "partially_deferred_to_continuation"
+      ]
+    },
+    "first": {
+      "total": 2,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 2,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 1,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0.5
+    }
+  },
+  {
+    "task": "dependency_impact_api_error",
+    "category": "dependency_analysis",
+    "view": "contextPack",
+    "budget": 2000,
+    "requiredCost": {
+      "pages": 3,
+      "volume": 5519
+    },
+    "volume": 20271,
+    "pages": 11,
+    "maxPage": 1995,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "partially_sufficient",
+      "exhaustive": false,
+      "requiredSatisfied": 3,
+      "requiredTotal": 4,
+      "optionalSatisfied": 2,
+      "optionalTotal": 5,
+      "stoppingReason": "resource_limit_reached",
+      "blockingReasons": [
+        "enumeration_truncated_by_resource_limit"
+      ]
+    },
+    "first": {
+      "total": 2,
+      "verifiedExcerptHits": 1,
+      "verifiedRangeHits": 1,
+      "verifiedExcerptRecall": 0.5,
+      "verifiedRangeRecall": 0.5
+    },
+    "cumulative": {
+      "total": 2,
+      "verifiedExcerptHits": 2,
+      "verifiedRangeHits": 2,
+      "verifiedExcerptRecall": 1,
+      "verifiedRangeRecall": 1
+    }
+  },
+  {
+    "task": "dependency_impact_api_error",
+    "category": "dependency_analysis",
+    "view": "navigation",
+    "budget": 2000,
+    "requiredCost": null,
+    "volume": 8365,
+    "pages": 5,
+    "maxPage": 1999,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "partially_sufficient",
+      "exhaustive": false,
+      "requiredSatisfied": 1,
+      "requiredTotal": 4,
+      "optionalSatisfied": 1,
+      "optionalTotal": 5,
+      "stoppingReason": "deferred_to_continuation",
+      "blockingReasons": [
+        "deferred_to_continuation",
+        "enumeration_truncated_by_resource_limit",
+        "partially_deferred_to_continuation"
+      ]
+    },
+    "first": {
+      "total": 2,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 2,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 1,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0.5
+    }
+  },
+  {
+    "task": "dependency_impact_api_error",
+    "category": "dependency_analysis",
+    "view": "contextPack",
+    "budget": 4000,
+    "requiredCost": {
+      "pages": 2,
+      "volume": 7890
+    },
+    "volume": 19715,
+    "pages": 5,
+    "maxPage": 3976,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "partially_sufficient",
+      "exhaustive": false,
+      "requiredSatisfied": 3,
+      "requiredTotal": 4,
+      "optionalSatisfied": 3,
+      "optionalTotal": 5,
+      "stoppingReason": "resource_limit_reached",
+      "blockingReasons": [
+        "enumeration_truncated_by_resource_limit"
+      ]
+    },
+    "first": {
+      "total": 2,
+      "verifiedExcerptHits": 1,
+      "verifiedRangeHits": 1,
+      "verifiedExcerptRecall": 0.5,
+      "verifiedRangeRecall": 0.5
+    },
+    "cumulative": {
+      "total": 2,
+      "verifiedExcerptHits": 2,
+      "verifiedRangeHits": 2,
+      "verifiedExcerptRecall": 1,
+      "verifiedRangeRecall": 1
+    }
+  },
+  {
+    "task": "dependency_impact_api_error",
+    "category": "dependency_analysis",
+    "view": "navigation",
+    "budget": 4000,
+    "requiredCost": null,
+    "volume": 7977,
+    "pages": 3,
+    "maxPage": 3654,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "partially_sufficient",
+      "exhaustive": false,
+      "requiredSatisfied": 3,
+      "requiredTotal": 4,
+      "optionalSatisfied": 3,
+      "optionalTotal": 5,
+      "stoppingReason": "resource_limit_reached",
+      "blockingReasons": [
+        "enumeration_truncated_by_resource_limit"
+      ]
+    },
+    "first": {
+      "total": 2,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 1,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0.5
+    },
+    "cumulative": {
+      "total": 2,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 1,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0.5
+    }
+  },
+  {
+    "task": "trigger_checkout_retry",
+    "category": "trigger_conditions",
+    "view": "contextPack",
+    "budget": 1500,
+    "requiredCost": {
+      "pages": 4,
+      "volume": 5581
+    },
+    "volume": 23491,
+    "pages": 17,
+    "maxPage": 1498,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "blocked",
+      "exhaustive": false,
+      "requiredSatisfied": 0,
+      "requiredTotal": 4,
+      "optionalSatisfied": 0,
+      "optionalTotal": 1,
+      "stoppingReason": "unsupported_semantics",
+      "blockingReasons": [
+        "target_not_resolved",
+        "resource_limit_reached",
+        "trigger_conditions_cfg_unsupported"
+      ]
+    },
+    "first": {
+      "total": 4,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 4,
+      "verifiedExcerptHits": 4,
+      "verifiedRangeHits": 4,
+      "verifiedExcerptRecall": 1,
+      "verifiedRangeRecall": 1
+    }
+  },
+  {
+    "task": "trigger_checkout_retry",
+    "category": "trigger_conditions",
+    "view": "navigation",
+    "budget": 1500,
+    "requiredCost": null,
+    "volume": 9684,
+    "pages": 7,
+    "maxPage": 1492,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "blocked",
+      "exhaustive": false,
+      "requiredSatisfied": 0,
+      "requiredTotal": 4,
+      "optionalSatisfied": 0,
+      "optionalTotal": 1,
+      "stoppingReason": "unsupported_semantics",
+      "blockingReasons": [
+        "target_not_resolved",
+        "resource_limit_reached",
+        "trigger_conditions_cfg_unsupported"
+      ]
+    },
+    "first": {
+      "total": 4,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 4,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    }
+  },
+  {
+    "task": "trigger_checkout_retry",
+    "category": "trigger_conditions",
+    "view": "contextPack",
+    "budget": 2000,
+    "requiredCost": {
+      "pages": 4,
+      "volume": 7419
+    },
+    "volume": 23042,
+    "pages": 12,
+    "maxPage": 1994,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "blocked",
+      "exhaustive": false,
+      "requiredSatisfied": 0,
+      "requiredTotal": 4,
+      "optionalSatisfied": 0,
+      "optionalTotal": 1,
+      "stoppingReason": "unsupported_semantics",
+      "blockingReasons": [
+        "target_not_resolved",
+        "resource_limit_reached",
+        "trigger_conditions_cfg_unsupported"
+      ]
+    },
+    "first": {
+      "total": 4,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 4,
+      "verifiedExcerptHits": 4,
+      "verifiedRangeHits": 4,
+      "verifiedExcerptRecall": 1,
+      "verifiedRangeRecall": 1
+    }
+  },
+  {
+    "task": "trigger_checkout_retry",
+    "category": "trigger_conditions",
+    "view": "navigation",
+    "budget": 2000,
+    "requiredCost": null,
+    "volume": 9437,
+    "pages": 5,
+    "maxPage": 1999,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "blocked",
+      "exhaustive": false,
+      "requiredSatisfied": 0,
+      "requiredTotal": 4,
+      "optionalSatisfied": 0,
+      "optionalTotal": 1,
+      "stoppingReason": "unsupported_semantics",
+      "blockingReasons": [
+        "target_not_resolved",
+        "resource_limit_reached",
+        "trigger_conditions_cfg_unsupported"
+      ]
+    },
+    "first": {
+      "total": 4,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 4,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    }
+  },
+  {
+    "task": "trigger_checkout_retry",
+    "category": "trigger_conditions",
+    "view": "contextPack",
+    "budget": 4000,
+    "requiredCost": {
+      "pages": 2,
+      "volume": 7926
+    },
+    "volume": 22414,
+    "pages": 6,
+    "maxPage": 3994,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "blocked",
+      "exhaustive": false,
+      "requiredSatisfied": 0,
+      "requiredTotal": 4,
+      "optionalSatisfied": 0,
+      "optionalTotal": 1,
+      "stoppingReason": "unsupported_semantics",
+      "blockingReasons": [
+        "target_not_resolved",
+        "resource_limit_reached",
+        "trigger_conditions_cfg_unsupported"
+      ]
+    },
+    "first": {
+      "total": 4,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 4,
+      "verifiedExcerptHits": 4,
+      "verifiedRangeHits": 4,
+      "verifiedExcerptRecall": 1,
+      "verifiedRangeRecall": 1
+    }
+  },
+  {
+    "task": "trigger_checkout_retry",
+    "category": "trigger_conditions",
+    "view": "navigation",
+    "budget": 4000,
+    "requiredCost": null,
+    "volume": 9135,
+    "pages": 3,
+    "maxPage": 3994,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "blocked",
+      "exhaustive": false,
+      "requiredSatisfied": 0,
+      "requiredTotal": 4,
+      "optionalSatisfied": 0,
+      "optionalTotal": 1,
+      "stoppingReason": "unsupported_semantics",
+      "blockingReasons": [
+        "target_not_resolved",
+        "resource_limit_reached",
+        "trigger_conditions_cfg_unsupported"
+      ]
+    },
+    "first": {
+      "total": 4,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 4,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    }
+  },
+  {
+    "task": "control_architecture",
+    "category": "generic_control",
+    "view": "contextPack",
+    "budget": 1500,
+    "requiredCost": null,
+    "volume": 18595,
+    "pages": 14,
+    "maxPage": 1485,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "partially_sufficient",
+      "exhaustive": false,
+      "requiredSatisfied": 1,
+      "requiredTotal": 3,
+      "optionalSatisfied": 0,
+      "optionalTotal": 1,
+      "stoppingReason": "deferred_to_continuation",
+      "blockingReasons": [
+        "partially_deferred_to_continuation",
+        "target_not_resolved"
+      ]
+    },
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 1,
+      "verifiedRangeHits": 1,
+      "verifiedExcerptRecall": 0.3333,
+      "verifiedRangeRecall": 0.3333
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 2,
+      "verifiedRangeHits": 2,
+      "verifiedExcerptRecall": 0.6667,
+      "verifiedRangeRecall": 0.6667
+    }
+  },
+  {
+    "task": "control_architecture",
+    "category": "generic_control",
+    "view": "navigation",
+    "budget": 1500,
+    "requiredCost": null,
+    "volume": 6663,
+    "pages": 5,
+    "maxPage": 1490,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "partially_sufficient",
+      "exhaustive": false,
+      "requiredSatisfied": 2,
+      "requiredTotal": 3,
+      "optionalSatisfied": 1,
+      "optionalTotal": 1,
+      "stoppingReason": "missing_evidence",
+      "blockingReasons": [
+        "target_not_resolved"
+      ]
+    },
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    }
+  },
+  {
+    "task": "control_architecture",
+    "category": "generic_control",
+    "view": "contextPack",
+    "budget": 2000,
+    "requiredCost": null,
+    "volume": 18258,
+    "pages": 10,
+    "maxPage": 1978,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "partially_sufficient",
+      "exhaustive": false,
+      "requiredSatisfied": 1,
+      "requiredTotal": 3,
+      "optionalSatisfied": 1,
+      "optionalTotal": 1,
+      "stoppingReason": "deferred_to_continuation",
+      "blockingReasons": [
+        "partially_deferred_to_continuation",
+        "target_not_resolved"
+      ]
+    },
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 1,
+      "verifiedRangeHits": 1,
+      "verifiedExcerptRecall": 0.3333,
+      "verifiedRangeRecall": 0.3333
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 2,
+      "verifiedRangeHits": 2,
+      "verifiedExcerptRecall": 0.6667,
+      "verifiedRangeRecall": 0.6667
+    }
+  },
+  {
+    "task": "control_architecture",
+    "category": "generic_control",
+    "view": "navigation",
+    "budget": 2000,
+    "requiredCost": null,
+    "volume": 6517,
+    "pages": 4,
+    "maxPage": 1965,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "partially_sufficient",
+      "exhaustive": false,
+      "requiredSatisfied": 2,
+      "requiredTotal": 3,
+      "optionalSatisfied": 1,
+      "optionalTotal": 1,
+      "stoppingReason": "missing_evidence",
+      "blockingReasons": [
+        "target_not_resolved"
+      ]
+    },
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    }
+  },
+  {
+    "task": "control_architecture",
+    "category": "generic_control",
+    "view": "contextPack",
+    "budget": 4000,
+    "requiredCost": null,
+    "volume": 17776,
+    "pages": 5,
+    "maxPage": 3948,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "partially_sufficient",
+      "exhaustive": false,
+      "requiredSatisfied": 1,
+      "requiredTotal": 3,
+      "optionalSatisfied": 1,
+      "optionalTotal": 1,
+      "stoppingReason": "deferred_to_continuation",
+      "blockingReasons": [
+        "partially_deferred_to_continuation",
+        "target_not_resolved"
+      ]
+    },
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 2,
+      "verifiedRangeHits": 2,
+      "verifiedExcerptRecall": 0.6667,
+      "verifiedRangeRecall": 0.6667
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 2,
+      "verifiedRangeHits": 2,
+      "verifiedExcerptRecall": 0.6667,
+      "verifiedRangeRecall": 0.6667
+    }
+  },
+  {
+    "task": "control_architecture",
+    "category": "generic_control",
+    "view": "navigation",
+    "budget": 4000,
+    "requiredCost": null,
+    "volume": 6275,
+    "pages": 2,
+    "maxPage": 3294,
+    "sufficiency": {
+      "scope": "task_plan",
+      "status": "partially_sufficient",
+      "exhaustive": false,
+      "requiredSatisfied": 2,
+      "requiredTotal": 3,
+      "optionalSatisfied": 1,
+      "optionalTotal": 1,
+      "stoppingReason": "missing_evidence",
+      "blockingReasons": [
+        "target_not_resolved"
+      ]
+    },
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    }
+  }
+]

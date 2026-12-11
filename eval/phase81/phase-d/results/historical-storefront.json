@@ -1,0 +1,18 @@
+[
+  {
+    "report": "phase10b-baseline-fixture.json",
+    "sha256": "a354dc1e0b42ea3d8aea36ed0404ad6546ade416849fbc563fd472043b8cd81d",
+    "candidateFileRecall": 0.8581,
+    "rawSelectedFileRecall": 0.6276,
+    "rawSymbolRecall": 0.4016,
+    "rawRankNdcg8": 0.6954
+  },
+  {
+    "report": "phase10c-after-fixture.json",
+    "sha256": "55c782bdcde4c34c073388aa463cc0dd3bf597f17da142d3768f28011025f654",
+    "candidateFileRecall": 0.8581,
+    "rawSelectedFileRecall": 0.521,
+    "rawSymbolRecall": 0.4746,
+    "rawRankNdcg8": 0.6254
+  }
+]

@@ -32,6 +32,8 @@ export interface ExtractedAstReference {
   qualifierName: string | null;
   callbackPropName?: string | null;
   shadowedRoot?: boolean;
+  /** Exact persisted declaration selected by the transient lexical binder. */
+  lexicalTargetSymbolId?: string;
   provenance:
     | "call_expr"
     | "dispatch_call"
@@ -39,7 +41,8 @@ export interface ExtractedAstReference {
     | "jsx_callback"
     | "jsx_inline_callback"
     | "member_ref"
-    | "ident_arg";
+    | "ident_arg"
+    | "ident_read";
   startOffset: number;
   endOffset: number;
   line: number;
@@ -109,10 +112,13 @@ function extractCalleeParts(node: NormalizedAstNode): {
     const obj = getFirstChildByKey(cur, "object");
     const prop = getFirstChildByKey(cur, "property");
     if (!obj || !prop) return null;
-    if (cur.m?.computed) return null;
     const propName =
-      (prop.t === "Identifier" || prop.t === "JSXIdentifier") && typeof prop.n === "string"
+      !cur.m?.computed &&
+      (prop.t === "Identifier" || prop.t === "JSXIdentifier") &&
+      typeof prop.n === "string"
         ? prop.n
+        : cur.m?.computed && prop.t === "StringLiteral" && typeof prop.n === "string"
+          ? prop.n
         : null;
     if (!propName) return null;
     const objParts = extractCalleeParts(obj);
@@ -168,6 +174,213 @@ interface LocalFunctionScope {
   start: number;
   end: number;
   declaredNames: Set<string>;
+}
+
+interface LexicalBinding {
+  symbolId: string | null;
+}
+
+interface LexicalScope {
+  start: number;
+  end: number;
+  parent: LexicalScope | null;
+  bindings: Map<string, LexicalBinding>;
+  children: LexicalScope[];
+  functionBoundary: boolean;
+}
+
+function collectPatternIdentifierNodes(pattern: NormalizedAstNode | null): NormalizedAstNode[] {
+  if (!pattern) return [];
+  const found: NormalizedAstNode[] = [];
+  const pending = [pattern];
+  while (pending.length > 0) {
+    const current = pending.pop()!;
+    if (current.t === "TSTypeAnnotation") continue;
+    if (current.t === "Identifier" && current.n) {
+      found.push(current);
+      continue;
+    }
+    if (current.t === "AssignmentPattern") {
+      const left = getFirstChildByKey(current, "left");
+      if (left) pending.push(left);
+      continue;
+    }
+    if (current.t === "RestElement") {
+      const argument = getFirstChildByKey(current, "argument");
+      if (argument) pending.push(argument);
+      continue;
+    }
+    if (current.t === "ObjectProperty") {
+      const value = getFirstChildByKey(current, "value") ?? getFirstChildByKey(current, "key");
+      if (value) pending.push(value);
+      continue;
+    }
+    for (const child of current.c ?? []) {
+      if (child.k !== "typeAnnotation" && child.k !== "right" && child.k !== "key") {
+        pending.push(child);
+      }
+    }
+  }
+  return found;
+}
+
+function buildLexicalBindingResolver(
+  root: NormalizedAstNode,
+  symbols: Array<Pick<SymbolRecordInput, "symbolId" | "name" | "startOffset" | "endOffset">>
+): (offset: number, name: string) => LexicalBinding | null {
+  const rootScope: LexicalScope = {
+    start: root.s ?? 0,
+    end: root.e ?? Number.MAX_SAFE_INTEGER,
+    parent: null,
+    bindings: new Map(),
+    children: [],
+    functionBoundary: true,
+  };
+  const functionTypes = new Set([
+    "FunctionDeclaration",
+    "FunctionExpression",
+    "ArrowFunctionExpression",
+    "ObjectMethod",
+    "ClassMethod",
+    "ClassPrivateMethod",
+  ]);
+  const symbolsByName = new Map<string, typeof symbols>();
+  for (const symbol of symbols) {
+    const existing = symbolsByName.get(symbol.name);
+    if (existing) existing.push(symbol);
+    else symbolsByName.set(symbol.name, [symbol]);
+  }
+
+  const makeScope = (node: NormalizedAstNode, parent: LexicalScope): LexicalScope => {
+    const scope: LexicalScope = {
+      start: node.s ?? parent.start,
+      end: node.e ?? parent.end,
+      parent,
+      bindings: new Map(),
+      children: [],
+      functionBoundary: false,
+    };
+    parent.children.push(scope);
+    return scope;
+  };
+  const findSymbolId = (
+    name: string,
+    preferredStart: number,
+    declaration: NormalizedAstNode
+  ): string | null => {
+    const candidates = symbolsByName.get(name) ?? [];
+    const exact = candidates.find((symbol) => symbol.startOffset === preferredStart);
+    if (exact) return exact.symbolId;
+    const containing = candidates.filter(
+      (symbol) =>
+        symbol.startOffset <= (declaration.s ?? preferredStart) &&
+        symbol.endOffset >= (declaration.e ?? preferredStart)
+    );
+    return containing.length === 1 ? containing[0]!.symbolId : null;
+  };
+  const bindPattern = (
+    pattern: NormalizedAstNode | null,
+    declaration: NormalizedAstNode,
+    scope: LexicalScope,
+    singleUsesDeclarationSpan = false
+  ) => {
+    const ids = collectPatternIdentifierNodes(pattern);
+    for (const id of ids) {
+      const name = id.n!;
+      const preferredStart = singleUsesDeclarationSpan && ids.length === 1
+        ? (declaration.s ?? id.s ?? 0)
+        : (id.s ?? declaration.s ?? 0);
+      scope.bindings.set(name, {
+        symbolId: findSymbolId(name, preferredStart, declaration),
+      });
+    }
+  };
+  const nearestFunctionScope = (scope: LexicalScope): LexicalScope => {
+    let current: LexicalScope | null = scope;
+    while (current && !current.functionBoundary) {
+      current = current.parent;
+    }
+    return current ?? rootScope;
+  };
+
+  const walk = (node: NormalizedAstNode, scope: LexicalScope): void => {
+    if (node.t === "TSTypeAnnotation" || node.t === "TSTypeParameterDeclaration") return;
+
+    if (functionTypes.has(node.t)) {
+      const id = getFirstChildByKey(node, "id");
+      if (node.t === "FunctionDeclaration" && id?.n) {
+        scope.bindings.set(id.n, { symbolId: findSymbolId(id.n, node.s ?? id.s ?? 0, node) });
+      }
+      const fnScope = makeScope(node, scope);
+      fnScope.functionBoundary = true;
+      if (id?.n) {
+        fnScope.bindings.set(id.n, { symbolId: findSymbolId(id.n, node.s ?? id.s ?? 0, node) });
+      }
+      for (const param of getChildrenByKey(node, "params")) {
+        bindPattern(param, param, fnScope);
+      }
+      const body = getFirstChildByKey(node, "body");
+      if (body) walk(body, fnScope);
+      return;
+    }
+
+    if (node.t === "BlockStatement") {
+      const blockScope = makeScope(node, scope);
+      for (const child of node.c ?? []) walk(child, blockScope);
+      return;
+    }
+    if (node.t === "CatchClause") {
+      const catchScope = makeScope(node, scope);
+      const param = getFirstChildByKey(node, "param");
+      if (param) bindPattern(param, param, catchScope);
+      const body = getFirstChildByKey(node, "body");
+      if (body) walk(body, catchScope);
+      return;
+    }
+    if (
+      node.t === "ForStatement" ||
+      node.t === "ForInStatement" ||
+      node.t === "ForOfStatement"
+    ) {
+      const loopScope = makeScope(node, scope);
+      for (const child of node.c ?? []) walk(child, loopScope);
+      return;
+    }
+    if (node.t === "VariableDeclaration") {
+      const targetScope = node.m?.kind === "var" ? nearestFunctionScope(scope) : scope;
+      for (const declaration of getChildrenByKey(node, "declarations")) {
+        bindPattern(
+          getFirstChildByKey(declaration, "id"),
+          declaration,
+          targetScope,
+          true
+        );
+      }
+    } else if (node.t === "ClassDeclaration") {
+      const id = getFirstChildByKey(node, "id");
+      if (id?.n) {
+        scope.bindings.set(id.n, { symbolId: findSymbolId(id.n, node.s ?? id.s ?? 0, node) });
+      }
+    }
+    for (const child of node.c ?? []) walk(child, scope);
+  };
+
+  walk(root, rootScope);
+  const innermostScope = (scope: LexicalScope, offset: number): LexicalScope => {
+    for (const child of scope.children) {
+      if (offset >= child.start && offset <= child.end) return innermostScope(child, offset);
+    }
+    return scope;
+  };
+  return (offset: number, name: string): LexicalBinding | null => {
+    let scope: LexicalScope | null = innermostScope(rootScope, offset);
+    while (scope) {
+      const binding = scope.bindings.get(name);
+      if (binding) return binding;
+      scope = scope.parent;
+    }
+    return null;
+  };
 }
 
 function collectFunctionScopes(root: NormalizedAstNode): LocalFunctionScope[] {
@@ -236,21 +449,49 @@ function collectFunctionScopes(root: NormalizedAstNode): LocalFunctionScope[] {
 export function extractReferencesFromAst(
   doc: NormalizedAstDocument,
   fileId: number,
-  symbolsInFile: Array<Pick<SymbolRecordInput, "name" | "kind" | "startOffset" | "endOffset" | "startLine" | "parentSymbolId">> = []
+  symbolsInFile: Array<Pick<SymbolRecordInput, "symbolId" | "name" | "kind" | "startOffset" | "endOffset" | "startLine" | "parentSymbolId">> = []
 ): ExtractedAstReference[] {
   const refs: ExtractedAstReference[] = [];
-  const topAndCallableSyms = symbolsInFile.filter((s) => s.kind !== "parameter");
   const fnScopes = collectFunctionScopes(doc.root);
+  const resolveLexicalBinding = buildLexicalBindingResolver(doc.root, symbolsInFile);
+  const enclosingCallableKinds = new Set([
+    "function",
+    "method",
+    "constructor",
+    "arrow_function",
+    "component",
+    "hook",
+    "class",
+  ]);
+  const isLocalDataVariable = (s: (typeof symbolsInFile)[number]): boolean => {
+    if (s.kind !== "variable" && s.kind !== "constant") return false;
+    if (s.parentSymbolId !== null && s.parentSymbolId !== undefined) return true;
+    return fnScopes.some((sc) => s.startOffset > sc.start && s.endOffset < sc.end);
+  };
+  const ownerCandidates = symbolsInFile.filter(
+    (s) => s.kind !== "parameter" && !isLocalDataVariable(s)
+  );
 
   const findEnclosingSymbol = (offset: number): { name: string; line: number } | null => {
-    let best: (typeof topAndCallableSyms)[number] | null = null;
-    for (const s of topAndCallableSyms) {
-      if (offset >= s.startOffset && offset <= s.endOffset) {
-        if (!best || s.endOffset - s.startOffset <= best.endOffset - best.startOffset) {
-          best = s;
+    let bestCallable: (typeof ownerCandidates)[number] | null = null;
+    let bestTopLevel: (typeof ownerCandidates)[number] | null = null;
+    for (const s of ownerCandidates) {
+      if (offset < s.startOffset || offset > s.endOffset) continue;
+      if (enclosingCallableKinds.has(s.kind)) {
+        if (
+          !bestCallable ||
+          s.endOffset - s.startOffset <= bestCallable.endOffset - bestCallable.startOffset
+        ) {
+          bestCallable = s;
         }
+      } else if (
+        !bestTopLevel ||
+        s.endOffset - s.startOffset <= bestTopLevel.endOffset - bestTopLevel.startOffset
+      ) {
+        bestTopLevel = s;
       }
     }
+    const best = bestCallable ?? bestTopLevel;
     return best ? { name: best.name, line: best.startLine } : null;
   };
 
@@ -267,8 +508,36 @@ export function extractReferencesFromAst(
     item: Omit<ExtractedAstReference, "shadowedRoot">,
     rootName: string
   ) => {
-    const shadowed = isShadowedByFunctionScope(item.startOffset, rootName);
-    refs.push(shadowed ? { ...item, shadowedRoot: true } : item);
+    const binding = resolveLexicalBinding(item.startOffset, rootName);
+    const shadowed = binding !== null || isShadowedByFunctionScope(item.startOffset, rootName);
+    refs.push({
+      ...item,
+      ...(shadowed ? { shadowedRoot: true } : {}),
+      ...(binding?.symbolId ? { lexicalTargetSymbolId: binding.symbolId } : {}),
+    });
+  };
+
+  const collectStaticMemberExpressions = (root: NormalizedAstNode): NormalizedAstNode[] => {
+    const found: NormalizedAstNode[] = [];
+    const pending = [root];
+    let visited = 0;
+    while (pending.length > 0 && visited < 128) {
+      const current = pending.pop()!;
+      visited++;
+      if (current.t === "MemberExpression" || current.t === "OptionalMemberExpression") {
+        if (extractCalleeParts(current)) found.push(current);
+        continue;
+      }
+      if (current !== root && (current.t === "CallExpression" || current.t === "OptionalCallExpression")) {
+        continue;
+      }
+      const children = current.c ?? [];
+      for (let index = children.length - 1; index >= 0; index--) {
+        const child = children[index];
+        if (child) pending.push(child);
+      }
+    }
+    return found;
   };
 
   const stack: NormalizedAstNode[] = [doc.root];
@@ -349,8 +618,8 @@ export function extractReferencesFromAst(
         }
 
         for (const arg of args) {
-          if (arg.t === "MemberExpression" || arg.t === "OptionalMemberExpression") {
-            const mp = extractCalleeParts(arg);
+          for (const member of collectStaticMemberExpressions(arg)) {
+            const mp = extractCalleeParts(member);
             if (mp) {
               pushRef(
                 {
@@ -361,14 +630,15 @@ export function extractReferencesFromAst(
                   sourceName: mp.sourceName,
                   qualifierName: mp.qualifierName,
                   provenance: "member_ref",
-                  startOffset: arg.s ?? 0,
-                  endOffset: arg.e ?? 0,
-                  line: lineOf(arg),
+                  startOffset: member.s ?? 0,
+                  endOffset: member.e ?? 0,
+                  line: lineOf(member),
                 },
                 mp.qualifierName ? mp.qualifierName.split(".")[0]! : mp.sourceName
               );
             }
-          } else if (arg.t === "Identifier" && arg.n) {
+          }
+          if (arg.t === "Identifier" && arg.n) {
             pushRef(
               {
                 fileId,
@@ -384,34 +654,28 @@ export function extractReferencesFromAst(
               },
               arg.n
             );
-          } else if (arg.t === "ObjectExpression") {
-            for (const prop of getChildrenByKey(arg, "properties")) {
-              if (prop.t === "ObjectProperty") {
-                const val = getFirstChildByKey(prop, "value");
-                if (val && (val.t === "MemberExpression" || val.t === "OptionalMemberExpression")) {
-                  const mp = extractCalleeParts(val);
-                  if (mp) {
-                    pushRef(
-                      {
-                        fileId,
-                        fromSymbolName: enc?.name ?? null,
-                        fromSymbolLine: enc?.line ?? null,
-                        refKind: "references_symbol",
-                        sourceName: mp.sourceName,
-                        qualifierName: mp.qualifierName,
-                        provenance: "member_ref",
-                        startOffset: val.s ?? 0,
-                        endOffset: val.e ?? 0,
-                        line: lineOf(val),
-                      },
-                      mp.qualifierName ? mp.qualifierName.split(".")[0]! : mp.sourceName
-                    );
-                  }
-                }
-              }
-            }
           }
         }
+      }
+    } else if (node.t === "ReturnStatement") {
+      const argument = unwrapTypeWrapper(getFirstChildByKey(node, "argument"));
+      if (argument?.t === "Identifier" && argument.n) {
+        const enc = findEnclosingSymbol(node.s ?? 0);
+        pushRef(
+          {
+            fileId,
+            fromSymbolName: enc?.name ?? null,
+            fromSymbolLine: enc?.line ?? null,
+            refKind: "references_symbol",
+            sourceName: argument.n,
+            qualifierName: null,
+            provenance: "ident_read",
+            startOffset: argument.s ?? node.s ?? 0,
+            endOffset: argument.e ?? node.e ?? 0,
+            line: lineOf(argument),
+          },
+          argument.n
+        );
       }
     } else if (node.t === "JSXOpeningElement") {
       const nameNode = getFirstChildByKey(node, "name");
@@ -564,18 +828,29 @@ type BoundValue =
   | { kind: "symbol"; name: string }
   | { kind: "opaque" };
 
+const RTK_THUNK_LIFECYCLE_MEMBERS = new Set([
+  "pending",
+  "fulfilled",
+  "rejected",
+  "settled",
+]);
+
 interface FileModuleSurface {
   imports: Map<string, { targetFileId: number | null; importedName: string; isExternal: boolean; specifier: string }>;
   locals: Map<string, BoundValue>;
   exports: Map<string, BoundValue>;
   exportAllTargets: number[];
   exportAllSpecs: string[];
+  rtkThunks: Set<string>;
+  closedObjects: Set<string>;
 }
 
 function getPropertyKeyName(prop: NormalizedAstNode): string | null {
-  if (prop.m?.computed) return null;
   const key = getFirstChildByKey(prop, "key");
   if (!key) return null;
+  if (prop.m?.computed) {
+    return key.t === "StringLiteral" && typeof key.n === "string" ? key.n : null;
+  }
   if ((key.t === "Identifier" || key.t === "JSXIdentifier") && typeof key.n === "string") {
     return key.n;
   }
@@ -679,6 +954,39 @@ function buildFileModuleSurface(
   const exports = new Map<string, BoundValue>();
   const exportAllTargets: number[] = [];
   const exportAllSpecs: string[] = [];
+  const rtkThunks = new Set<string>();
+  const closedObjects = new Set<string>();
+
+  const isProvenRtkCreateAsyncThunkCall = (initNode: NormalizedAstNode | null): boolean => {
+    const cur = unwrapTypeWrapper(initNode);
+    if (!cur || (cur.t !== "CallExpression" && cur.t !== "OptionalCallExpression")) return false;
+    const callee = unwrapTypeWrapper(getFirstChildByKey(cur, "callee"));
+    if (!callee) return false;
+    if (callee.t === "Identifier" && callee.n) {
+      const imp = imports.get(callee.n);
+      return Boolean(
+        imp &&
+        imp.isExternal &&
+        imp.specifier === "@reduxjs/toolkit" &&
+        imp.importedName === "createAsyncThunk"
+      );
+    }
+    if (callee.t === "MemberExpression" || callee.t === "OptionalMemberExpression") {
+      if (callee.m?.computed) return false;
+      const obj = unwrapTypeWrapper(getFirstChildByKey(callee, "object"));
+      const prop = getFirstChildByKey(callee, "property");
+      if (obj?.t === "Identifier" && obj.n && prop?.t === "Identifier" && prop.n === "createAsyncThunk") {
+        const imp = imports.get(obj.n);
+        return Boolean(
+          imp &&
+          imp.isExternal &&
+          imp.specifier === "@reduxjs/toolkit" &&
+          (imp.importedName === "*" || imp.importedName === "default")
+        );
+      }
+    }
+    return false;
+  };
 
   if (doc) {
     const body = getFirstChildByKey(doc.root, "program") ?? doc.root;
@@ -693,6 +1001,11 @@ function buildFileModuleSurface(
         const parsedInit = parseExpressionValue(initNode);
 
         if (idNode?.t === "Identifier" && idNode.n) {
+          if (parsedInit.kind === "object") {
+            closedObjects.add(idNode.n);
+          } else if (isProvenRtkCreateAsyncThunkCall(initNode)) {
+            rtkThunks.add(idNode.n);
+          }
           const val: BoundValue =
             parsedInit.kind === "object"
               ? { ...parsedInit, ownSymbolName: idNode.n }
@@ -847,7 +1160,7 @@ function buildFileModuleSurface(
     }
   }
 
-  return { imports, locals, exports, exportAllTargets, exportAllSpecs };
+  return { imports, locals, exports, exportAllTargets, exportAllSpecs, rtkThunks, closedObjects };
 }
 
 export interface ReferenceResolutionIndex {
@@ -1210,6 +1523,28 @@ export function resolveExtractedReferences(
       : [ref.sourceName];
     const rootName = segments[0]!;
 
+    if (ref.lexicalTargetSymbolId && !ref.qualifierName) {
+      const localSymbol = (index.symbolsByFileId.get(ref.fileId) ?? []).find(
+        (symbol) => symbol.symbolId === ref.lexicalTargetSymbolId
+      );
+      if (
+        localSymbol &&
+        !isTypeOnlySymbol(ref.fileId, localSymbol) &&
+        (ref.refKind === "references_symbol" || isImplementationSymbol(ref.fileId, localSymbol))
+      ) {
+        return {
+          ...ref,
+          status: "resolved",
+          targetFileId: ref.fileId,
+          targetSymbolId: localSymbol.symbolId,
+          targetSymbolName: localSymbol.name,
+          targetResolutionKind: classifyTargetKind(ref.fileId, localSymbol, ref.refKind),
+          candidateCount: 1,
+          reason: "resolved_lexical",
+        };
+      }
+    }
+
     if (JS_BUILTINS.has(rootName)) {
       return {
         ...ref,
@@ -1334,6 +1669,89 @@ export function resolveExtractedReferences(
             candidateCount: hits.length,
             reason: "ambiguous_import_target",
           };
+        }
+        // Proven imported base-symbol resolution for object/instance member accesses
+        // (e.g. `smartAxios.get(...)`, `billingClient.get(...)`) and RTK thunk lifecycle
+        // properties (e.g. `myThunk.fulfilled`). Rejects namespace misses, closed static
+        // object literals missing the key, ambiguous barrel targets, and type-only symbols.
+        if (
+          segments.length >= 2 &&
+          matchedImp.importedName !== "*" &&
+          ref.refKind !== "dispatches_thunk" &&
+          ref.refKind !== "renders_component"
+        ) {
+          const rawBaseHits = resolveExportChain(
+            matchedImp.targetFileId,
+            matchedImp.importedName,
+            [],
+            false,
+            0,
+            new Set<string>(),
+            "direct"
+          );
+          const baseHits = dedupHits(rawBaseHits);
+          const uniqBase = new Set(baseHits.map((h) => `${h.fileId}:${h.sym.name}`));
+          if (baseHits.length > 1 && uniqBase.size > 1) {
+            return {
+              ...ref,
+              status: "ambiguous",
+              targetFileId: null,
+              targetSymbolId: null,
+              targetSymbolName: null,
+              targetResolutionKind: "unresolved_or_ambiguous",
+              candidateCount: baseHits.length,
+              reason: "ambiguous_import_target",
+            };
+          }
+          if (baseHits.length >= 1 && uniqBase.size === 1) {
+            const baseHit = baseHits[0]!;
+            if (isTypeOnlySymbol(baseHit.fileId, baseHit.sym)) {
+              return {
+                ...ref,
+                status: "unresolved",
+                targetFileId: null,
+                targetSymbolId: null,
+                targetSymbolName: null,
+                targetResolutionKind: "type_signature",
+                candidateCount: 1,
+                reason: "type_signature_only",
+              };
+            }
+            const baseSurface = getSurface(baseHit.fileId);
+            if (!baseSurface.closedObjects.has(baseHit.sym.name)) {
+              if (
+                segments.length === 2 &&
+                RTK_THUNK_LIFECYCLE_MEMBERS.has(segments[1]!) &&
+                baseSurface.rtkThunks.has(baseHit.sym.name)
+              ) {
+                return {
+                  ...ref,
+                  refKind: "references_symbol",
+                  status: "resolved",
+                  targetFileId: baseHit.fileId,
+                  targetSymbolId: baseHit.sym.symbolId,
+                  targetSymbolName: baseHit.sym.name,
+                  targetResolutionKind: "value_or_component",
+                  candidateCount: 1,
+                  reason: "resolved_rtk_thunk_lifecycle",
+                };
+              }
+              return {
+                ...ref,
+                refKind: "references_symbol",
+                status: "resolved",
+                targetFileId: baseHit.fileId,
+                targetSymbolId: baseHit.sym.symbolId,
+                targetSymbolName: baseHit.sym.name,
+                targetResolutionKind: "value_or_component",
+                candidateCount: 1,
+                reason:
+                  ref.provenance === "call_expr"
+                    ? "resolved_imported_instance_member_call"
+                    : "resolved_imported_instance_member_ref",
+              };
+            }
+          }
         }
       }
       return {
@@ -1533,6 +1951,9 @@ export function scoreReferenceConfidence(
       return 0.95;
     case "resolved_barrel_reexport":
     case "resolved_object_property":
+    case "resolved_rtk_thunk_lifecycle":
+    case "resolved_imported_instance_member_call":
+    case "resolved_imported_instance_member_ref":
       return 0.9;
     case "resolved_namespace_member":
     case "resolved_alias_chain":
@@ -1561,6 +1982,8 @@ export function computeFileExportSurfaceFingerprint(
     exportAllTargets: surface.exportAllTargets.slice().sort((a, b) => a - b),
     exportAllSpecs: surface.exportAllSpecs.slice().sort(),
     exportedSyms,
+    rtkThunks: Array.from(surface.rtkThunks).sort(),
+    closedObjects: Array.from(surface.closedObjects).sort(),
   });
   return createHash("sha256").update(payload).digest("hex");
 }

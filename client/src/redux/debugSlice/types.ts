@@ -3,6 +3,14 @@
 export type ConsoleLevel = "log" | "info" | "warn" | "error";
 export type NetworkTransport = "fetch" | "xhr" | "axios";
 export type NetworkStatus = "pending" | "success" | "error";
+export interface NetworkSourceLocation {
+  projectId: string;
+  relativePath: string;
+  line: number;
+  column: number;
+  functionName?: string;
+  resolution: "source_map" | "metro_symbolication" | "raw_runtime_frame";
+}
 export type ReduxEventType =
   | "redux.action"
   | "redux.state_diff"
@@ -31,6 +39,7 @@ export interface NetworkEvent {
   responseHeaders?: Record<string, string>;
   state: NetworkStatus;
   timestamp: number;
+  sourceLocation?: NetworkSourceLocation;
 }
 
 export interface ReduxActionDescriptor {

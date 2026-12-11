@@ -1,7 +1,7 @@
 import zlib from "node:zlib";
 
-export const AST_NORMALIZATION_VERSION = 1;
-export const AST_FORMAT_ID = "normalized-ast-v1";
+export const AST_NORMALIZATION_VERSION = 2;
+export const AST_FORMAT_ID = "normalized-ast-v2";
 
 export type SupportedParseLanguage = "javascript" | "jsx" | "typescript" | "tsx";
 
@@ -31,6 +31,8 @@ export interface NormalizedAstNode {
   n?: string;
   /** Semantic flags & modifiers needed by downstream symbol/graph stages. */
   m?: Record<string, string | boolean>;
+  /** Bounded semantic primitive fields that cannot be represented as child AST nodes. */
+  v?: Record<string, string | number | boolean | null>;
   /** Ordered child AST nodes preserving parent/child structure. */
   c?: NormalizedAstNode[];
 }
@@ -40,6 +42,10 @@ export interface NormalizedAstDocument {
   astFormat: string;
   parserId: string;
   parserVersion: string;
+  /** Parser configuration that produced this exact AST payload. */
+  parserConfigFingerprint: string;
+  /** SHA-256 of the UTF-8 source bytes used to produce this AST payload. */
+  sourceContentHash: string;
   language: SupportedParseLanguage;
   sourceType: "module" | "script";
   nodeCount: number;
@@ -50,6 +56,8 @@ export interface ParserInput {
   relativePath: string;
   language: SupportedParseLanguage;
   sourceText: string;
+  /** Optional verified source hash supplied by the bounded source reader. */
+  contentHash?: string;
 }
 
 export type ParserOutcome = "completed" | "syntax_error" | "failed";
@@ -72,7 +80,7 @@ export interface ParserAdapter {
   readonly parserVersion: string;
   readonly astNormalizationVersion: number;
   readonly supportedLanguages: readonly SupportedParseLanguage[];
-  getConfigFingerprint(language?: SupportedParseLanguage): string;
+  getConfigFingerprint(language?: SupportedParseLanguage, relativePath?: string): string;
   supports(language: SupportedParseLanguage): boolean;
   parse(input: ParserInput): ParserOutput;
 }
@@ -126,7 +134,64 @@ export function decodeAstDocument(
   } else {
     throw new Error(`Unsupported AST compression mode '${compression}'`);
   }
-  return JSON.parse(rawBuf.toString("utf-8")) as NormalizedAstDocument;
+  const decoded = JSON.parse(rawBuf.toString("utf-8")) as unknown;
+  validateNormalizedAstDocument(decoded);
+  return decoded;
+}
+
+function validateNormalizedAstDocument(value: unknown): asserts value is NormalizedAstDocument {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("Invalid normalized AST document");
+  }
+  const doc = value as Partial<NormalizedAstDocument>;
+  if (doc.schemaVersion !== AST_NORMALIZATION_VERSION || doc.astFormat !== AST_FORMAT_ID) {
+    throw new Error(
+      `Incompatible normalized AST format '${String(doc.astFormat)}' version '${String(doc.schemaVersion)}'`
+    );
+  }
+  if (
+    typeof doc.parserId !== "string" ||
+    !doc.parserId ||
+    typeof doc.parserVersion !== "string" ||
+    !doc.parserVersion ||
+    typeof doc.parserConfigFingerprint !== "string" ||
+    !doc.parserConfigFingerprint ||
+    typeof doc.sourceContentHash !== "string" ||
+    !/^[a-f0-9]{64}$/i.test(doc.sourceContentHash) ||
+    !(["javascript", "jsx", "typescript", "tsx"] as unknown[]).includes(doc.language) ||
+    (doc.sourceType !== "module" && doc.sourceType !== "script") ||
+    !Number.isSafeInteger(doc.nodeCount) ||
+    (doc.nodeCount ?? 0) < 1 ||
+    !doc.root ||
+    typeof doc.root !== "object" ||
+    Array.isArray(doc.root)
+  ) {
+    throw new Error("Invalid normalized AST document metadata");
+  }
+
+  let visited = 0;
+  const stack: unknown[] = [doc.root];
+  while (stack.length > 0) {
+    const raw = stack.pop();
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      throw new Error("Invalid normalized AST node");
+    }
+    const node = raw as Partial<NormalizedAstNode>;
+    if (typeof node.t !== "string" || node.t.length === 0) {
+      throw new Error("Invalid normalized AST node type");
+    }
+    visited += 1;
+    if (visited > doc.nodeCount!) {
+      throw new Error("Normalized AST node count exceeds declared count");
+    }
+    if (node.c !== undefined) {
+      if (!Array.isArray(node.c)) throw new Error("Invalid normalized AST children");
+      for (const child of node.c) stack.push(child);
+    }
+  }
+  if (visited !== doc.nodeCount) {
+    throw new Error("Normalized AST node count mismatch");
+  }
 }
 
 export class ParserAdapterRegistry {

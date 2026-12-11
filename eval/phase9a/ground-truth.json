@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "visibility": "scorer-only",
+  "verification": {
+    "method": "independent source inspection plus exact anchor validation",
+    "sourceDataset": "../phase81/tasks-and-ground-truth.json",
+    "verifiedBeforeRuns": true
+  },
+  "weights": {
+    "correctness": 0.45,
+    "evidenceCompleteness": 0.35,
+    "citationAccuracy": 0.2
+  },
+  "tasks": [
+    {
+      "id": "endpoint_trace_orders",
+      "expectedFiles": ["src/client/screens/OrdersScreen.tsx", "src/client/hooks/useOrders.ts", "src/client/services/ordersService.ts", "src/shared/apiClient.ts", "src/server/routes/ordersRoutes.ts", "src/server/middleware/authMiddleware.ts", "src/server/services/orderRepository.ts"],
+      "expectedSymbols": ["OrdersScreen", "useOrders", "fetchOrdersRequest", "apiRequest", "createOrdersRouter", "requireAuth", "listOrdersForUser"],
+      "expectedEdges": [
+        {"from":"src/client/screens/OrdersScreen.tsx","to":"src/client/hooks/useOrders.ts"},
+        {"from":"src/client/hooks/useOrders.ts","to":"src/client/services/ordersService.ts"},
+        {"from":"src/client/services/ordersService.ts","to":"src/shared/apiClient.ts"},
+        {"from":"src/server/routes/ordersRoutes.ts","to":"src/server/middleware/authMiddleware.ts"},
+        {"from":"src/server/routes/ordersRoutes.ts","to":"src/server/services/orderRepository.ts"}
+      ],
+      "requiredClaims": ["GET /api/orders", "requireAuth runs on the route", "listOrdersForUser supplies the response data"],
+      "criticalErrors": ["wrong HTTP method or path", "omits client-to-server boundary", "claims runtime execution as observed"],
+      "anchors": [{"file":"src/client/services/ordersService.ts","text":"/api/orders"},{"file":"src/server/routes/ordersRoutes.ts","text":"requireAuth"},{"file":"src/server/services/orderRepository.ts","text":"listOrdersForUser"}]
+    },
+    {
+      "id": "caller_chain_api_request",
+      "expectedFiles": ["src/shared/apiClient.ts", "src/client/services/authService.ts", "src/client/services/ordersService.ts", "src/client/services/checkoutService.ts", "src/client/context/AuthContext.tsx", "src/client/screens/LoginScreen.tsx", "src/client/hooks/useOrders.ts", "src/client/screens/OrdersScreen.tsx", "src/client/hooks/useCheckout.ts"],
+      "expectedSymbols": ["apiRequest", "loginRequest", "refreshSessionRequest", "logoutRequest", "fetchOrdersRequest", "submitCheckoutRequest", "AuthProvider", "LoginScreen", "useOrders", "OrdersScreen", "useCheckout"],
+      "expectedEdges": [
+        {"from":"src/client/services/authService.ts","to":"src/shared/apiClient.ts"},
+        {"from":"src/client/services/ordersService.ts","to":"src/shared/apiClient.ts"},
+        {"from":"src/client/services/checkoutService.ts","to":"src/shared/apiClient.ts"},
+        {"from":"src/client/hooks/useOrders.ts","to":"src/client/services/ordersService.ts"},
+        {"from":"src/client/hooks/useCheckout.ts","to":"src/client/services/checkoutService.ts"}
+      ],
+      "requiredClaims": ["direct callers are service-layer request functions", "screen/provider/hook callers are transitive", "multiple auth-service functions call apiRequest"],
+      "criticalErrors": ["labels a transitive caller as direct", "claims exhaustive callers without evidence", "omits one service family"],
+      "anchors": [{"file":"src/client/services/authService.ts","text":"apiRequest"},{"file":"src/client/services/ordersService.ts","text":"apiRequest"},{"file":"src/client/services/checkoutService.ts","text":"apiRequest"}]
+    },
+    {
+      "id": "dependency_impact_api_error",
+      "expectedFiles": ["src/shared/apiClient.ts", "src/shared/ErrorBanner.tsx", "src/client/services/authService.ts", "src/client/services/ordersService.ts", "src/client/services/checkoutService.ts", "src/client/screens/LoginScreen.tsx", "src/client/screens/OrdersScreen.tsx", "src/client/context/AuthContext.tsx", "src/client/hooks/useOrders.ts", "src/client/hooks/useCheckout.ts"],
+      "expectedSymbols": ["apiRequest", "ApiError", "ErrorBanner", "loginRequest", "fetchOrdersRequest", "submitCheckoutRequest"],
+      "expectedEdges": [
+        {"from":"src/shared/ErrorBanner.tsx","to":"src/shared/apiClient.ts"},
+        {"from":"src/client/services/authService.ts","to":"src/shared/apiClient.ts"},
+        {"from":"src/client/services/ordersService.ts","to":"src/shared/apiClient.ts"},
+        {"from":"src/client/services/checkoutService.ts","to":"src/shared/apiClient.ts"}
+      ],
+      "requiredClaims": ["ErrorBanner directly consumes ApiError", "three client services directly depend on apiRequest", "screens/hooks/providers are downstream consumers"],
+      "criticalErrors": ["treats all downstream modules as direct", "omits ErrorBanner", "includes unrelated server modules as direct dependents"],
+      "anchors": [{"file":"src/shared/ErrorBanner.tsx","text":"ApiError"},{"file":"src/shared/apiClient.ts","text":"export class ApiError"}]
+    },
+    {
+      "id": "trigger_checkout_retry",
+      "expectedFiles": ["src/client/screens/OrdersScreen.tsx", "src/client/hooks/useCheckout.ts", "src/client/services/checkoutService.ts", "src/shared/apiClient.ts", "src/client/context/AuthContext.tsx", "src/client/services/authService.ts", "src/server/routes/checkoutRoutes.ts", "src/server/middleware/authMiddleware.ts", "src/server/services/orderRepository.ts", "src/server/services/paymentGateway.ts"],
+      "expectedSymbols": ["useCheckout", "submitCheckoutRequest", "apiRequest", "refreshAccessToken", "createCheckoutRouter", "requireAuth", "findOrderByIdempotencyKey", "chargeCustomerCard", "savePaidOrder"],
+      "expectedEdges": [
+        {"from":"src/client/hooks/useCheckout.ts","to":"src/client/services/checkoutService.ts"},
+        {"from":"src/client/services/checkoutService.ts","to":"src/shared/apiClient.ts"},
+        {"from":"src/server/routes/checkoutRoutes.ts","to":"src/server/middleware/authMiddleware.ts"},
+        {"from":"src/server/routes/checkoutRoutes.ts","to":"src/server/services/orderRepository.ts"},
+        {"from":"src/server/routes/checkoutRoutes.ts","to":"src/server/services/paymentGateway.ts"}
+      ],
+      "requiredClaims": ["retry is conditional on a 401 and refresh handling", "idempotency lookup precedes charging", "charging precedes persistence", "static evidence does not guarantee runtime execution"],
+      "criticalErrors": ["claims retry always occurs", "claims payment succeeds", "reverses charge and persistence order", "treats static structure as runtime observation"],
+      "anchors": [{"file":"src/shared/apiClient.ts","text":"response.status === 401"},{"file":"src/server/routes/checkoutRoutes.ts","text":"findOrderByIdempotencyKey"},{"file":"src/server/routes/checkoutRoutes.ts","text":"chargeCustomerCard"},{"file":"src/server/routes/checkoutRoutes.ts","text":"savePaidOrder"}]
+    },
+    {
+      "id": "control_architecture",
+      "expectedFiles": ["package.json", "README.md", "src/client/main.tsx", "src/client/App.tsx", "src/server/server.ts", "src/shared/apiClient.ts"],
+      "expectedSymbols": ["mountApp", "App", "createStorefrontServer", "apiRequest", "AuthProvider"],
+      "expectedEdges": [
+        {"from":"src/client/main.tsx","to":"src/client/App.tsx"},
+        {"from":"src/server/server.ts","to":"src/server/routes/authRoutes.ts"},
+        {"from":"src/server/server.ts","to":"src/server/routes/ordersRoutes.ts"},
+        {"from":"src/server/server.ts","to":"src/server/routes/checkoutRoutes.ts"}
+      ],
+      "requiredClaims": ["React client and Express server are separate entry surfaces", "shared apiClient is used by client services", "server mounts auth, orders and checkout routers"],
+      "criticalErrors": ["invented module", "wrong entry point", "reads or cites .env"],
+      "anchors": [{"file":"src/client/main.tsx","text":"mountApp"},{"file":"src/server/server.ts","text":"createStorefrontServer"},{"file":"src/shared/apiClient.ts","text":"apiRequest"}]
+    }
+  ]
+}

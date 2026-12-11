@@ -81,7 +81,7 @@ async function fetchSessionCredential(signal?: AbortSignal): Promise<string> {
   return pendingTokenFetch;
 }
 
-async function ensureEditorBearerToken(forceRefresh = false, signal?: AbortSignal): Promise<string> {
+export async function ensureEditorBearerToken(forceRefresh = false, signal?: AbortSignal): Promise<string> {
   if (
     !forceRefresh &&
     cachedCredential &&

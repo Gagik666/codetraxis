@@ -42,6 +42,7 @@ const {
   PROJECT_GRAPH_STAGE_ID,
   KNOWLEDGE_INDEX_STAGE_ID,
 } = require("../server/dist/utils/indexer");
+const { createLiteralIndexStage, LITERAL_INDEX_STAGE_ID } = require("../server/dist/utils/indexer/stages/literalIndexStage");
 const { createIndexingRoutes } = require("../server/dist/routes/indexing.route");
 
 const TEST_CACHE_ROOT = path.resolve("node_modules/.cache/p9-lifecycle-tests");
@@ -265,6 +266,7 @@ async function runUnitTests() {
     FILE_CLASSIFICATION_STAGE_ID,
     SOURCE_PARSING_STAGE_ID,
     SYMBOL_INDEX_STAGE_ID,
+    LITERAL_INDEX_STAGE_ID,
     DEPENDENCY_INDEX_STAGE_ID,
     PROJECT_GRAPH_STAGE_ID,
     KNOWLEDGE_INDEX_STAGE_ID,
@@ -427,6 +429,7 @@ async function runUnitTests() {
           lastError: "Fatal AST failure at /tmp/p9/bad.ts",
         }),
         [SYMBOL_INDEX_STAGE_ID]: mockDiag(SYMBOL_INDEX_STAGE_ID, "blocked"),
+        [LITERAL_INDEX_STAGE_ID]: mockDiag(LITERAL_INDEX_STAGE_ID, "blocked"),
         [DEPENDENCY_INDEX_STAGE_ID]: mockDiag(DEPENDENCY_INDEX_STAGE_ID, "blocked"),
         [PROJECT_GRAPH_STAGE_ID]: mockDiag(PROJECT_GRAPH_STAGE_ID, "blocked"),
       },
@@ -444,7 +447,7 @@ async function runUnitTests() {
   );
   assert.equal(pSnap.overallStatus, "failed");
   assert.equal(pSnap.completedStages, 2);
-  assert.equal(pSnap.totalStages, 7);
+  assert.equal(pSnap.totalStages, 8);
   assert.equal(pSnap.errors.length, 1);
   assert.ok(pSnap.errors[0].message.includes("<project>/bad.ts"));
 
@@ -775,6 +778,7 @@ async function runFailureRetryCancellationMultiProjectAndCloseTests() {
       createFileClassificationStage(),
       createSourceParsingStage(),
       createSymbolIndexStage(),
+      createLiteralIndexStage(),
       createDependencyIndexStage(),
       {
         ...baseGraphStage,
@@ -883,6 +887,7 @@ async function runFailureRetryCancellationMultiProjectAndCloseTests() {
       createFileClassificationStage(),
       createSourceParsingStage(),
       createSymbolIndexStage(),
+      createLiteralIndexStage(),
       createDependencyIndexStage(),
       createProjectGraphStage(),
       {

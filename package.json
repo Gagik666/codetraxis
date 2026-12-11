@@ -30,16 +30,17 @@
     "files": [
         "bin",
         "server/dist",
+        "!server/dist/offline",
+        "!server/dist/offline/**",
         "client/dist",
-        "codetraxisAgent-dist",
-        "codetraxisAgent/ai"
+        "codetraxisAgent-dist"
     ],
     "scripts": {
         "dev": "node scripts/ensure-core.js --dev && concurrently \"npm run dev --prefix client\" \"npm run dev --prefix server\"",
         "build:core": "node scripts/build-core.js",
         "verify:core": "node scripts/verify-core.js",
-        "test:core": "cargo test --manifest-path native/codetraxis-core/Cargo.toml && node native/codetraxis-core/tests/test_binding.js && node scripts/test-native-integration.js && node scripts/test-scanner-parity.js && node scripts/test-watcher-integration.js && node scripts/test-incremental-tree.js && node scripts/test-tree-hardening.js && node scripts/test-storage-core.js && node scripts/test-pipeline-engine.js && node scripts/test-project-discovery.js && node scripts/test-file-classification.js && node scripts/test-source-parsing.js && node scripts/test-symbol-index.js && node scripts/test-dependency-index.js && node scripts/test-project-graph.js && node scripts/test-knowledge-layer.js && node scripts/test-skills.js && node scripts/test-unified-agent-cli.js && node scripts/test-indexing-lifecycle.js && node scripts/test-indexing-ui.mjs && node scripts/test-project-graph-api.js && node scripts/test-project-graph-ui.mjs && node scripts/test-external-editor.js",
-        "test:cli": "node scripts/test-unified-agent-cli.js",
+        "test:core": "cargo test --manifest-path native/codetraxis-core/Cargo.toml && node native/codetraxis-core/tests/test_binding.js && node scripts/test-native-integration.js && node scripts/test-scanner-parity.js && node scripts/test-watcher-integration.js && node scripts/test-incremental-tree.js && node scripts/test-tree-hardening.js && node scripts/test-storage-core.js && node scripts/test-pipeline-engine.js && node scripts/test-project-discovery.js && node scripts/test-file-classification.js && node scripts/test-source-parsing.js && node scripts/test-symbol-index.js && node scripts/test-dependency-index.js && node scripts/test-project-graph.js && node scripts/test-knowledge-layer.js && node scripts/test-skills.js && node scripts/test-agent-integration.js && node scripts/test-indexing-lifecycle.js && node scripts/test-indexing-ui.mjs && node scripts/test-project-graph-api.js && node scripts/test-project-graph-ui.mjs && node scripts/test-external-editor.js",
+        "test:agent-integration": "node scripts/test-agent-integration.js",
         "test:editor": "node scripts/test-external-editor.js",
         "test:graph:api": "node scripts/test-project-graph-api.js",
         "test:graph:ui": "node scripts/test-project-graph-ui.mjs",
@@ -93,6 +94,7 @@
     "dependencies": {
         "@babel/parser": "^7.29.2",
         "@babel/types": "^7.29.0",
+        "@modelcontextprotocol/sdk": "1.32.2",
         "chokidar": "^5.0.0",
         "cors": "^2.8.6",
         "dotenv": "^17.3.1",

@@ -18,6 +18,7 @@ import {
   getClassificationsByFileIds,
   getDependencyConfigState,
   getDependencyCounts,
+  getDirectoryEntryStats,
   getExportsByFileId,
   getFileByPath,
   getFileDependencies,
@@ -35,6 +36,7 @@ import {
   getKnowledgeIndexStats,
   getKnowledgeUnit,
   getKnowledgeUnitsByEntity,
+  getLanguageCounts,
   getParentSymbol,
   getParseResultsByFileIds,
   getReferenceIndexFile,
@@ -47,10 +49,12 @@ import {
   listDependencyCandidatesCursor,
   listExportedSymbols,
   listFilesCursor,
+  listFilesByPrefixCursor,
   listGraphStateCandidatesCursor,
   listHighDegreeNodes,
   listIsolatedFiles,
   listKnowledgeUnitsCursor,
+  listExternalPackagesCursor,
   listParseCandidatesCursor,
   listParseResults,
   listReferenceIndexFiles,
@@ -306,6 +310,16 @@ export class StageStateRepository {
         ),
       listFilesCursor: (options?: FileCursorOptions): Promise<StoredFileRecord[]> =>
         this.limiter.withStorageSlot(() => listFilesCursor(canonicalRoot, options)),
+      listFilesByPrefixCursor: (options) =>
+        this.limiter.withStorageSlot(() => listFilesByPrefixCursor(canonicalRoot, options)),
+      getDirectoryEntryStats: (parentDir) =>
+        this.limiter.withStorageSlot(() => getDirectoryEntryStats(canonicalRoot, parentDir)),
+      getLanguageCounts: () =>
+        this.limiter.withStorageSlot(() => getLanguageCounts(canonicalRoot)),
+      listExternalPackagesCursor: (afterPackageName, limit) =>
+        this.limiter.withStorageSlot(() =>
+          listExternalPackagesCursor(canonicalRoot, afterPackageName, limit)
+        ),
       upsertClassificationsBatch: (
         records: FileClassificationInput[]
       ): Promise<BatchUpsertResult> =>
@@ -499,17 +513,19 @@ export class StageStateRepository {
         ),
       findImportersByCandidatePaths: (
         paths: string[],
-        limit?: number
+        limit?: number,
+        afterImporterFileId?: number
       ): Promise<number[]> =>
         this.limiter.withStorageSlot(() =>
-          findImportersByCandidatePaths(canonicalRoot, paths, limit)
+          findImportersByCandidatePaths(canonicalRoot, paths, limit, afterImporterFileId)
         ),
       findImportersByTargetFileIds: (
         targetFileIds: number[],
-        limit?: number
+        limit?: number,
+        afterImporterFileId?: number
       ): Promise<number[]> =>
         this.limiter.withStorageSlot(() =>
-          findImportersByTargetFileIds(canonicalRoot, targetFileIds, limit)
+          findImportersByTargetFileIds(canonicalRoot, targetFileIds, limit, afterImporterFileId)
         ),
       getGraphNode: (nodeId: string): Promise<GraphNode | null> =>
         this.limiter.withStorageSlot(() => getGraphNode(canonicalRoot, nodeId)),

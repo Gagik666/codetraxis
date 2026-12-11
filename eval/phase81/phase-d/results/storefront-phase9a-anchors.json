@@ -1,0 +1,602 @@
+[
+  {
+    "task": "endpoint_trace_orders",
+    "category": "endpoint_tracing",
+    "view": "contextPack",
+    "budget": 1500,
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 1,
+      "verifiedRangeHits": 1,
+      "verifiedExcerptRecall": 0.3333,
+      "verifiedRangeRecall": 0.3333
+    }
+  },
+  {
+    "task": "endpoint_trace_orders",
+    "category": "endpoint_tracing",
+    "view": "navigation",
+    "budget": 1500,
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    }
+  },
+  {
+    "task": "endpoint_trace_orders",
+    "category": "endpoint_tracing",
+    "view": "contextPack",
+    "budget": 2000,
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 1,
+      "verifiedRangeHits": 1,
+      "verifiedExcerptRecall": 0.3333,
+      "verifiedRangeRecall": 0.3333
+    }
+  },
+  {
+    "task": "endpoint_trace_orders",
+    "category": "endpoint_tracing",
+    "view": "navigation",
+    "budget": 2000,
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    }
+  },
+  {
+    "task": "endpoint_trace_orders",
+    "category": "endpoint_tracing",
+    "view": "contextPack",
+    "budget": 4000,
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 1,
+      "verifiedRangeHits": 1,
+      "verifiedExcerptRecall": 0.3333,
+      "verifiedRangeRecall": 0.3333
+    }
+  },
+  {
+    "task": "endpoint_trace_orders",
+    "category": "endpoint_tracing",
+    "view": "navigation",
+    "budget": 4000,
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    }
+  },
+  {
+    "task": "caller_chain_api_request",
+    "category": "caller_chains",
+    "view": "contextPack",
+    "budget": 1500,
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 3,
+      "verifiedRangeHits": 3,
+      "verifiedExcerptRecall": 1,
+      "verifiedRangeRecall": 1
+    }
+  },
+  {
+    "task": "caller_chain_api_request",
+    "category": "caller_chains",
+    "view": "navigation",
+    "budget": 1500,
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    }
+  },
+  {
+    "task": "caller_chain_api_request",
+    "category": "caller_chains",
+    "view": "contextPack",
+    "budget": 2000,
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 3,
+      "verifiedRangeHits": 3,
+      "verifiedExcerptRecall": 1,
+      "verifiedRangeRecall": 1
+    }
+  },
+  {
+    "task": "caller_chain_api_request",
+    "category": "caller_chains",
+    "view": "navigation",
+    "budget": 2000,
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    }
+  },
+  {
+    "task": "caller_chain_api_request",
+    "category": "caller_chains",
+    "view": "contextPack",
+    "budget": 4000,
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 1,
+      "verifiedRangeHits": 1,
+      "verifiedExcerptRecall": 0.3333,
+      "verifiedRangeRecall": 0.3333
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 3,
+      "verifiedRangeHits": 3,
+      "verifiedExcerptRecall": 1,
+      "verifiedRangeRecall": 1
+    }
+  },
+  {
+    "task": "caller_chain_api_request",
+    "category": "caller_chains",
+    "view": "navigation",
+    "budget": 4000,
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    }
+  },
+  {
+    "task": "dependency_impact_api_error",
+    "category": "dependency_analysis",
+    "view": "contextPack",
+    "budget": 1500,
+    "first": {
+      "total": 2,
+      "verifiedExcerptHits": 1,
+      "verifiedRangeHits": 1,
+      "verifiedExcerptRecall": 0.5,
+      "verifiedRangeRecall": 0.5
+    },
+    "cumulative": {
+      "total": 2,
+      "verifiedExcerptHits": 2,
+      "verifiedRangeHits": 2,
+      "verifiedExcerptRecall": 1,
+      "verifiedRangeRecall": 1
+    }
+  },
+  {
+    "task": "dependency_impact_api_error",
+    "category": "dependency_analysis",
+    "view": "navigation",
+    "budget": 1500,
+    "first": {
+      "total": 2,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 1,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0.5
+    },
+    "cumulative": {
+      "total": 2,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 1,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0.5
+    }
+  },
+  {
+    "task": "dependency_impact_api_error",
+    "category": "dependency_analysis",
+    "view": "contextPack",
+    "budget": 2000,
+    "first": {
+      "total": 2,
+      "verifiedExcerptHits": 1,
+      "verifiedRangeHits": 1,
+      "verifiedExcerptRecall": 0.5,
+      "verifiedRangeRecall": 0.5
+    },
+    "cumulative": {
+      "total": 2,
+      "verifiedExcerptHits": 2,
+      "verifiedRangeHits": 2,
+      "verifiedExcerptRecall": 1,
+      "verifiedRangeRecall": 1
+    }
+  },
+  {
+    "task": "dependency_impact_api_error",
+    "category": "dependency_analysis",
+    "view": "navigation",
+    "budget": 2000,
+    "first": {
+      "total": 2,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 1,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0.5
+    },
+    "cumulative": {
+      "total": 2,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 1,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0.5
+    }
+  },
+  {
+    "task": "dependency_impact_api_error",
+    "category": "dependency_analysis",
+    "view": "contextPack",
+    "budget": 4000,
+    "first": {
+      "total": 2,
+      "verifiedExcerptHits": 1,
+      "verifiedRangeHits": 1,
+      "verifiedExcerptRecall": 0.5,
+      "verifiedRangeRecall": 0.5
+    },
+    "cumulative": {
+      "total": 2,
+      "verifiedExcerptHits": 2,
+      "verifiedRangeHits": 2,
+      "verifiedExcerptRecall": 1,
+      "verifiedRangeRecall": 1
+    }
+  },
+  {
+    "task": "dependency_impact_api_error",
+    "category": "dependency_analysis",
+    "view": "navigation",
+    "budget": 4000,
+    "first": {
+      "total": 2,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 1,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0.5
+    },
+    "cumulative": {
+      "total": 2,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 1,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0.5
+    }
+  },
+  {
+    "task": "trigger_checkout_retry",
+    "category": "trigger_conditions",
+    "view": "contextPack",
+    "budget": 1500,
+    "first": {
+      "total": 4,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 4,
+      "verifiedExcerptHits": 4,
+      "verifiedRangeHits": 4,
+      "verifiedExcerptRecall": 1,
+      "verifiedRangeRecall": 1
+    }
+  },
+  {
+    "task": "trigger_checkout_retry",
+    "category": "trigger_conditions",
+    "view": "navigation",
+    "budget": 1500,
+    "first": {
+      "total": 4,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 4,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    }
+  },
+  {
+    "task": "trigger_checkout_retry",
+    "category": "trigger_conditions",
+    "view": "contextPack",
+    "budget": 2000,
+    "first": {
+      "total": 4,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 4,
+      "verifiedExcerptHits": 4,
+      "verifiedRangeHits": 4,
+      "verifiedExcerptRecall": 1,
+      "verifiedRangeRecall": 1
+    }
+  },
+  {
+    "task": "trigger_checkout_retry",
+    "category": "trigger_conditions",
+    "view": "navigation",
+    "budget": 2000,
+    "first": {
+      "total": 4,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 4,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    }
+  },
+  {
+    "task": "trigger_checkout_retry",
+    "category": "trigger_conditions",
+    "view": "contextPack",
+    "budget": 4000,
+    "first": {
+      "total": 4,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 4,
+      "verifiedExcerptHits": 4,
+      "verifiedRangeHits": 4,
+      "verifiedExcerptRecall": 1,
+      "verifiedRangeRecall": 1
+    }
+  },
+  {
+    "task": "trigger_checkout_retry",
+    "category": "trigger_conditions",
+    "view": "navigation",
+    "budget": 4000,
+    "first": {
+      "total": 4,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 4,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    }
+  },
+  {
+    "task": "control_architecture",
+    "category": "generic_control",
+    "view": "contextPack",
+    "budget": 1500,
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 2,
+      "verifiedRangeHits": 2,
+      "verifiedExcerptRecall": 0.6667,
+      "verifiedRangeRecall": 0.6667
+    }
+  },
+  {
+    "task": "control_architecture",
+    "category": "generic_control",
+    "view": "navigation",
+    "budget": 1500,
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    }
+  },
+  {
+    "task": "control_architecture",
+    "category": "generic_control",
+    "view": "contextPack",
+    "budget": 2000,
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 2,
+      "verifiedRangeHits": 2,
+      "verifiedExcerptRecall": 0.6667,
+      "verifiedRangeRecall": 0.6667
+    }
+  },
+  {
+    "task": "control_architecture",
+    "category": "generic_control",
+    "view": "navigation",
+    "budget": 2000,
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    }
+  },
+  {
+    "task": "control_architecture",
+    "category": "generic_control",
+    "view": "contextPack",
+    "budget": 4000,
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 2,
+      "verifiedRangeHits": 2,
+      "verifiedExcerptRecall": 0.6667,
+      "verifiedRangeRecall": 0.6667
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 2,
+      "verifiedRangeHits": 2,
+      "verifiedExcerptRecall": 0.6667,
+      "verifiedRangeRecall": 0.6667
+    }
+  },
+  {
+    "task": "control_architecture",
+    "category": "generic_control",
+    "view": "navigation",
+    "budget": 4000,
+    "first": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    },
+    "cumulative": {
+      "total": 3,
+      "verifiedExcerptHits": 0,
+      "verifiedRangeHits": 0,
+      "verifiedExcerptRecall": 0,
+      "verifiedRangeRecall": 0
+    }
+  }
+]

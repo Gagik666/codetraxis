@@ -16,8 +16,8 @@ use crate::storage::schema::{
 };
 use crate::storage::types::{
     ProjectStorageInfo, RemoveStorageResult, StorageOpenOptions, SynchronousMode,
-    DEFAULT_BUSY_TIMEOUT_MS, DEFAULT_CACHE_MAX_BYTES, DEFAULT_CACHE_MAX_ENTRIES,
-    DEFAULT_MAX_READERS, MAX_ALLOWED_READERS,
+    DEFAULT_BUSY_TIMEOUT_MS, DEFAULT_CACHE_MAX_BYTES,
+    DEFAULT_CACHE_MAX_ENTRIES, DEFAULT_MAX_READERS, MAX_ALLOWED_READERS,
 };
 
 pub fn now_unix_ms() -> i64 {
@@ -92,11 +92,11 @@ impl ReaderPool {
                     &self.db_path,
                     OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
                 )
-                .map_err(StorageError::from)
-                .and_then(|c| {
-                    configure_reader_connection(&c, self.busy_timeout_ms)?;
-                    Ok(c)
-                });
+                    .map_err(StorageError::from)
+                    .and_then(|c| {
+                        configure_reader_connection(&c, self.busy_timeout_ms)?;
+                        Ok(c)
+                    });
 
                 match open_res {
                     Ok(c) => c,
@@ -146,6 +146,28 @@ impl<'a> ReaderLease<'a> {
             .as_ref()
             .expect("ReaderLease connection must be present before drop")
     }
+
+    /// Begins a short-lived local `DEFERRED` SQLite read transaction on this leased
+    /// connection. The returned `Transaction` rolls back automatically on drop,
+    /// releasing the WAL read mark before the connection returns to the pool.
+    pub fn begin_read_tx(&mut self) -> Result<rusqlite::Transaction<'_>, StorageError> {
+        let conn = self
+            .conn
+            .as_mut()
+            .expect("ReaderLease connection must be present before drop");
+        Ok(conn.transaction_with_behavior(rusqlite::TransactionBehavior::Deferred)?)
+    }
+
+    /// Executes a multi-statement read inside a short-lived local `DEFERRED` SQLite
+    /// read transaction scoped strictly to this single call. The transaction is always
+    /// ended on return before the connection is released back to the pool.
+    pub fn with_read_tx<T>(
+        &mut self,
+        f: impl FnOnce(&rusqlite::Transaction<'_>) -> Result<T, StorageError>,
+    ) -> Result<T, StorageError> {
+        let tx = self.begin_read_tx()?;
+        f(&tx)
+    }
 }
 
 impl Drop for ReaderLease<'_> {
@@ -177,6 +199,16 @@ impl Drop for OpGuard<'_> {
     }
 }
 
+pub struct WriteEpochCommitGuard<'a> {
+    epoch: &'a AtomicU64,
+}
+
+impl Drop for WriteEpochCommitGuard<'_> {
+    fn drop(&mut self) {
+        self.epoch.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
 pub struct ProjectStorageInstance {
     pub project_id: String,
     pub canonical_root: String,
@@ -195,12 +227,33 @@ pub struct ProjectStorageInstance {
     pub cache: Mutex<ProjectFileCache>,
     pub cache_epoch: AtomicU64,
     pub graph_epoch: AtomicU64,
+    pub write_epoch: AtomicU64,
     pub graph_lookup_cache: Mutex<Option<Arc<crate::storage::graph_repository::GraphLookupCache>>>,
     pub active_ops: AtomicU32,
     pub closed: AtomicBool,
 }
 
 impl ProjectStorageInstance {
+    /// Brackets a writer transaction commit with a SeqLock-style odd/even epoch transition.
+    /// Readers observing `epoch_before == epoch_after && epoch_before % 2 == 0` are
+    /// guaranteed that no in-process SQLite writer transaction committed in between.
+    pub fn begin_write_commit(&self) -> WriteEpochCommitGuard<'_> {
+        self.write_epoch.fetch_add(1, Ordering::SeqCst);
+        WriteEpochCommitGuard {
+            epoch: &self.write_epoch,
+        }
+    }
+
+    pub fn commit_write_tx(&self, tx: rusqlite::Transaction<'_>) -> Result<(), StorageError> {
+        let _guard = self.begin_write_commit();
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn current_write_epoch(&self) -> u64 {
+        self.write_epoch.load(Ordering::SeqCst)
+    }
+
     pub fn bump_graph_epoch(&self) {
         self.graph_epoch.fetch_add(1, Ordering::SeqCst);
     }
@@ -393,6 +446,7 @@ pub fn open_project_storage_internal(
         cache: Mutex::new(ProjectFileCache::new(cache_max_entries, cache_max_bytes)),
         cache_epoch: AtomicU64::new(1),
         graph_epoch: AtomicU64::new(1),
+        write_epoch: AtomicU64::new(0),
         graph_lookup_cache: Mutex::new(None),
         active_ops: AtomicU32::new(0),
         closed: AtomicBool::new(false),

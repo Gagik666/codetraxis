@@ -3,6 +3,7 @@ import {
   findGraphPath,
   getFilesRelatedToSymbol,
   getGraphEdges,
+  getGraphEdgesPage,
   getGraphNeighborhood,
   getGraphNode,
   getGraphNodeByEntity,
@@ -13,6 +14,7 @@ import {
   listUnresolvedDependenciesGraph,
   verifyProjectGraph,
   type GraphEdge,
+  type GraphEdgePageResult,
   type GraphEdgeQueryOptions,
   type GraphNeighborhoodOptions,
   type GraphNeighborhoodResult,
@@ -73,6 +75,13 @@ export class ProjectGraphQueryService {
 
   public getEdges(nodeId: string, options?: GraphEdgeQueryOptions): Promise<GraphEdge[]> {
     return getGraphEdges(this.projectRoot, nodeId, options);
+  }
+
+  public getEdgesPage(
+    nodeId: string,
+    options?: GraphEdgeQueryOptions
+  ): Promise<GraphEdgePageResult> {
+    return getGraphEdgesPage(this.projectRoot, nodeId, options);
   }
 
   public getOutgoingEdges(

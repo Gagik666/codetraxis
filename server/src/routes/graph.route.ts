@@ -28,6 +28,11 @@ const ALLOWED_EDGE_TYPES = new Set<GraphEdgeType>([
   "reexports_module",
   "depends_on_package",
   "imports_symbol",
+  "calls_symbol",
+  "references_symbol",
+  "binds_handler",
+  "renders_component",
+  "dispatches_thunk",
   "unresolved_dependency",
 ]);
 

@@ -8,7 +8,7 @@ use napi::{Env, Result as NapiResult, Task};
 use napi_derive::napi;
 
 pub use config::ScanOptions;
-pub use entry::{ScanEntry, ScanNode, ScanResult};
+pub use entry::{ScanEntry, ScanIssue, ScanNode, ScanResult};
 pub use error::ScannerError;
 
 pub struct ScanTask {

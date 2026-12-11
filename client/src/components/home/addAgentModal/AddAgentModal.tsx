@@ -9,6 +9,7 @@ import {
 import {
   agentApi,
   type InstallSkillsResult,
+  type McpStatus,
   type SkillClientStatusInfo,
   type SupportedSkillClient,
 } from "../../../axios/agent/agentApi";
@@ -43,10 +44,15 @@ export const AddAgentModal = ({ onClose, onInstalled, onSkillsChanged }: IAddAge
   const [loadingInfo, setLoadingInfo] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [runtimeInstalled, setRuntimeInstalled] = useState(false);
-  const [installRuntime, setInstallRuntime] = useState(true);
+  const [installRuntime, setInstallRuntime] = useState(false);
   const [clientStatuses, setClientStatuses] = useState<SkillClientStatusInfo[]>([]);
   const [selectedSkills, setSelectedSkills] = useState<SupportedSkillClient[]>(DEFAULT_SELECTED_SKILLS);
   const [localApiActive, setLocalApiActive] = useState<boolean>(false);
+  const [localNavigationEnabled, setLocalNavigationEnabled] = useState(false);
+  const [enableLocalNavigation, setEnableLocalNavigation] = useState(false);
+  const [transport,setTransport] = useState<"mcp" | "rest">("mcp");
+  const [diagnostics,setDiagnostics] = useState(false);
+  const [mcp,setMcp] = useState<McpStatus>();
   const [skillConflictError, setSkillConflictError] = useState<string | null>(null);
   const [skillResult, setSkillResult] = useState<InstallSkillsResult | null>(null);
 
@@ -56,8 +62,11 @@ export const AddAgentModal = ({ onClose, onInstalled, onSkillsChanged }: IAddAge
       .integrations()
       .then((res) => {
         if (!active) return;
+        setMcp(res.mcp);
+        setDiagnostics(Boolean(res.mcp?.diagnostics));
+        if (res.localNavigationEnabled && !res.mcp?.configured) setTransport("rest");
         setRuntimeInstalled(res.runtimeAgent.installed);
-        setInstallRuntime(!res.runtimeAgent.installed);
+        setLocalNavigationEnabled(res.localNavigationEnabled);
         setClientStatuses(res.skills.clients);
         setLocalApiActive(res.skills.runtime.reachable || res.skills.runtime.active);
 
@@ -125,7 +134,10 @@ export const AddAgentModal = ({ onClose, onInstalled, onSkillsChanged }: IAddAge
     // 2. CodeTraxis AI Agent Skills (independent step)
     if (selectedSkills.length > 0) {
       try {
-        const skRes = await agentApi.installSkills(selectedSkills, forceSkillOverwrite);
+        const skRes = await agentApi.installSkills(selectedSkills, forceSkillOverwrite, enableLocalNavigation,
+          selectedSkills.includes("antigravity") ? transport : undefined, diagnostics);
+        if (skRes.mcp) setMcp(skRes.mcp);
+        if (skRes.success) setLocalNavigationEnabled(Boolean(skRes.localNavigationEnabled));
         if (!skRes.success) {
           if (skRes.requiresConfirmation) {
             setSkillConflictError(
@@ -244,6 +256,54 @@ export const AddAgentModal = ({ onClose, onInstalled, onSkillsChanged }: IAddAge
                     : "Local API Standby"}
               </span>
             </div>
+            <div className={styles.note}>
+              {localNavigationEnabled ? "Local navigation is enabled for this project. " : ""}
+              REST terminal calls require host permission to reach localhost.
+            </div>
+            {localNavigationEnabled ? (
+              <button type="button" disabled={loading} onClick={async () => {
+                setLoading(true);
+                setError(null);
+                try {
+                  await agentApi.disconnectLocalNavigation();
+                  setLocalNavigationEnabled(false);
+                  setEnableLocalNavigation(false);
+                } catch (error) {
+                  setError(error instanceof Error ? error.message : "Could not revoke local navigation.");
+                } finally {
+                  setLoading(false);
+                }
+              }}>Revoke local navigation</button>
+            ) : (
+              <label className={styles.note}>
+                <input type="checkbox" checked={enableLocalNavigation} onChange={event => setEnableLocalNavigation(event.target.checked)} />
+                Enable tokenless read-only navigation. Other local processes that can reach this endpoint can query this project.
+              </label>
+            )}
+            {selectedSkills.includes("antigravity") && <>
+              <label className={styles.note}>Antigravity connection
+                <select value={transport} onChange={e=>setTransport(e.target.value as "mcp" | "rest")}>
+                  <option value="mcp">Native MCP (stdio)</option>
+                  <option value="rest">REST fallback only</option>
+                </select>
+              </label>
+              <label className={styles.note}><input type="checkbox" checked={diagnostics}
+                onChange={e=>setDiagnostics(e.target.checked)}/> Record local navigation diagnostics</label>
+              <div className={styles.note} role="status">
+                {mcp?.state === "verified" ? "MCP verified by a tool call at " + mcp.lastCall :
+                 mcp?.state === "conflict" ? "MCP configuration conflict. Existing entry preserved." :
+                 mcp?.state === "reconnect" ? "MCP configured. Reconnect to authorize this server instance." :
+                 mcp?.configured ? (mcp.probeVerified === false ? "MCP configured; connection check failed." :
+                  mcp.probeVerified ? "MCP configured. Local check passed. Reload MCP in Antigravity and invoke codetraxis_status." :
+                  "MCP configured. Awaiting connection check.") :
+                 "MCP unavailable."}
+                {localNavigationEnabled && " Read-only REST fallback active."}
+              </div>
+              <button type="button" disabled={loading} onClick={async () => {
+                try { setMcp((await agentApi.integrations()).mcp); }
+                catch { setError("Unable to refresh the connection status."); }
+              }}>Refresh connection status</button>
+            </>}
             <div className={styles.skillGrid}>
               {displayClients.map((info) => (
                 <label key={info.client} className={styles.skillRow}>
@@ -294,12 +354,9 @@ export const AddAgentModal = ({ onClose, onInstalled, onSkillsChanged }: IAddAge
             <strong>Installed CodeTraxis Skill cleanly:</strong>
             {skillResult.installed.map((item) => (
               <div key={item.client}>
-                • <strong>{CLIENT_LABELS[item.client]}</strong>: {item.verification?.discoverable ? "Verified" : "Installed"} ({item.writtenFiles.length} files)
+                • <strong>{CLIENT_LABELS[item.client]}</strong>: {item.verification?.discoverable ? "Skill files verified" : "Installed"} ({item.writtenFiles.length} files)
               </div>
             ))}
-            <div>
-              • Local API: {skillResult.runtimeApi?.reachable ? "Reachable" : "Configured"}
-            </div>
           </div>
         )}
 

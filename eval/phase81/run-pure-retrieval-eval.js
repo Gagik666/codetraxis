@@ -4,7 +4,7 @@
 
 /**
  * Pure-Retrieval Evaluation Runner (No LLM) + Dual Ripgrep Baselines.
- * Evaluates CodeTraxis unified CLI modes against dev/holdout splits and compares
+ * Evaluates authenticated CodeTraxis REST requests against dev/holdout splits and compares
  * against two ripgrep baselines:
  *   1. task_wording_rg        — regex derived strictly from task.prompt wording (no ground-truth names)
  *   2. oracle_rg_upper_bound  — curated ground-truth regex per task (explicit upper bound)
@@ -82,32 +82,17 @@ function buildTaskWordingRegex(prompt) {
   return unique.map(escapeRegexLiteral).join("|");
 }
 
-function runCliJson(cliPath, cwd, cliArgs, extraFlags = []) {
+async function requestEvidence(base, token, route, body) {
   const t0 = performance.now();
-  const res = spawnSync(process.execPath, [cliPath, ...cliArgs, ...extraFlags], {
-    cwd,
-    encoding: "utf8",
-    timeout: 20_000,
-    maxBuffer: 8 * 1024 * 1024,
+  const res = await fetch(base + route, {
+    method: "POST", redirect: "error", signal: AbortSignal.timeout(20_000),
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
   });
-  const latencyMs = Number((performance.now() - t0).toFixed(2));
-  const stdout = res.stdout || "";
-  const bytes = Buffer.byteLength(stdout, "utf8");
-  let parsed = null;
-  try {
-    parsed = JSON.parse(stdout);
-  } catch {
-    parsed = null;
-  }
-  return {
-    ok: res.status === 0 && Boolean(parsed?.success),
-    status: res.status,
-    latencyMs,
-    bytes,
-    tokens: approxTokensFromBytes(bytes),
-    parsed,
-    stderr: (res.stderr || "").trim(),
-  };
+  const raw = await res.text();
+  const bytes = Buffer.byteLength(raw);
+  return { ok: res.ok, status: res.status, bytes, tokens: approxTokensFromBytes(bytes),
+    latencyMs: Number((performance.now() - t0).toFixed(2)), parsed: JSON.parse(raw) };
 }
 
 function detectRipgrepBinary() {
@@ -307,15 +292,22 @@ function summarizeSplit(taskRows) {
   };
 }
 
-function main() {
+async function main() {
   const args = parseArgs(process.argv.slice(2));
   const specPath = path.resolve(
     args.spec || path.join(__dirname, "halper-tasks-and-ground-truth.json")
   );
   const spec = JSON.parse(fs.readFileSync(specPath, "utf8"));
   const projectRoot = path.resolve(args["project-root"] || spec.targetWorkspace);
-  const projectIdArg = args["project-id"] ? ["--project-id", args["project-id"]] : [];
-  const cliPath = path.resolve(__dirname, "../../codetraxisAgent/ai/cli/codetraxis.mjs");
+  const projectId = args["project-id"] || process.env.CODETRAXIS_PROJECT_ID;
+  const token = process.env.CODETRAXIS_LOCAL_API_TOKEN;
+  const url = new URL(process.env.CODETRAXIS_LOCAL_API_URL || "http://127.0.0.1:3333");
+  if (!projectId || !token || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) ||
+      !["http:", "https:"].includes(url.protocol) || url.username || url.password) {
+    throw new Error("Provide a project ID, a privately injected bearer credential, and a loopback API URL.");
+  }
+  const base = url.pathname === "/" ? url.origin + "/api/skills/v1" : url.origin + url.pathname.replace(/\/$/, "");
+  const request = (route, body) => requestEvidence(base, token, route, { projectId, ...body });
   const rgInfo = detectRipgrepBinary();
 
   if (!fs.existsSync(projectRoot)) {
@@ -325,23 +317,18 @@ function main() {
 
   const perTask = [];
   for (const task of spec.tasks) {
-    // Mode 1: CodeTraxis `context build --compact`
-    const ctxRun = runCliJson(
-      cliPath,
-      projectRoot,
-      ["context", "build", "--task", task.prompt, "--compact"],
-      projectIdArg
-    );
-    const ctxData = ctxRun.parsed?.data?.context || {};
-    const ctxMeta = ctxRun.parsed?.data?.metadata || {};
+    // Mode 1: CodeTraxis ContextPack
+    const ctxRun = await request("/context", { query: task.prompt, maxTokens: 2000 });
+    const ctxData = ctxRun.parsed?.contextPack || {};
+    const ctxMeta = ctxRun.parsed?.contextPack || {};
     const ctxRelFiles = (ctxData.relevantFiles || []).map((f) => f.relativePath).filter(Boolean);
-    const ctxSymNames = (ctxData.relevantSymbols || []).map((s) => s.name).filter(Boolean);
+    const ctxSymNames = (ctxData.units || []).filter((u) => u.entityType === "symbol").map((s) => s.title).filter(Boolean);
     const ctxExcerptFiles = (ctxData.excerpts || []).map((e) => e.relativePath).filter(Boolean);
     const ctxRelevantOnlyScore = scoreSets(ctxRelFiles, task.expectedFiles);
     const ctxWithSymbolsFiles = Array.from(
       new Set([
         ...ctxRelFiles,
-        ...(ctxData.relevantSymbols || []).map((s) => s.relativePath).filter(Boolean),
+        ...(ctxData.units || []).filter((u) => u.entityType === "symbol").map((s) => s.relativePath).filter(Boolean),
         ...ctxExcerptFiles,
       ])
     );
@@ -359,7 +346,7 @@ function main() {
         ctxSymNames.length +
         (ctxData.graphRelationships || []).length +
         (ctxData.excerpts || []).length,
-      contextEstimatedTokens: ctxMeta.estimatedTokens ?? ctxRun.tokens,
+      contextEstimatedTokens: ctxMeta.estimatedTokenCount ?? ctxRun.tokens,
       tokens: ctxRun.tokens,
       latencyMs: ctxRun.latencyMs,
     };
@@ -374,15 +361,10 @@ function main() {
     let graphCallerRecall = null;
 
     if (task.knowledgeQuery) {
-      const kRun = runCliJson(
-        cliPath,
-        projectRoot,
-        ["knowledge", "search", task.knowledgeQuery, "--compact"],
-        projectIdArg
-      );
+      const kRun = await request("/search", { query: task.knowledgeQuery, limit: 12 });
       multiTokens += kRun.tokens;
       multiLatency += kRun.latencyMs;
-      const items = kRun.parsed?.data?.items || [];
+      const items = kRun.parsed?.candidates || [];
       multiItems += items.length;
       for (const it of items) {
         if (it.relativePath) multiFiles.add(it.relativePath);
@@ -391,15 +373,10 @@ function main() {
     }
 
     if (task.symbolQuery) {
-      const sRun = runCliJson(
-        cliPath,
-        projectRoot,
-        ["symbols", "find", task.symbolQuery, "--compact"],
-        projectIdArg
-      );
+      const sRun = await request("/symbols/find", { query: task.symbolQuery, limit: 15 });
       multiTokens += sRun.tokens;
       multiLatency += sRun.latencyMs;
-      const matches = sRun.parsed?.data?.matches || [];
+      const matches = sRun.parsed?.matches || [];
       multiItems += matches.length;
       for (const m of matches) {
         if (m.relativePath) multiFiles.add(m.relativePath);
@@ -408,16 +385,11 @@ function main() {
     }
 
     if (task.graphTargetSymbol) {
-      const gRun = runCliJson(
-        cliPath,
-        projectRoot,
-        ["graph", "dependents", "--symbol", task.graphTargetSymbol, "--compact"],
-        projectIdArg
-      );
+      const gRun = await request("/graph/neighbors", { symbol: task.graphTargetSymbol, direction: "incoming", limit: 25 });
       multiTokens += gRun.tokens;
       multiLatency += gRun.latencyMs;
-      const nodes = gRun.parsed?.data?.nodes || [];
-      const rootNodeId = gRun.parsed?.data?.rootNodeId;
+      const nodes = gRun.parsed?.nodes || [];
+      const rootNodeId = gRun.parsed?.rootNodeId;
       multiItems += nodes.length;
       const depFiles = nodes
         .filter((n) => n.nodeType === "file" && n.nodeId !== rootNodeId && n.relativePath)
@@ -523,26 +495,11 @@ function main() {
       const task = spec.tasks.find((s) => s.id === row.taskId);
       const anchorPath = task.expectedFiles[0];
       const anchorSymbol = task.expectedSymbols[0];
-      const focusRun = runCliJson(
-        cliPath,
-        projectRoot,
-        [
-          "context",
-          "build",
-          "--task",
-          task.prompt,
-          "--focus-paths",
-          anchorPath,
-          "--focus-symbols",
-          anchorSymbol,
-          "--compact",
-        ],
-        projectIdArg
-      );
-      const fData = focusRun.parsed?.data?.context || {};
-      const fMeta = focusRun.parsed?.data?.metadata || {};
+      const focusRun = await request("/context", { query: task.prompt, focusPaths: [anchorPath], focusSymbols: [anchorSymbol], maxTokens: 2000 });
+      const fData = focusRun.parsed?.contextPack || {};
+      const fMeta = focusRun.parsed?.contextPack || {};
       const fRelFiles = (fData.relevantFiles || []).map((f) => f.relativePath).filter(Boolean);
-      const fSymNames = (fData.relevantSymbols || []).map((s) => s.name).filter(Boolean);
+      const fSymNames = (fData.units || []).filter((u) => u.entityType === "symbol").map((s) => s.title).filter(Boolean);
       focusRows.push({
         taskId: task.id,
         anchorPath,
@@ -559,7 +516,7 @@ function main() {
             fSymNames.length +
             (fData.graphRelationships || []).length +
             (fData.excerpts || []).length,
-          contextEstimatedTokens: fMeta.estimatedTokens ?? focusRun.tokens,
+          contextEstimatedTokens: fMeta.estimatedTokenCount ?? focusRun.tokens,
           tokens: focusRun.tokens,
           latencyMs: focusRun.latencyMs,
         },
@@ -609,4 +566,4 @@ function main() {
   process.stdout.write(JSON.stringify(report.summary, null, 2) + "\n");
 }
 
-main();
+main().catch(error => { console.error(error.message); process.exitCode = 1; });

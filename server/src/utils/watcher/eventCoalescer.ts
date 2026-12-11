@@ -15,10 +15,12 @@ export type CoalescedKind =
   | "unlink"
   | "unlinkDir"
   | "rename"
+  | "rescan"
   | "cancelled";
 
 export interface PathState {
   path: string;
+  oldPath?: string;
   originalKind: string;
   currentKind: CoalescedKind;
   isDir: boolean;
@@ -38,6 +40,7 @@ export interface CoalesceResult {
 export interface CoalescedEventItem {
   kind: string;
   path: string;
+  oldPath?: string;
   isDir: boolean;
 }
 
@@ -54,7 +57,10 @@ export interface CoalescerMetrics {
   coalescedCount: number;
   batchesFlushed: number;
   activeEntriesCount: number;
+  overflowRecoveries: number;
 }
+
+const MAX_ACCUMULATED_PATHS = 10_000;
 
 export class EventCoalescer {
   private accumulator = new Map<string, PathState>();
@@ -62,6 +68,7 @@ export class EventCoalescer {
   private rawEventsReceived = 0;
   private coalescedCount = 0;
   private batchesFlushed = 0;
+  private overflowRecoveries = 0;
 
   /**
    * Records an incoming event and updates the accumulated state for the path.
@@ -69,7 +76,8 @@ export class EventCoalescer {
   public recordEvent(
     kind: string,
     filePath: string,
-    isDir: boolean = false
+    isDir: boolean = false,
+    oldPath?: string
   ): CoalesceResult {
     this.rawEventsReceived++;
 
@@ -79,7 +87,17 @@ export class EventCoalescer {
         path: filePath,
         kind: "rescan",
         isCoalesced: false,
-        currentKind: "rescan" as any,
+        currentKind: "rescan",
+        totalForPath: 1,
+      };
+    }
+
+    if (this.rescanPending) {
+      return {
+        path: filePath,
+        kind,
+        isCoalesced: true,
+        currentKind: "rescan",
         totalForPath: 1,
       };
     }
@@ -88,8 +106,21 @@ export class EventCoalescer {
     const existing = this.accumulator.get(filePath);
 
     if (!existing) {
+      if (this.accumulator.size >= MAX_ACCUMULATED_PATHS) {
+        this.accumulator.clear();
+        this.rescanPending = true;
+        this.overflowRecoveries++;
+        return {
+          path: filePath,
+          kind,
+          isCoalesced: true,
+          currentKind: "rescan",
+          totalForPath: 1,
+        };
+      }
       const state: PathState = {
         path: filePath,
+        oldPath,
         originalKind: kind,
         currentKind: kind as CoalescedKind,
         isDir,
@@ -110,6 +141,7 @@ export class EventCoalescer {
 
     // Coalesce into existing state
     existing.eventCount++;
+    if (oldPath) existing.oldPath = oldPath;
     existing.lastSeenAt = now;
     this.coalescedCount++;
 
@@ -209,6 +241,7 @@ export class EventCoalescer {
         events.push({
           kind: state.currentKind,
           path: filePath,
+          ...(state.oldPath ? { oldPath: state.oldPath } : {}),
           isDir: state.isDir,
         });
       }
@@ -234,6 +267,9 @@ export class EventCoalescer {
 
         case "cancelled":
           // Ephemeral temporary files: if there was file activity, tree refresh may still be safe
+          treeChanged = true;
+          break;
+        case "rescan":
           treeChanged = true;
           break;
       }
@@ -268,6 +304,7 @@ export class EventCoalescer {
       coalescedCount: this.coalescedCount,
       batchesFlushed: this.batchesFlushed,
       activeEntriesCount: this.accumulator.size,
+      overflowRecoveries: this.overflowRecoveries,
     };
   }
 }

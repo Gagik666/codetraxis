@@ -163,7 +163,7 @@ async function runSuite() {
       cacheMaxBytes: 512 * 1024,
     });
     assert.equal(infoA.reopened, false);
-    assert.equal(infoA.schemaVersion, 10);
+    assert.equal(infoA.schemaVersion, 12);
     assert.equal(infoA.fts5Available, true);
     assert.equal(infoA.synchronousMode, "normal");
     assert.equal(path.dirname(path.dirname(path.dirname(infoA.dbPath))), dataDir);

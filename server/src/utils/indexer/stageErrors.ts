@@ -7,6 +7,7 @@ export type IndexerErrorCode =
   | "QUEUE_CAPACITY_EXCEEDED"
   | "RESOURCE_BUDGET_EXCEEDED"
   | "STAGE_CANCELLED"
+  | "INCOMPLETE_INPUT"
   | "STALE_REVISION"
   | "PIPELINE_SHUTTING_DOWN"
   | "PROJECT_NOT_INITIALIZED";
@@ -91,5 +92,12 @@ export class StageCancelledError extends IndexerError {
         : `Stage '${stageId}' cancelled`
     );
     this.name = "StageCancelledError";
+  }
+}
+
+export class IncompleteInputError extends IndexerError {
+  constructor(stageId: string, message: string) {
+    super("INCOMPLETE_INPUT", `Stage '${stageId}' has incomplete input: ${message}`);
+    this.name = "IncompleteInputError";
   }
 }

@@ -11,6 +11,7 @@
   "dependencies": {
     "@babel/parser": "^7.29.2",
     "@babel/types": "^7.29.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "chokidar": "^5.0.0",
     "cors": "^2.8.6",
     "dotenv": "^17.3.1",

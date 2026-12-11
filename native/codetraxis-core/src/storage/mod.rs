@@ -7,6 +7,7 @@ pub mod errors;
 pub mod file_repository;
 pub mod graph_repository;
 pub mod knowledge_repository;
+pub mod literal_repository;
 pub mod migrations;
 pub mod parse_repository;
 pub mod paths;
@@ -25,24 +26,27 @@ pub use types::{
     AstArtifactInput, BatchDeleteResult, BatchUpsertResult, CheckpointResult,
     ClassificationQueryOptions, DependencyCandidateCursorOptions, DependencyCandidateRecord,
     DependencyConfigStateRecord, DependencyCounts, DependencyQueryOptions, DependencyRecordInput,
-    ExportedSymbolQueryOptions, FileClassificationInput, FileCursorOptions,
-    FileDependencyBundleInput, FileQueryOptions, FileSymbolBundleInput, FileUpsertInput,
-    FilesBatchLookupResult, GraphEdge, GraphEdgeQueryOptions, GraphNeighborhoodOptions,
+    DirectoryEntryStats, ExportedSymbolQueryOptions, FileClassificationInput, FileCursorOptions,
+    FileDependencyBundleInput, FileLiteralBundleInput, FilePrefixCursorOptions, FileQueryOptions,
+    FileReferenceBundleInput, FileSymbolBundleInput, FileUpsertInput, FilesBatchLookupResult,
+    GraphEdge, GraphEdgePageResult, GraphEdgeQueryOptions, GraphNeighborhoodOptions,
     GraphNeighborhoodResult, GraphNode, GraphNodeDegreeRecord, GraphPathOptions, GraphPathResult,
     GraphQueryFilterOptions, GraphRelatedFileRecord, GraphStatsResult, GraphSyncBatchResult,
     GraphUnresolvedDependencyRecord, GraphVerificationResult, KnowledgeIndexStats,
-    KnowledgeSearchHit, KnowledgeSearchOptions, KnowledgeUnitInput, KnowledgeUnitTypeCount,
-    ModuleExportInput, ModuleImportInput, OwnedParseResultInput, OwnedStoredAstArtifactRecord,
-    ParseCandidateCursorOptions, ParseCandidateRecord, ParseResultInput, ParseResultQueryOptions,
-    ProjectStorageInfo, RemoveStorageResult, StageStateInput, StageStateRecord, StorageOpenOptions,
-    StorageStats, StorageVerificationResult, StoredAstArtifactRecord, StoredClassificationRecord,
-    StoredDependencyRecord, StoredFileRecord, StoredKnowledgeUnitRecord, StoredModuleExportRecord,
-    StoredModuleImportRecord, StoredParseResultRecord, StoredSymbolRecord,
-    SymbolCandidateCursorOptions, SymbolCandidateRecord, SymbolKindQueryOptions,
-    SymbolNameFrequencyRecord, SymbolPageOptions, SymbolRecordInput, SymbolSearchOptions,
-    FileReferenceBundleInput, ReferenceBatchReplaceResult, ReferenceDeleteResult,
-    ReferenceIndexFileRecord, ReferenceQueryOptions, StoredSymbolReferenceRecord,
-    SymbolReferenceInput,
+    KnowledgeSearchHit, KnowledgeSearchOptions, KnowledgeSearchPage, KnowledgeUnitInput,
+    KnowledgeUnitTypeCount, LanguageCount, LiteralIndexFileRecord, LiteralReplaceResult,
+    LiteralSearchOptions, LiteralSearchPage, ModuleExportInput, ModuleImportInput,
+    OwnedParseResultInput, OwnedStoredAstArtifactRecord, ParseCandidateCursorOptions,
+    ParseCandidateRecord, ParseResultInput, ParseResultQueryOptions, ProjectStorageInfo,
+    ReferenceBatchReplaceResult, ReferenceDeleteResult, ReferenceIndexFileRecord,
+    ReferenceQueryOptions, RemoveStorageResult, StageStateInput, StageStateRecord,
+    StorageOpenOptions, StorageStats, StorageVerificationResult, StoredAstArtifactRecord,
+    StoredClassificationRecord, StoredDependencyRecord, StoredFileRecord,
+    StoredKnowledgeUnitRecord, StoredModuleExportRecord, StoredModuleImportRecord,
+    StoredParseResultRecord, StoredSourceLiteralRecord, StoredSymbolRecord,
+    StoredSymbolReferenceRecord, SymbolCandidateCursorOptions, SymbolCandidateRecord,
+    SymbolKindQueryOptions, SymbolNameFrequencyRecord, SymbolPageOptions, SymbolRecordInput,
+    SymbolReferenceInput, SymbolSearchOptions,
 };
 
 use reference_repository::{
@@ -56,25 +60,33 @@ use knowledge_repository::{
     delete_knowledge_units_by_ids_internal, get_knowledge_index_stats_internal,
     get_knowledge_unit_internal, get_knowledge_units_by_entity_internal,
     list_knowledge_units_cursor_internal, prune_stale_knowledge_units_internal,
-    search_knowledge_units_internal, upsert_knowledge_units_batch_internal,
+    search_knowledge_units_internal, search_knowledge_units_page_internal,
+    upsert_knowledge_units_batch_internal,
+};
+use literal_repository::{
+    delete_literals_by_file_ids_internal, list_literal_index_files_internal,
+    replace_file_literals_batch_internal, search_literals_page_internal,
 };
 
 use graph_repository::{
     find_graph_path_internal, get_files_related_to_symbol_internal, get_graph_edges_internal,
-    get_graph_neighborhood_internal, get_graph_node_by_entity_internal, get_graph_node_internal,
-    get_graph_stats_internal, get_symbols_in_file_internal,
-    list_graph_state_candidates_cursor_internal, list_high_degree_nodes_internal,
-    list_isolated_files_internal, list_unresolved_dependencies_graph_internal,
-    sync_graph_file_states_batch_internal, verify_project_graph_internal,
+    get_graph_edges_page_internal, get_graph_neighborhood_internal,
+    get_graph_node_by_entity_internal, get_graph_node_internal, get_graph_stats_internal,
+    get_symbols_in_file_internal, list_graph_state_candidates_cursor_internal,
+    list_high_degree_nodes_internal, list_isolated_files_internal,
+    list_unresolved_dependencies_graph_internal, sync_graph_file_states_batch_internal,
+    verify_project_graph_internal,
 };
 
 use classification_repository::{
     delete_classifications_by_file_ids_internal, get_classifications_by_file_ids_internal,
-    list_classifications_internal, upsert_classifications_batch_internal,
+    get_language_counts_internal, list_classifications_internal,
+    upsert_classifications_batch_internal,
 };
 use connection_manager::{
     close_all_project_storages_internal, close_project_storage_internal, get_open_instance,
-    open_project_storage_internal, remove_project_storage_internal,
+    open_project_storage_internal,
+    remove_project_storage_internal,
 };
 use database::{
     checkpoint_project_storage_internal, get_storage_stats_internal,
@@ -85,13 +97,15 @@ use dependency_repository::{
     find_importers_by_target_file_ids_internal, get_dependency_config_state_internal,
     get_dependency_counts_internal, get_file_dependencies_internal, get_file_dependents_internal,
     list_dependencies_by_status_internal, list_dependency_candidates_cursor_internal,
-    replace_file_dependencies_batch_internal, save_dependency_config_state_internal,
+    list_external_packages_cursor_internal, replace_file_dependencies_batch_internal,
+    save_dependency_config_state_internal,
 };
 use file_repository::{
-    delete_files_batch_internal, delete_files_by_prefix_internal, get_file_by_path_internal,
-    get_files_by_directory_internal, get_files_by_extension_internal, get_files_by_paths_internal,
-    list_files_cursor_internal, prune_files_before_revision_internal, rename_stored_file_internal,
-    upsert_files_batch_internal,
+    delete_files_batch_internal, delete_files_by_prefix_internal,
+    get_directory_entry_stats_internal, get_file_by_path_internal, get_files_by_directory_internal,
+    get_files_by_extension_internal, get_files_by_paths_internal,
+    list_files_by_prefix_cursor_internal, list_files_cursor_internal,
+    prune_files_before_revision_internal, rename_stored_file_internal, upsert_files_batch_internal,
 };
 use parse_repository::{
     delete_parse_results_by_file_ids_internal, get_ast_artifact_by_file_id_internal,
@@ -141,6 +155,7 @@ pub fn open_project_storage(
         options,
     })
 }
+
 
 pub struct CloseProjectStorageTask {
     project_root: String,
@@ -551,6 +566,61 @@ pub fn list_files_cursor(
     })
 }
 
+pub struct ListFilesByPrefixCursorTask {
+    project_root: String,
+    options: Option<FilePrefixCursorOptions>,
+}
+
+impl Task for ListFilesByPrefixCursorTask {
+    type Output = Vec<StoredFileRecord>;
+    type JsValue = Vec<StoredFileRecord>;
+    fn compute(&mut self) -> NapiResult<Self::Output> {
+        let inst = get_open_instance(&self.project_root)?;
+        list_files_by_prefix_cursor_internal(&inst, self.options.take().unwrap_or_default())
+            .map_err(Into::into)
+    }
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> NapiResult<Self::JsValue> {
+        Ok(output)
+    }
+}
+
+#[napi]
+pub fn list_files_by_prefix_cursor(
+    project_root: String,
+    options: FilePrefixCursorOptions,
+) -> AsyncTask<ListFilesByPrefixCursorTask> {
+    AsyncTask::new(ListFilesByPrefixCursorTask {
+        project_root,
+        options: Some(options),
+    })
+}
+
+pub struct GetDirectoryEntryStatsTask {
+    project_root: String,
+    parent_dir: String,
+}
+impl Task for GetDirectoryEntryStatsTask {
+    type Output = DirectoryEntryStats;
+    type JsValue = DirectoryEntryStats;
+    fn compute(&mut self) -> NapiResult<Self::Output> {
+        let inst = get_open_instance(&self.project_root)?;
+        get_directory_entry_stats_internal(&inst, &self.parent_dir).map_err(Into::into)
+    }
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> NapiResult<Self::JsValue> {
+        Ok(output)
+    }
+}
+#[napi]
+pub fn get_directory_entry_stats(
+    project_root: String,
+    parent_dir: String,
+) -> AsyncTask<GetDirectoryEntryStatsTask> {
+    AsyncTask::new(GetDirectoryEntryStatsTask {
+        project_root,
+        parent_dir,
+    })
+}
+
 pub struct UpsertClassificationsBatchTask {
     project_root: String,
     records: Vec<FileClassificationInput>,
@@ -641,6 +711,25 @@ pub fn list_classifications(
         project_root,
         options,
     })
+}
+
+pub struct GetLanguageCountsTask {
+    project_root: String,
+}
+impl Task for GetLanguageCountsTask {
+    type Output = Vec<LanguageCount>;
+    type JsValue = Vec<LanguageCount>;
+    fn compute(&mut self) -> NapiResult<Self::Output> {
+        let inst = get_open_instance(&self.project_root)?;
+        get_language_counts_internal(&inst).map_err(Into::into)
+    }
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> NapiResult<Self::JsValue> {
+        Ok(output)
+    }
+}
+#[napi]
+pub fn get_language_counts(project_root: String) -> AsyncTask<GetLanguageCountsTask> {
+    AsyncTask::new(GetLanguageCountsTask { project_root })
 }
 
 pub struct DeleteClassificationsByFileIdsTask {
@@ -1738,10 +1827,41 @@ pub fn get_dependency_counts(
     })
 }
 
+pub struct ListExternalPackagesCursorTask {
+    project_root: String,
+    after_package_name: Option<String>,
+    limit: Option<u32>,
+}
+impl Task for ListExternalPackagesCursorTask {
+    type Output = Vec<String>;
+    type JsValue = Vec<String>;
+    fn compute(&mut self) -> NapiResult<Self::Output> {
+        let inst = get_open_instance(&self.project_root)?;
+        list_external_packages_cursor_internal(&inst, self.after_package_name.take(), self.limit)
+            .map_err(Into::into)
+    }
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> NapiResult<Self::JsValue> {
+        Ok(output)
+    }
+}
+#[napi]
+pub fn list_external_packages_cursor(
+    project_root: String,
+    after_package_name: Option<String>,
+    limit: Option<u32>,
+) -> AsyncTask<ListExternalPackagesCursorTask> {
+    AsyncTask::new(ListExternalPackagesCursorTask {
+        project_root,
+        after_package_name,
+        limit,
+    })
+}
+
 pub struct FindImportersByCandidatePathsTask {
     project_root: String,
     paths: Vec<String>,
     limit: Option<u32>,
+    after_importer_file_id: Option<i64>,
 }
 
 impl Task for FindImportersByCandidatePathsTask {
@@ -1751,7 +1871,13 @@ impl Task for FindImportersByCandidatePathsTask {
     fn compute(&mut self) -> NapiResult<Self::Output> {
         let inst = get_open_instance(&self.project_root)?;
         let paths = std::mem::take(&mut self.paths);
-        find_importers_by_candidate_paths_internal(&inst, paths, self.limit).map_err(Into::into)
+        find_importers_by_candidate_paths_internal(
+            &inst,
+            paths,
+            self.limit,
+            self.after_importer_file_id,
+        )
+        .map_err(Into::into)
     }
 
     fn resolve(&mut self, _env: Env, output: Self::Output) -> NapiResult<Self::JsValue> {
@@ -1764,11 +1890,13 @@ pub fn find_importers_by_candidate_paths(
     project_root: String,
     paths: Vec<String>,
     limit: Option<u32>,
+    after_importer_file_id: Option<i64>,
 ) -> AsyncTask<FindImportersByCandidatePathsTask> {
     AsyncTask::new(FindImportersByCandidatePathsTask {
         project_root,
         paths,
         limit,
+        after_importer_file_id,
     })
 }
 
@@ -1776,6 +1904,7 @@ pub struct FindImportersByTargetFileIdsTask {
     project_root: String,
     target_file_ids: Vec<i64>,
     limit: Option<u32>,
+    after_importer_file_id: Option<i64>,
 }
 
 impl Task for FindImportersByTargetFileIdsTask {
@@ -1785,7 +1914,13 @@ impl Task for FindImportersByTargetFileIdsTask {
     fn compute(&mut self) -> NapiResult<Self::Output> {
         let inst = get_open_instance(&self.project_root)?;
         let ids = std::mem::take(&mut self.target_file_ids);
-        find_importers_by_target_file_ids_internal(&inst, ids, self.limit).map_err(Into::into)
+        find_importers_by_target_file_ids_internal(
+            &inst,
+            ids,
+            self.limit,
+            self.after_importer_file_id,
+        )
+        .map_err(Into::into)
     }
 
     fn resolve(&mut self, _env: Env, output: Self::Output) -> NapiResult<Self::JsValue> {
@@ -1798,11 +1933,13 @@ pub fn find_importers_by_target_file_ids(
     project_root: String,
     target_file_ids: Vec<i64>,
     limit: Option<u32>,
+    after_importer_file_id: Option<i64>,
 ) -> AsyncTask<FindImportersByTargetFileIdsTask> {
     AsyncTask::new(FindImportersByTargetFileIdsTask {
         project_root,
         target_file_ids,
         limit,
+        after_importer_file_id,
     })
 }
 
@@ -1896,6 +2033,39 @@ pub fn get_graph_edges(
     options: Option<GraphEdgeQueryOptions>,
 ) -> AsyncTask<GetGraphEdgesTask> {
     AsyncTask::new(GetGraphEdgesTask {
+        project_root,
+        node_id,
+        options,
+    })
+}
+
+pub struct GetGraphEdgesPageTask {
+    project_root: String,
+    node_id: String,
+    options: Option<GraphEdgeQueryOptions>,
+}
+
+impl Task for GetGraphEdgesPageTask {
+    type Output = GraphEdgePageResult;
+    type JsValue = GraphEdgePageResult;
+
+    fn compute(&mut self) -> NapiResult<Self::Output> {
+        let inst = get_open_instance(&self.project_root)?;
+        get_graph_edges_page_internal(&inst, &self.node_id, self.options.take()).map_err(Into::into)
+    }
+
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> NapiResult<Self::JsValue> {
+        Ok(output)
+    }
+}
+
+#[napi]
+pub fn get_graph_edges_page(
+    project_root: String,
+    node_id: String,
+    options: Option<GraphEdgeQueryOptions>,
+) -> AsyncTask<GetGraphEdgesPageTask> {
+    AsyncTask::new(GetGraphEdgesPageTask {
         project_root,
         node_id,
         options,
@@ -2484,6 +2654,33 @@ pub fn search_knowledge_units(
     })
 }
 
+pub struct SearchKnowledgeUnitsPageTask {
+    project_root: String,
+    options: Option<KnowledgeSearchOptions>,
+}
+impl Task for SearchKnowledgeUnitsPageTask {
+    type Output = KnowledgeSearchPage;
+    type JsValue = KnowledgeSearchPage;
+    fn compute(&mut self) -> NapiResult<Self::Output> {
+        let inst = get_open_instance(&self.project_root)?;
+        search_knowledge_units_page_internal(&inst, self.options.take().unwrap_or_default())
+            .map_err(Into::into)
+    }
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> NapiResult<Self::JsValue> {
+        Ok(output)
+    }
+}
+#[napi]
+pub fn search_knowledge_units_page(
+    project_root: String,
+    options: KnowledgeSearchOptions,
+) -> AsyncTask<SearchKnowledgeUnitsPageTask> {
+    AsyncTask::new(SearchKnowledgeUnitsPageTask {
+        project_root,
+        options: Some(options),
+    })
+}
+
 pub struct GetKnowledgeIndexStatsTask {
     project_root: String,
 }
@@ -2683,12 +2880,8 @@ impl Task for QueryIncomingReferencesByFileTask {
 
     fn compute(&mut self) -> NapiResult<Self::Output> {
         let inst = get_open_instance(&self.project_root)?;
-        query_incoming_references_by_file_internal(
-            &inst,
-            self.target_file_id,
-            self.options.clone(),
-        )
-        .map_err(Into::into)
+        query_incoming_references_by_file_internal(&inst, self.target_file_id, self.options.clone())
+            .map_err(Into::into)
     }
 
     fn resolve(&mut self, _env: Env, output: Self::Output) -> NapiResult<Self::JsValue> {
@@ -2781,6 +2974,127 @@ pub fn list_reference_index_files(
     })
 }
 
+// ── v12 Source Literal Index N-API Exports ───────────────────────────────────
+
+pub struct ReplaceFileLiteralsBatchTask {
+    project_root: String,
+    bundles: Vec<FileLiteralBundleInput>,
+}
+impl Task for ReplaceFileLiteralsBatchTask {
+    type Output = LiteralReplaceResult;
+    type JsValue = LiteralReplaceResult;
+    fn compute(&mut self) -> NapiResult<Self::Output> {
+        let inst = get_open_instance(&self.project_root)?;
+        replace_file_literals_batch_internal(&inst, self.bundles.clone()).map_err(Into::into)
+    }
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> NapiResult<Self::JsValue> {
+        Ok(output)
+    }
+}
+#[napi]
+pub fn replace_file_literals_batch(
+    project_root: String,
+    bundles: Vec<FileLiteralBundleInput>,
+) -> AsyncTask<ReplaceFileLiteralsBatchTask> {
+    AsyncTask::new(ReplaceFileLiteralsBatchTask {
+        project_root,
+        bundles,
+    })
+}
+
+pub struct DeleteLiteralsByFileIdsTask {
+    project_root: String,
+    file_ids: Vec<i64>,
+}
+impl Task for DeleteLiteralsByFileIdsTask {
+    type Output = u32;
+    type JsValue = u32;
+    fn compute(&mut self) -> NapiResult<u32> {
+        let inst = get_open_instance(&self.project_root)?;
+        delete_literals_by_file_ids_internal(&inst, self.file_ids.clone()).map_err(Into::into)
+    }
+    fn resolve(&mut self, _: Env, output: u32) -> NapiResult<u32> {
+        Ok(output)
+    }
+}
+#[napi]
+pub fn delete_literals_by_file_ids(
+    project_root: String,
+    file_ids: Vec<i64>,
+) -> AsyncTask<DeleteLiteralsByFileIdsTask> {
+    AsyncTask::new(DeleteLiteralsByFileIdsTask {
+        project_root,
+        file_ids,
+    })
+}
+
+pub struct ListLiteralIndexFilesTask {
+    project_root: String,
+    offset: u32,
+    limit: u32,
+}
+impl Task for ListLiteralIndexFilesTask {
+    type Output = Vec<LiteralIndexFileRecord>;
+    type JsValue = Vec<LiteralIndexFileRecord>;
+    fn compute(&mut self) -> NapiResult<Self::Output> {
+        let inst = get_open_instance(&self.project_root)?;
+        list_literal_index_files_internal(&inst, self.offset, self.limit).map_err(Into::into)
+    }
+    fn resolve(&mut self, _: Env, output: Self::Output) -> NapiResult<Self::JsValue> {
+        Ok(output)
+    }
+}
+#[napi]
+pub fn list_literal_index_files(
+    project_root: String,
+    offset: Option<u32>,
+    limit: Option<u32>,
+) -> AsyncTask<ListLiteralIndexFilesTask> {
+    AsyncTask::new(ListLiteralIndexFilesTask {
+        project_root,
+        offset: offset.unwrap_or(0),
+        limit: limit.unwrap_or(200),
+    })
+}
+
+pub struct SearchLiteralsPageTask {
+    project_root: String,
+    options: LiteralSearchOptions,
+}
+impl Task for SearchLiteralsPageTask {
+    type Output = LiteralSearchPage;
+    type JsValue = LiteralSearchPage;
+    fn compute(&mut self) -> NapiResult<Self::Output> {
+        let inst = get_open_instance(&self.project_root)?;
+        search_literals_page_internal(&inst, self.options.clone()).map_err(Into::into)
+    }
+    fn resolve(&mut self, _: Env, output: Self::Output) -> NapiResult<Self::JsValue> {
+        Ok(output)
+    }
+}
+#[napi]
+pub fn search_literals_page(
+    project_root: String,
+    options: LiteralSearchOptions,
+) -> AsyncTask<SearchLiteralsPageTask> {
+    AsyncTask::new(SearchLiteralsPageTask {
+        project_root,
+        options,
+    })
+}
+
+pub fn get_storage_write_epoch_internal(project_root: &str) -> Result<u64, StorageError> {
+    let inst = get_open_instance(project_root)?;
+    let _op = inst.begin_op()?;
+    Ok(inst.current_write_epoch())
+}
+
+#[napi]
+pub fn get_storage_write_epoch(project_root: String) -> napi::Result<i64> {
+    let epoch = get_storage_write_epoch_internal(&project_root).map_err(napi::Error::from)?;
+    Ok(epoch as i64)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2791,7 +3105,7 @@ mod tests {
     use std::thread;
 
     use crate::storage::paths::{sha256_hex, validate_relative_path};
-    use crate::storage::types::CURRENT_SCHEMA_VERSION;
+    use crate::storage::types::{SourceLiteralInput, CURRENT_SCHEMA_VERSION, STORAGE_ENGINE_VERSION};
 
     static TEST_SEQ: AtomicU64 = AtomicU64::new(1);
 
@@ -4097,6 +4411,7 @@ mod tests {
             find_importers_by_candidate_paths_internal(
                 &inst,
                 vec!["src/missing.ts".to_string()],
+                None,
                 None
             )
             .unwrap(),
@@ -4115,8 +4430,13 @@ mod tests {
             0
         );
         assert_eq!(
-            find_importers_by_candidate_paths_internal(&inst, vec!["src/b.ts".to_string()], None)
-                .unwrap(),
+            find_importers_by_candidate_paths_internal(
+                &inst,
+                vec!["src/b.ts".to_string()],
+                None,
+                None,
+            )
+            .unwrap(),
             vec![1]
         );
 
@@ -4621,11 +4941,86 @@ mod tests {
                 like_terms: None,
                 unit_types: None,
                 limit: Some(10),
+                offset: None,
+                lanes: None,
             },
         )
         .unwrap();
         assert_eq!(exact_hits.len(), 1);
         assert_eq!(exact_hits[0].match_source, "exact");
+
+        // Exact type filtering is applied before LIMIT, and page metadata discloses caps.
+        let mut page_units = vec![KnowledgeUnitInput {
+            unit_id: "ku:aaa:disallowed".to_string(),
+            unit_type: "project_overview".to_string(),
+            entity_type: "project".to_string(),
+            entity_id: "disallowed".to_string(),
+            file_id: None,
+            title: "verifyJwtToken".to_string(),
+            relative_path: None,
+            searchable_text: "disallowed exact".to_string(),
+            summary_text: "disallowed exact".to_string(),
+            metadata_json: "{}".to_string(),
+            source_ref_json: "{}".to_string(),
+            knowledge_version: 1,
+            input_fingerprint: "disallowed".to_string(),
+        }];
+        for i in 0..225 {
+            page_units.push(KnowledgeUnitInput {
+                unit_id: format!("ku:doc:page:{i:03}"),
+                unit_type: "documentation".to_string(),
+                entity_type: "documentation".to_string(),
+                entity_id: format!("page-{i}"),
+                file_id: None,
+                title: format!("pagination document {i}"),
+                relative_path: None,
+                searchable_text: "paginationtoken knowledge".to_string(),
+                summary_text: "pagination token".to_string(),
+                metadata_json: "{}".to_string(),
+                source_ref_json: "{}".to_string(),
+                knowledge_version: 1,
+                input_fingerprint: format!("page-{i}"),
+            });
+        }
+        knowledge_repository::upsert_knowledge_units_batch_internal(&inst, vec![], page_units)
+            .unwrap();
+        let typed_exact = knowledge_repository::search_knowledge_units_page_internal(
+            &inst,
+            KnowledgeSearchOptions {
+                exact_terms: Some(vec!["verifyJwtToken".to_string()]),
+                unit_types: Some(vec!["symbol".to_string()]),
+                limit: Some(1),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(typed_exact.hits.len(), 1);
+        assert_eq!(typed_exact.hits[0].unit.unit_id, "ku:sym:sym_jwt");
+        let page = knowledge_repository::search_knowledge_units_page_internal(
+            &inst,
+            KnowledgeSearchOptions {
+                fts_query: Some("paginationtoken".to_string()),
+                unit_types: Some(vec!["documentation".to_string()]),
+                limit: Some(200),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(page.hits.len(), 200);
+        assert!(page.has_more && page.truncated);
+        let second_page = knowledge_repository::search_knowledge_units_page_internal(
+            &inst,
+            KnowledgeSearchOptions {
+                fts_query: Some("paginationtoken".to_string()),
+                unit_types: Some(vec!["documentation".to_string()]),
+                limit: Some(200),
+                offset: Some(200),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(second_page.hits.len(), 25);
+        assert!(!second_page.has_more);
 
         let fts_hits = knowledge_repository::search_knowledge_units_internal(
             &inst,
@@ -4635,11 +5030,50 @@ mod tests {
                 like_terms: None,
                 unit_types: Some(vec!["symbol".to_string()]),
                 limit: Some(10),
+                offset: None,
+                lanes: None,
             },
         )
         .unwrap();
         assert_eq!(fts_hits.len(), 1);
         assert_eq!(fts_hits[0].match_source, "fts5");
+
+        // Multi-lane search merges and deduplicates before truncation and preserves lane provenance
+        let multi_page = knowledge_repository::search_knowledge_units_page_internal(
+            &inst,
+            KnowledgeSearchOptions {
+                exact_terms: None,
+                fts_query: Some("\"paginationtoken\"".to_string()),
+                like_terms: None,
+                unit_types: None,
+                limit: Some(10),
+                offset: None,
+                lanes: Some(vec![
+                    crate::storage::types::KnowledgeSearchLane {
+                        lane_id: "conjunctive:jwt+auth".to_string(),
+                        fts_query: Some("\"jwt\"* \"auth\"*".to_string()),
+                        path_terms: None,
+                        limit: Some(10),
+                    },
+                    crate::storage::types::KnowledgeSearchLane {
+                        lane_id: "path:verifyJwt".to_string(),
+                        fts_query: None,
+                        path_terms: Some(vec!["verifyJwt".to_string()]),
+                        limit: Some(10),
+                    },
+                ]),
+            },
+        )
+        .unwrap();
+        let jwt_hit = multi_page
+            .hits
+            .iter()
+            .find(|h| h.unit.unit_id == "ku:sym:sym_jwt")
+            .expect("multi-lane search must retain corroborated jwt symbol ahead of broad pagination noise");
+        assert!(jwt_hit.distinct_lane_count.unwrap_or(0) >= 2);
+        let lanes = jwt_hit.matched_lanes.as_ref().unwrap();
+        assert!(lanes.iter().any(|l| l == "conjunctive:jwt+auth"));
+        assert!(lanes.iter().any(|l| l == "path:verifyJwt"));
 
         // Deleting file triggers CASCADE + FTS5 BEFORE DELETE cleanup cleanly
         delete_files_batch_internal(&inst, vec!["src/auth/verifyJwt.ts".to_string()]).unwrap();
@@ -4656,6 +5090,8 @@ mod tests {
                 like_terms: None,
                 unit_types: None,
                 limit: Some(10),
+                offset: None,
+                lanes: None,
             },
         )
         .unwrap();
@@ -4709,7 +5145,13 @@ mod tests {
             // Seed pre-existing v8 symbols that migration MUST backfill
             for (sid, sname, kind, exported, offset) in [
                 ("sym_pre_post_login", "postLogin", "function", 1i64, 0i64),
-                ("sym_pre_login_screen", "LoginScreen", "arrow_function", 1i64, 50i64),
+                (
+                    "sym_pre_login_screen",
+                    "LoginScreen",
+                    "arrow_function",
+                    1i64,
+                    50i64,
+                ),
                 ("sym_pre_relogin", "reloginHelper", "function", 0i64, 100i64),
             ] {
                 conn.execute(
@@ -4752,10 +5194,7 @@ mod tests {
             .collect();
         assert_eq!(
             backfilled_names,
-            vec![
-                ("LoginScreen", "prefix"),
-                ("postLogin", "token"),
-            ]
+            vec![("LoginScreen", "prefix"), ("postLogin", "token"),]
         );
 
         // Insert file 2 with exact_case, exact_nocase, prefix, token, substring + noise for filter-before-limit tests
@@ -4775,38 +5214,69 @@ mod tests {
             .unwrap()
             .unwrap();
 
-        let make_sym = |id: &str, name: &str, kind: &str, role: Option<&str>, exported: bool, off: i64| SymbolRecordInput {
-            symbol_id: id.to_string(),
-            parent_symbol_id: None,
-            name: name.to_string(),
-            qualified_name: name.to_string(),
-            kind: kind.to_string(),
-            semantic_role: role.map(str::to_string),
-            semantic_confidence: role.map(|_| 0.9),
-            semantic_evidence: None,
-            language: "ts".to_string(),
-            start_offset: off,
-            end_offset: off + 10,
-            start_line: 1,
-            start_column: 0,
-            end_line: 1,
-            end_column: 10,
-            is_exported: exported,
-            is_default_export: false,
-            is_async: false,
-            is_static: false,
-            is_abstract: false,
-            visibility: None,
-            confidence: 1.0,
-        };
+        let make_sym =
+            |id: &str, name: &str, kind: &str, role: Option<&str>, exported: bool, off: i64| {
+                SymbolRecordInput {
+                    symbol_id: id.to_string(),
+                    parent_symbol_id: None,
+                    name: name.to_string(),
+                    qualified_name: name.to_string(),
+                    kind: kind.to_string(),
+                    semantic_role: role.map(str::to_string),
+                    semantic_confidence: role.map(|_| 0.9),
+                    semantic_evidence: None,
+                    language: "ts".to_string(),
+                    start_offset: off,
+                    end_offset: off + 10,
+                    start_line: 1,
+                    start_column: 0,
+                    end_line: 1,
+                    end_column: 10,
+                    is_exported: exported,
+                    is_default_export: false,
+                    is_async: false,
+                    is_static: false,
+                    is_abstract: false,
+                    visibility: None,
+                    confidence: 1.0,
+                }
+            };
 
         let mut symbols = vec![
             make_sym("s_exact_case", "login", "variable", None, false, 0),
             make_sym("s_exact_nocase", "Login", "variable", None, true, 20),
-            make_sym("s_prefix_hook", "loginWithApple", "function", None, true, 40),
-            make_sym("s_token_obtain", "postLoginObtain", "function", None, true, 60),
-            make_sym("s_comp_screen", "AuthLoginView", "arrow_function", Some("component"), true, 80),
-            make_sym("s_method_login", "handleLoginMethod", "method", None, true, 100),
+            make_sym(
+                "s_prefix_hook",
+                "loginWithApple",
+                "function",
+                None,
+                true,
+                40,
+            ),
+            make_sym(
+                "s_token_obtain",
+                "postLoginObtain",
+                "function",
+                None,
+                true,
+                60,
+            ),
+            make_sym(
+                "s_comp_screen",
+                "AuthLoginView",
+                "arrow_function",
+                Some("component"),
+                true,
+                80,
+            ),
+            make_sym(
+                "s_method_login",
+                "handleLoginMethod",
+                "method",
+                None,
+                true,
+                100,
+            ),
         ];
         // Add 30 non-exported variables named `loginTemp00..29` to test SQL filter before small LIMIT
         for idx in 0..30 {
@@ -4871,7 +5341,10 @@ mod tests {
             },
         )
         .unwrap();
-        let exported_func_names: Vec<&str> = only_exported_funcs.iter().map(|s| s.name.as_str()).collect();
+        let exported_func_names: Vec<&str> = only_exported_funcs
+            .iter()
+            .map(|s| s.name.as_str())
+            .collect();
         assert_eq!(
             exported_func_names,
             vec![
@@ -4899,7 +5372,10 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            only_arrows.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(),
+            only_arrows
+                .iter()
+                .map(|s| s.name.as_str())
+                .collect::<Vec<_>>(),
             vec!["LoginScreen", "AuthLoginView"]
         );
 
@@ -5035,7 +5511,7 @@ mod tests {
             conn.pragma_update(None, "user_version", 9u32).unwrap();
         }
 
-        // Open v9 DB with updated v10 Rust Core -> triggers transactional v9 -> v10 migration
+        // Open v9 DB with current Rust Core -> applies all pending migrations transactionally.
         let info = open_project_storage_internal(
             &root_a,
             Some(StorageOpenOptions {
@@ -5049,14 +5525,34 @@ mod tests {
         )
         .unwrap();
         let inst = get_open_instance(&info.canonical_root).unwrap();
-        assert_eq!(info.schema_version, 10);
+        assert_eq!(info.schema_version, CURRENT_SCHEMA_VERSION);
+
+        let graph_index_count: i64 = inst
+            .writer
+            .lock()
+            .unwrap()
+            .as_ref()
+            .unwrap()
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master
+                 WHERE type = 'index'
+                   AND name IN ('idx_symref_graph_outgoing', 'idx_symref_graph_incoming')",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(graph_index_count, 2);
 
         // Existing files & symbols remain unchanged
-        let sym = get_symbol_by_id_internal(&inst, "sym_v9_1").unwrap().unwrap();
+        let sym = get_symbol_by_id_internal(&inst, "sym_v9_1")
+            .unwrap()
+            .unwrap();
         assert_eq!(sym.name, "keepExistingFn");
 
         // Completed parse_results seeded into reference_index_files with 'needs_indexing' (no sync re-index on open)
-        let ref_state = get_reference_index_file_internal(&inst, 1).unwrap().unwrap();
+        let ref_state = get_reference_index_file_internal(&inst, 1)
+            .unwrap()
+            .unwrap();
         assert_eq!(ref_state.index_status, "needs_indexing");
         assert_eq!(ref_state.parse_fingerprint, "pf_v9");
         assert_eq!(ref_state.reference_count, 0);
@@ -5075,7 +5571,1114 @@ mod tests {
             }),
         )
         .unwrap();
-        assert_eq!(info2.schema_version, 10);
-        assert_eq!(info2.reopened, true);
+        assert_eq!(info2.schema_version, CURRENT_SCHEMA_VERSION);
+        assert!(info2.reopened);
+    }
+
+    fn read_migration_versions_and_descriptions(
+        conn: &rusqlite::Connection,
+    ) -> Vec<(u32, String)> {
+        let mut stmt = conn
+            .prepare("SELECT version, description FROM schema_migrations ORDER BY version ASC")
+            .unwrap();
+        stmt.query_map([], |row| Ok((row.get::<_, u32>(0)?, row.get::<_, String>(1)?)))
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap()
+    }
+
+    fn sqlite_table_exists(conn: &rusqlite::Connection, table_name: &str) -> bool {
+        let count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
+                rusqlite::params![table_name],
+                |row| row.get(0),
+            )
+            .unwrap();
+        count == 1
+    }
+
+    fn seed_v10_database(resolved: &paths::ResolvedProjectPaths) {
+        let conn = rusqlite::Connection::open(&resolved.db_path).unwrap();
+        conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+        conn.execute_batch(schema::SCHEMA_V1_DDL).unwrap();
+        // Rebuild symbol_references with the historical v10 provenance CHECK constraint
+        // (without 'ident_read') and ensure v12 literal tables do not exist.
+        conn.execute_batch(
+            "DROP TABLE IF EXISTS source_literals;
+             DROP TABLE IF EXISTS literal_index_files;
+             DROP TABLE IF EXISTS symbol_references;
+             CREATE TABLE symbol_references (
+                 project_id TEXT NOT NULL,
+                 reference_id TEXT PRIMARY KEY,
+                 file_id INTEGER NOT NULL REFERENCES files(file_id) ON DELETE CASCADE,
+                 from_symbol_id TEXT REFERENCES symbols(symbol_id) ON DELETE SET NULL,
+                 from_symbol_name TEXT,
+                 from_symbol_line INTEGER,
+                 target_file_id INTEGER REFERENCES files(file_id) ON DELETE SET NULL,
+                 target_symbol_id TEXT REFERENCES symbols(symbol_id) ON DELETE SET NULL,
+                 target_symbol_name TEXT,
+                 ref_kind TEXT NOT NULL CHECK (ref_kind IN (
+                     'calls_symbol', 'references_symbol', 'binds_handler', 'renders_component', 'dispatches_thunk'
+                 )),
+                 resolution_status TEXT NOT NULL CHECK (resolution_status IN ('resolved', 'ambiguous', 'unresolved')),
+                 target_resolution_kind TEXT CHECK (target_resolution_kind IS NULL OR target_resolution_kind IN (
+                     'function_implementation', 'local_variable', 'type_signature', 'inline_callback',
+                     'value_or_component', 'unresolved_or_ambiguous'
+                 )),
+                 provenance TEXT NOT NULL CHECK (provenance IN (
+                     'call_expr', 'dispatch_call', 'jsx_element', 'jsx_callback', 'jsx_inline_callback',
+                     'member_ref', 'ident_arg'
+                 )),
+                 confidence REAL NOT NULL CHECK (confidence >= 0.0 AND confidence <= 1.0),
+                 resolution_reason TEXT NOT NULL,
+                 source_name TEXT NOT NULL,
+                 qualifier_name TEXT,
+                 callback_prop_name TEXT,
+                 is_shadowed_root INTEGER NOT NULL DEFAULT 0 CHECK (is_shadowed_root IN (0, 1)),
+                 candidate_count INTEGER NOT NULL DEFAULT 0,
+                 candidate_targets_json TEXT,
+                 start_offset INTEGER NOT NULL,
+                 end_offset INTEGER NOT NULL,
+                 line INTEGER NOT NULL,
+                 source_parse_fingerprint TEXT NOT NULL,
+                 created_at_ms INTEGER NOT NULL
+             );
+             CREATE INDEX idx_symref_source_file ON symbol_references(file_id, line, start_offset);",
+        )
+        .unwrap();
+
+        for ver in 1u32..=10u32 {
+            conn.execute(
+                "INSERT INTO schema_migrations (version, description, applied_at_ms)
+                 VALUES (?1, ?2, 1000)",
+                rusqlite::params![ver, format!("seeded v{ver}")],
+            )
+            .unwrap();
+        }
+        conn.execute(
+            "INSERT INTO storage_metadata (
+                id, schema_version, storage_engine_version, project_id, canonical_root,
+                created_at_ms, last_migration_at_ms, updated_at_ms
+             ) VALUES (1, 10, 'codetraxis-storage/10 (sqlite-wal)', ?1, ?2, 1000, 1000, 1000)",
+            rusqlite::params![resolved.project_id, resolved.canonical_root_str],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO files (
+                file_id, relative_path, file_name, parent_dir, extension, entry_type,
+                size_bytes, modified_ms, content_hash, last_observed_revision, created_at_ms, updated_at_ms
+             ) VALUES (1, 'src/v10.ts', 'v10.ts', 'src', 'ts', 'file', 120, 1000, 'h_v10', 1, 1000, 1000)",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO symbols (
+                project_id, symbol_id, file_id, parent_symbol_id, name, name_lower, name_tokens,
+                qualified_name, kind, semantic_role, semantic_confidence, semantic_evidence,
+                language, start_offset, end_offset, start_line, start_column, end_line, end_column,
+                is_exported, is_default_export, is_async, is_static, is_abstract, visibility,
+                confidence, extractor_version, input_fingerprint, extracted_at_ms
+             ) VALUES (?1, 'sym_v10_caller', 1, NULL, 'callerFn', 'callerfn', 'caller fn',
+                'callerFn', 'function', NULL, NULL, NULL, 'typescript', 0, 40, 1, 0, 2, 1,
+                1, 0, 0, 0, 0, NULL, 1.0, 1, 'sfp_v10', 1000),
+               (?1, 'sym_v10_callee', 1, NULL, 'calleeFn', 'calleefn', 'callee fn',
+                'calleeFn', 'function', NULL, NULL, NULL, 'typescript', 45, 90, 4, 0, 6, 1,
+                1, 0, 0, 0, 0, NULL, 1.0, 1, 'sfp_v10', 1000)",
+            rusqlite::params![resolved.project_id],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO symbol_references (
+                project_id, reference_id, file_id, from_symbol_id, from_symbol_name, from_symbol_line,
+                target_file_id, target_symbol_id, target_symbol_name, ref_kind, resolution_status,
+                target_resolution_kind, provenance, confidence, resolution_reason, source_name,
+                qualifier_name, callback_prop_name, is_shadowed_root, candidate_count,
+                candidate_targets_json, start_offset, end_offset, line, source_parse_fingerprint, created_at_ms
+             ) VALUES (?1, 'ref_v10_1', 1, 'sym_v10_caller', 'callerFn', 1,
+                1, 'sym_v10_callee', 'calleeFn', 'calls_symbol', 'resolved',
+                'function_implementation', 'call_expr', 0.95, 'direct_call', 'calleeFn',
+                NULL, NULL, 0, 1, NULL, 15, 25, 2, 'pf_v10', 1000)",
+            rusqlite::params![resolved.project_id],
+        )
+        .unwrap();
+        // Confirm v10 schema genuinely rejects 'ident_read' before upgrade.
+        let ident_read_insert = conn.execute(
+            "INSERT INTO symbol_references (
+                project_id, reference_id, file_id, from_symbol_id, from_symbol_name, from_symbol_line,
+                target_file_id, target_symbol_id, target_symbol_name, ref_kind, resolution_status,
+                target_resolution_kind, provenance, confidence, resolution_reason, source_name,
+                qualifier_name, callback_prop_name, is_shadowed_root, candidate_count,
+                candidate_targets_json, start_offset, end_offset, line, source_parse_fingerprint, created_at_ms
+             ) VALUES (?1, 'ref_v10_bad', 1, 'sym_v10_caller', 'callerFn', 1,
+                1, 'sym_v10_callee', 'calleeFn', 'references_symbol', 'resolved',
+                'value_or_component', 'ident_read', 0.9, 'lexical_read', 'calleeFn',
+                NULL, NULL, 0, 1, NULL, 26, 34, 2, 'pf_v10', 1000)",
+            rusqlite::params![resolved.project_id],
+        );
+        assert!(ident_read_insert.is_err());
+        conn.pragma_update(None, "user_version", 10u32).unwrap();
+    }
+
+    fn seed_v11_database(resolved: &paths::ResolvedProjectPaths) {
+        let conn = rusqlite::Connection::open(&resolved.db_path).unwrap();
+        conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+        conn.execute_batch(schema::SCHEMA_V1_DDL).unwrap();
+        conn.execute_batch(schema::REFERENCE_GRAPH_INDEX_DDL).unwrap();
+        conn.execute_batch(
+            "DROP TABLE IF EXISTS source_literals;
+             DROP TABLE IF EXISTS literal_index_files;",
+        )
+        .unwrap();
+        for ver in 1u32..=11u32 {
+            conn.execute(
+                "INSERT INTO schema_migrations (version, description, applied_at_ms)
+                 VALUES (?1, ?2, 1000)",
+                rusqlite::params![ver, format!("seeded v{ver}")],
+            )
+            .unwrap();
+        }
+        conn.execute(
+            "INSERT INTO storage_metadata (
+                id, schema_version, storage_engine_version, project_id, canonical_root,
+                created_at_ms, last_migration_at_ms, updated_at_ms
+             ) VALUES (1, 11, 'codetraxis-storage/11 (sqlite-wal)', ?1, ?2, 1000, 1000, 1000)",
+            rusqlite::params![resolved.project_id, resolved.canonical_root_str],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO files (
+                file_id, relative_path, file_name, parent_dir, extension, entry_type,
+                size_bytes, modified_ms, content_hash, last_observed_revision, created_at_ms, updated_at_ms
+             ) VALUES (1, 'src/v11.ts', 'v11.ts', 'src', 'ts', 'file', 120, 1000, 'h_v11', 1, 1000, 1000)",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO symbols (
+                project_id, symbol_id, file_id, parent_symbol_id, name, name_lower, name_tokens,
+                qualified_name, kind, semantic_role, semantic_confidence, semantic_evidence,
+                language, start_offset, end_offset, start_line, start_column, end_line, end_column,
+                is_exported, is_default_export, is_async, is_static, is_abstract, visibility,
+                confidence, extractor_version, input_fingerprint, extracted_at_ms
+             ) VALUES (?1, 'sym_v11_1', 1, NULL, 'readTarget', 'readtarget', 'read target',
+                'readTarget', 'constant', NULL, NULL, NULL, 'typescript', 0, 40, 1, 0, 1, 40,
+                1, 0, 0, 0, 0, NULL, 1.0, 1, 'sfp_v11', 1000)",
+            rusqlite::params![resolved.project_id],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO symbol_references (
+                project_id, reference_id, file_id, from_symbol_id, from_symbol_name, from_symbol_line,
+                target_file_id, target_symbol_id, target_symbol_name, ref_kind, resolution_status,
+                target_resolution_kind, provenance, confidence, resolution_reason, source_name,
+                qualifier_name, callback_prop_name, is_shadowed_root, candidate_count,
+                candidate_targets_json, start_offset, end_offset, line, source_parse_fingerprint, created_at_ms
+             ) VALUES (?1, 'ref_v11_ident', 1, NULL, NULL, NULL,
+                1, 'sym_v11_1', 'readTarget', 'references_symbol', 'resolved',
+                'value_or_component', 'ident_read', 0.9, 'lexical_read', 'readTarget',
+                NULL, NULL, 0, 1, NULL, 45, 55, 2, 'pf_v11', 1000)",
+            rusqlite::params![resolved.project_id],
+        )
+        .unwrap();
+        conn.pragma_update(None, "user_version", 11u32).unwrap();
+    }
+
+    #[test]
+    fn test_fresh_v12_database_metadata_schema_reopen_and_idempotence() {
+        let sb = TempSandbox::new("fresh_v12_integrity");
+        let data_dir_str = sb.data_dir.to_string_lossy().into_owned();
+        let root_a = sb.project_a.to_string_lossy().into_owned();
+
+        let info1 = open_project_storage_internal(
+            &root_a,
+            Some(StorageOpenOptions {
+                data_dir: Some(data_dir_str.clone()),
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+        assert!(!info1.reopened);
+        assert_eq!(info1.schema_version, CURRENT_SCHEMA_VERSION);
+        assert_eq!(info1.storage_engine_version, STORAGE_ENGINE_VERSION);
+
+        {
+            let inst = get_open_instance(&root_a).unwrap();
+            let guard = inst.writer.lock().unwrap();
+            let conn = guard.as_ref().unwrap();
+            let user_ver: u32 = conn
+                .query_row("PRAGMA user_version", [], |row| row.get(0))
+                .unwrap();
+            assert_eq!(user_ver, 12);
+            let meta_ver: u32 = conn
+                .query_row(
+                    "SELECT schema_version FROM storage_metadata WHERE id = 1",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(meta_ver, 12);
+            let migrations = read_migration_versions_and_descriptions(conn);
+            let versions: Vec<u32> = migrations.iter().map(|(v, _)| *v).collect();
+            assert_eq!(versions, (1u32..=12u32).collect::<Vec<_>>());
+            assert!(migrations[9].1.contains("symbol_references"));
+            assert!(migrations[10].1.contains("identifier-read"));
+            assert!(migrations[11].1.contains("literal index"));
+            assert!(sqlite_table_exists(conn, "literal_index_files"));
+            assert!(sqlite_table_exists(conn, "source_literals"));
+            assert!(sqlite_table_exists(conn, "symbol_references"));
+            assert!(sqlite_table_exists(conn, "reference_index_files"));
+        }
+
+        // Reopen twice to verify idempotence
+        for _ in 0..2 {
+            close_project_storage_internal(&root_a).unwrap();
+            let reopened = open_project_storage_internal(
+                &root_a,
+                Some(StorageOpenOptions {
+                    data_dir: Some(data_dir_str.clone()),
+                    ..Default::default()
+                }),
+            )
+            .unwrap();
+            assert!(reopened.reopened);
+            assert_eq!(reopened.schema_version, 12);
+            assert_eq!(reopened.storage_engine_version, STORAGE_ENGINE_VERSION);
+            let inst = get_open_instance(&root_a).unwrap();
+            let guard = inst.writer.lock().unwrap();
+            let conn = guard.as_ref().unwrap();
+            let versions: Vec<u32> = read_migration_versions_and_descriptions(conn)
+                .into_iter()
+                .map(|(v, _)| v)
+                .collect();
+            assert_eq!(versions, (1u32..=12u32).collect::<Vec<_>>());
+        }
+    }
+
+    #[test]
+    fn test_v10_to_v12_upgrade_reopen_and_idempotence() {
+        let sb = TempSandbox::new("v10_to_v12");
+        let data_dir_str = sb.data_dir.to_string_lossy().into_owned();
+        let root_a = sb.project_a.to_string_lossy().into_owned();
+        let resolved =
+            paths::resolve_project_storage_paths(&root_a, Some(&data_dir_str), true).unwrap();
+        seed_v10_database(&resolved);
+
+        let info = open_project_storage_internal(
+            &root_a,
+            Some(StorageOpenOptions {
+                data_dir: Some(data_dir_str.clone()),
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+        assert!(info.reopened);
+        assert_eq!(info.schema_version, 12);
+        assert_eq!(info.storage_engine_version, STORAGE_ENGINE_VERSION);
+
+        let inst = get_open_instance(&root_a).unwrap();
+        {
+            let guard = inst.writer.lock().unwrap();
+            let conn = guard.as_ref().unwrap();
+            let user_ver: u32 = conn
+                .query_row("PRAGMA user_version", [], |row| row.get(0))
+                .unwrap();
+            assert_eq!(user_ver, 12);
+            let migrations = read_migration_versions_and_descriptions(conn);
+            let versions: Vec<u32> = migrations.iter().map(|(v, _)| *v).collect();
+            assert_eq!(versions, (1u32..=12u32).collect::<Vec<_>>());
+            assert!(migrations[10].1.contains("identifier-read"));
+            assert!(migrations[11].1.contains("literal index"));
+            assert!(sqlite_table_exists(conn, "literal_index_files"));
+            assert!(sqlite_table_exists(conn, "source_literals"));
+
+            // Existing v10 reference preserved
+            let existing_count: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM symbol_references WHERE reference_id = 'ref_v10_1'",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(existing_count, 1);
+
+            // v11 provenance ('ident_read') now accepted
+            conn.execute(
+                "INSERT INTO symbol_references (
+                    project_id, reference_id, file_id, from_symbol_id, from_symbol_name, from_symbol_line,
+                    target_file_id, target_symbol_id, target_symbol_name, ref_kind, resolution_status,
+                    target_resolution_kind, provenance, confidence, resolution_reason, source_name,
+                    qualifier_name, callback_prop_name, is_shadowed_root, candidate_count,
+                    candidate_targets_json, start_offset, end_offset, line, source_parse_fingerprint, created_at_ms
+                 ) VALUES (?1, 'ref_v11_new', 1, 'sym_v10_caller', 'callerFn', 1,
+                    1, 'sym_v10_callee', 'calleeFn', 'references_symbol', 'resolved',
+                    'value_or_component', 'ident_read', 0.9, 'lexical_read', 'calleeFn',
+                    NULL, NULL, 0, 1, NULL, 26, 34, 2, 'pf_v10', 2000)",
+                rusqlite::params![resolved.project_id],
+            )
+            .unwrap();
+
+            // Graph indexes re-established
+            let graph_idx: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM sqlite_master
+                     WHERE type = 'index'
+                       AND name IN ('idx_symref_graph_outgoing', 'idx_symref_graph_incoming')",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(graph_idx, 2);
+        }
+
+        // v12 literal storage works immediately
+        let lit_res = replace_file_literals_batch_internal(
+            &inst,
+            vec![FileLiteralBundleInput {
+                file_id: 1,
+                parse_fingerprint: "pf_v10".to_string(),
+                extractor_version: 1,
+                generation_revision: 1,
+                index_status: Some("indexed".to_string()),
+                literals: vec![SourceLiteralInput {
+                    literal_id: "lit_v10_upgrade_1".to_string(),
+                    owner_symbol_id: Some("sym_v10_caller".to_string()),
+                    literal_kind: "string".to_string(),
+                    raw_value: "'/api/v10-upgrade'".to_string(),
+                    decoded_value: "/api/v10-upgrade".to_string(),
+                    canonical_alias: Some("api_v10_upgrade".to_string()),
+                    regexp_flags: None,
+                    is_dynamic_fragment: false,
+                    start_offset: 10,
+                    end_offset: 28,
+                    start_line: 2,
+                    start_column: 4,
+                    end_line: 2,
+                    end_column: 22,
+                }],
+            }],
+        )
+        .unwrap();
+        assert_eq!(lit_res.literals_persisted, 1);
+        let page = search_literals_page_internal(
+            &inst,
+            LiteralSearchOptions {
+                query: "/api/v10-upgrade".to_string(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(page.matches.len(), 1);
+
+        // Reopen is idempotent and preserves references + literals
+        close_project_storage_internal(&root_a).unwrap();
+        let info2 = open_project_storage_internal(
+            &root_a,
+            Some(StorageOpenOptions {
+                data_dir: Some(data_dir_str),
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+        assert!(info2.reopened);
+        assert_eq!(info2.schema_version, 12);
+        let inst2 = get_open_instance(&root_a).unwrap();
+        let page2 = search_literals_page_internal(
+            &inst2,
+            LiteralSearchOptions {
+                query: "/api/v10-upgrade".to_string(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(page2.matches.len(), 1);
+    }
+
+    #[test]
+    fn test_v11_to_v12_upgrade_metadata_guard_reopen_and_idempotence() {
+        let sb = TempSandbox::new("v11_to_v12");
+        let data_dir_str = sb.data_dir.to_string_lossy().into_owned();
+        let root_a = sb.project_a.to_string_lossy().into_owned();
+        let resolved =
+            paths::resolve_project_storage_paths(&root_a, Some(&data_dir_str), true).unwrap();
+        seed_v11_database(&resolved);
+
+        // Verify v11->v12 rejects mismatched project metadata WITHOUT mutating the DB
+        {
+            let mut conn = rusqlite::Connection::open(&resolved.db_path).unwrap();
+            conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+            let mismatch = migrations::initialize_and_migrate(
+                &mut conn,
+                "wrong_project_id",
+                &resolved.canonical_root_str,
+                2000,
+            );
+            assert!(matches!(
+                mismatch,
+                Err(StorageError::MetadataMismatch {
+                    field: "project_id",
+                    ..
+                })
+            ));
+            let user_ver: u32 = conn
+                .query_row("PRAGMA user_version", [], |row| row.get(0))
+                .unwrap();
+            assert_eq!(user_ver, 11);
+            assert!(!sqlite_table_exists(&conn, "literal_index_files"));
+            assert!(!sqlite_table_exists(&conn, "source_literals"));
+        }
+
+        // Open with valid project metadata -> upgrades v11 -> v12
+        let info = open_project_storage_internal(
+            &root_a,
+            Some(StorageOpenOptions {
+                data_dir: Some(data_dir_str.clone()),
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+        assert!(info.reopened);
+        assert_eq!(info.schema_version, 12);
+        assert_eq!(info.storage_engine_version, STORAGE_ENGINE_VERSION);
+
+        let inst = get_open_instance(&root_a).unwrap();
+        {
+            let guard = inst.writer.lock().unwrap();
+            let conn = guard.as_ref().unwrap();
+            let user_ver: u32 = conn
+                .query_row("PRAGMA user_version", [], |row| row.get(0))
+                .unwrap();
+            assert_eq!(user_ver, 12);
+            let versions: Vec<u32> = read_migration_versions_and_descriptions(conn)
+                .into_iter()
+                .map(|(v, _)| v)
+                .collect();
+            assert_eq!(versions, (1u32..=12u32).collect::<Vec<_>>());
+            let ident_count: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM symbol_references WHERE reference_id = 'ref_v11_ident' AND provenance = 'ident_read'",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(ident_count, 1);
+            assert!(sqlite_table_exists(conn, "literal_index_files"));
+            assert!(sqlite_table_exists(conn, "source_literals"));
+        }
+
+        // Reopen is idempotent
+        close_project_storage_internal(&root_a).unwrap();
+        let info2 = open_project_storage_internal(
+            &root_a,
+            Some(StorageOpenOptions {
+                data_dir: Some(data_dir_str),
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+        assert!(info2.reopened);
+        assert_eq!(info2.schema_version, 12);
+    }
+
+    #[test]
+    fn test_injected_v10_to_v11_failure_rolls_back_and_recovers() {
+        let sb = TempSandbox::new("inject_fail_v10_to_v11");
+        let data_dir_str = sb.data_dir.to_string_lossy().into_owned();
+        let root_a = sb.project_a.to_string_lossy().into_owned();
+        let resolved =
+            paths::resolve_project_storage_paths(&root_a, Some(&data_dir_str), true).unwrap();
+        seed_v10_database(&resolved);
+
+        // Inject a failure right before v10->v11 commits (after DDL & schema_migrations insert)
+        {
+            let conn = rusqlite::Connection::open(&resolved.db_path).unwrap();
+            conn.execute_batch(
+                "CREATE TRIGGER fail_v11_stamp
+                 BEFORE UPDATE ON storage_metadata
+                 WHEN NEW.schema_version = 11
+                 BEGIN
+                     SELECT RAISE(ABORT, 'injected v10->v11 failure');
+                 END;",
+            )
+            .unwrap();
+        }
+
+        let err = open_project_storage_internal(
+            &root_a,
+            Some(StorageOpenOptions {
+                data_dir: Some(data_dir_str.clone()),
+                ..Default::default()
+            }),
+        );
+        assert!(err.is_err());
+
+        // Verify full transaction rollback back to clean v10 state
+        {
+            let conn = rusqlite::Connection::open(&resolved.db_path).unwrap();
+            let user_ver: u32 = conn
+                .query_row("PRAGMA user_version", [], |row| row.get(0))
+                .unwrap();
+            assert_eq!(user_ver, 10);
+            let meta_ver: u32 = conn
+                .query_row(
+                    "SELECT schema_version FROM storage_metadata WHERE id = 1",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(meta_ver, 10);
+            let versions: Vec<u32> = read_migration_versions_and_descriptions(&conn)
+                .into_iter()
+                .map(|(v, _)| v)
+                .collect();
+            assert_eq!(versions, (1u32..=10u32).collect::<Vec<_>>());
+            assert!(!sqlite_table_exists(&conn, "symbol_references_v11"));
+            assert!(!sqlite_table_exists(&conn, "literal_index_files"));
+            assert!(!sqlite_table_exists(&conn, "source_literals"));
+            let row_count: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM symbol_references WHERE reference_id = 'ref_v10_1'",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(row_count, 1);
+
+            // Clear injected fault
+            conn.execute_batch("DROP TRIGGER fail_v11_stamp;").unwrap();
+        }
+
+        // Recovery reopen completes v10 -> v11 -> v12 cleanly
+        let info = open_project_storage_internal(
+            &root_a,
+            Some(StorageOpenOptions {
+                data_dir: Some(data_dir_str),
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+        assert_eq!(info.schema_version, 12);
+        let inst = get_open_instance(&root_a).unwrap();
+        let guard = inst.writer.lock().unwrap();
+        let conn = guard.as_ref().unwrap();
+        let versions: Vec<u32> = read_migration_versions_and_descriptions(conn)
+            .into_iter()
+            .map(|(v, _)| v)
+            .collect();
+        assert_eq!(versions, (1u32..=12u32).collect::<Vec<_>>());
+        assert!(sqlite_table_exists(conn, "literal_index_files"));
+        assert!(sqlite_table_exists(conn, "source_literals"));
+    }
+
+    #[test]
+    fn test_injected_v11_to_v12_failure_during_v10_upgrade_preserves_v11_and_recovers() {
+        let sb = TempSandbox::new("inject_fail_v11_to_v12");
+        let data_dir_str = sb.data_dir.to_string_lossy().into_owned();
+        let root_a = sb.project_a.to_string_lossy().into_owned();
+        let resolved =
+            paths::resolve_project_storage_paths(&root_a, Some(&data_dir_str), true).unwrap();
+        seed_v10_database(&resolved);
+
+        // Inject a failure inside v11->v12 after LITERAL_INDEX_DDL + schema_migrations(12) insert
+        {
+            let conn = rusqlite::Connection::open(&resolved.db_path).unwrap();
+            conn.execute_batch(
+                "CREATE TRIGGER fail_v12_stamp
+                 BEFORE UPDATE ON storage_metadata
+                 WHEN NEW.schema_version = 12
+                 BEGIN
+                     SELECT RAISE(ABORT, 'injected v11->v12 failure');
+                 END;",
+            )
+            .unwrap();
+        }
+
+        let err = open_project_storage_internal(
+            &root_a,
+            Some(StorageOpenOptions {
+                data_dir: Some(data_dir_str.clone()),
+                ..Default::default()
+            }),
+        );
+        assert!(err.is_err());
+
+        // Critical invariant: v10->v11 committed at version 11 (NOT prematurely stamped 12),
+        // and v11->v12 rolled back completely.
+        {
+            let conn = rusqlite::Connection::open(&resolved.db_path).unwrap();
+            let user_ver: u32 = conn
+                .query_row("PRAGMA user_version", [], |row| row.get(0))
+                .unwrap();
+            assert_eq!(user_ver, 11);
+            let (meta_ver, engine_ver): (u32, String) = conn
+                .query_row(
+                    "SELECT schema_version, storage_engine_version FROM storage_metadata WHERE id = 1",
+                    [],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .unwrap();
+            assert_eq!(meta_ver, 11);
+            assert_eq!(engine_ver, "codetraxis-storage/11 (sqlite-wal)");
+            let versions: Vec<u32> = read_migration_versions_and_descriptions(&conn)
+                .into_iter()
+                .map(|(v, _)| v)
+                .collect();
+            assert_eq!(versions, (1u32..=11u32).collect::<Vec<_>>());
+            assert!(!sqlite_table_exists(&conn, "literal_index_files"));
+            assert!(!sqlite_table_exists(&conn, "source_literals"));
+            let row_count: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM symbol_references WHERE reference_id = 'ref_v10_1'",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(row_count, 1);
+
+            // Clear injected fault so recovery can run v11->v12
+            conn.execute_batch("DROP TRIGGER fail_v12_stamp;").unwrap();
+        }
+
+        // Recovery reopen resumes at v11 and completes v11->v12
+        let info = open_project_storage_internal(
+            &root_a,
+            Some(StorageOpenOptions {
+                data_dir: Some(data_dir_str.clone()),
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+        assert!(info.reopened);
+        assert_eq!(info.schema_version, 12);
+        assert_eq!(info.storage_engine_version, STORAGE_ENGINE_VERSION);
+
+        let inst = get_open_instance(&root_a).unwrap();
+        {
+            let guard = inst.writer.lock().unwrap();
+            let conn = guard.as_ref().unwrap();
+            let user_ver: u32 = conn
+                .query_row("PRAGMA user_version", [], |row| row.get(0))
+                .unwrap();
+            assert_eq!(user_ver, 12);
+            let migrations = read_migration_versions_and_descriptions(conn);
+            let versions: Vec<u32> = migrations.iter().map(|(v, _)| *v).collect();
+            assert_eq!(versions, (1u32..=12u32).collect::<Vec<_>>());
+            assert!(migrations[10].1.contains("identifier-read"));
+            assert!(migrations[11].1.contains("literal index"));
+            assert!(sqlite_table_exists(conn, "literal_index_files"));
+            assert!(sqlite_table_exists(conn, "source_literals"));
+        }
+
+        // Subsequent reopen is idempotent
+        close_project_storage_internal(&root_a).unwrap();
+        let info2 = open_project_storage_internal(
+            &root_a,
+            Some(StorageOpenOptions {
+                data_dir: Some(data_dir_str),
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+        assert!(info2.reopened);
+        assert_eq!(info2.schema_version, 12);
+    }
+
+    #[test]
+    fn test_injected_v9_to_v10_failure_during_v8_upgrade_preserves_v9_and_recovers() {
+        let sb = TempSandbox::new("inject_fail_v9_to_v10");
+        let data_dir_str = sb.data_dir.to_string_lossy().into_owned();
+        let root_a = sb.project_a.to_string_lossy().into_owned();
+        let resolved =
+            paths::resolve_project_storage_paths(&root_a, Some(&data_dir_str), true).unwrap();
+
+        // Build a complete v8 database with a fault injected at v9->v10
+        {
+            let conn = rusqlite::Connection::open(&resolved.db_path).unwrap();
+            conn.execute_batch(
+                "PRAGMA foreign_keys = ON;
+                 CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, description TEXT NOT NULL, applied_at_ms INTEGER NOT NULL);
+                 CREATE TABLE storage_metadata (id INTEGER PRIMARY KEY CHECK (id = 1), schema_version INTEGER NOT NULL, storage_engine_version TEXT NOT NULL, project_id TEXT NOT NULL, canonical_root TEXT NOT NULL, created_at_ms INTEGER NOT NULL, last_migration_at_ms INTEGER NOT NULL, updated_at_ms INTEGER NOT NULL);
+                 CREATE TABLE files (file_id INTEGER PRIMARY KEY AUTOINCREMENT, relative_path TEXT NOT NULL UNIQUE, file_name TEXT NOT NULL, parent_dir TEXT NOT NULL, extension TEXT NOT NULL, entry_type TEXT NOT NULL CHECK (entry_type IN ('file', 'folder')), size_bytes INTEGER NOT NULL, modified_ms INTEGER NOT NULL, content_hash TEXT, last_observed_revision INTEGER NOT NULL, created_at_ms INTEGER NOT NULL, updated_at_ms INTEGER NOT NULL);
+                 CREATE TABLE index_stage_state (stage_id TEXT PRIMARY KEY, project_id TEXT NOT NULL DEFAULT '', stage_version INTEGER NOT NULL, input_revision INTEGER NOT NULL, input_fingerprint TEXT NOT NULL DEFAULT '', output_revision INTEGER NOT NULL, status TEXT NOT NULL, started_at_ms INTEGER, completed_at_ms INTEGER, error_info TEXT, retry_count INTEGER NOT NULL DEFAULT 0, invalidation_reason TEXT, checkpoint_meta TEXT, updated_at_ms INTEGER NOT NULL);
+                 CREATE TABLE file_classifications (file_id INTEGER PRIMARY KEY REFERENCES files(file_id) ON DELETE CASCADE, project_id TEXT NOT NULL, classifier_version INTEGER NOT NULL, file_role TEXT NOT NULL, language TEXT NOT NULL, artifact_kind TEXT NOT NULL, is_generated INTEGER NOT NULL, is_declaration INTEGER NOT NULL, is_test INTEGER NOT NULL, is_configuration INTEGER NOT NULL, confidence REAL NOT NULL, classification_reason TEXT NOT NULL, input_fingerprint TEXT NOT NULL, classified_at_ms INTEGER NOT NULL);
+                 CREATE TABLE parse_results (file_id INTEGER PRIMARY KEY REFERENCES files(file_id) ON DELETE CASCADE, project_id TEXT NOT NULL, parser_id TEXT NOT NULL, parser_version TEXT NOT NULL, parser_config_fingerprint TEXT NOT NULL, ast_normalization_version INTEGER NOT NULL, language TEXT NOT NULL, status TEXT NOT NULL, content_hash TEXT, file_size_bytes INTEGER NOT NULL, modified_ms INTEGER NOT NULL, parse_fingerprint TEXT NOT NULL, diagnostics_json TEXT, diagnostics_count INTEGER NOT NULL DEFAULT 0, node_count INTEGER NOT NULL DEFAULT 0, parse_duration_ms REAL NOT NULL DEFAULT 0.0, parsed_at_ms INTEGER NOT NULL);
+                 CREATE TABLE ast_artifacts (file_id INTEGER PRIMARY KEY REFERENCES files(file_id) ON DELETE CASCADE, project_id TEXT NOT NULL, ast_format TEXT NOT NULL, ast_normalization_version INTEGER NOT NULL, compression TEXT NOT NULL, uncompressed_bytes INTEGER NOT NULL, stored_bytes INTEGER NOT NULL, node_count INTEGER NOT NULL, payload BLOB NOT NULL, updated_at_ms INTEGER NOT NULL);
+                 CREATE TABLE symbol_index_files (file_id INTEGER PRIMARY KEY REFERENCES files(file_id) ON DELETE CASCADE, project_id TEXT NOT NULL, parse_fingerprint TEXT NOT NULL, extractor_version INTEGER NOT NULL, input_fingerprint TEXT NOT NULL, symbol_count INTEGER NOT NULL, import_count INTEGER NOT NULL, export_count INTEGER NOT NULL, indexed_at_ms INTEGER NOT NULL);
+                 CREATE TABLE symbols (project_id TEXT NOT NULL, symbol_id TEXT PRIMARY KEY, file_id INTEGER NOT NULL REFERENCES files(file_id) ON DELETE CASCADE, parent_symbol_id TEXT, name TEXT NOT NULL, qualified_name TEXT NOT NULL, kind TEXT NOT NULL, semantic_role TEXT, semantic_confidence REAL, semantic_evidence TEXT, language TEXT NOT NULL, start_offset INTEGER NOT NULL, end_offset INTEGER NOT NULL, start_line INTEGER NOT NULL, start_column INTEGER NOT NULL, end_line INTEGER NOT NULL, end_column INTEGER NOT NULL, is_exported INTEGER NOT NULL, is_default_export INTEGER NOT NULL, is_async INTEGER NOT NULL, is_static INTEGER NOT NULL, is_abstract INTEGER NOT NULL, visibility TEXT, confidence REAL NOT NULL, extractor_version INTEGER NOT NULL, input_fingerprint TEXT NOT NULL, extracted_at_ms INTEGER NOT NULL);
+                 CREATE TABLE module_imports (project_id TEXT NOT NULL, import_id TEXT PRIMARY KEY, file_id INTEGER NOT NULL REFERENCES files(file_id) ON DELETE CASCADE, source_specifier TEXT NOT NULL, import_kind TEXT NOT NULL, imported_name TEXT, local_name TEXT, is_type_only INTEGER NOT NULL, start_offset INTEGER NOT NULL, end_offset INTEGER NOT NULL, start_line INTEGER NOT NULL, start_column INTEGER NOT NULL, end_line INTEGER NOT NULL, end_column INTEGER NOT NULL, extractor_version INTEGER NOT NULL, input_fingerprint TEXT NOT NULL);
+                 CREATE TABLE module_exports (project_id TEXT NOT NULL, export_id TEXT PRIMARY KEY, file_id INTEGER NOT NULL REFERENCES files(file_id) ON DELETE CASCADE, exported_name TEXT, local_name TEXT, local_symbol_id TEXT, source_specifier TEXT, export_kind TEXT NOT NULL, is_type_only INTEGER NOT NULL, start_offset INTEGER NOT NULL, end_offset INTEGER NOT NULL, start_line INTEGER NOT NULL, start_column INTEGER NOT NULL, end_line INTEGER NOT NULL, end_column INTEGER NOT NULL, extractor_version INTEGER NOT NULL, input_fingerprint TEXT NOT NULL);
+                 CREATE TABLE dependency_config_state (project_id TEXT PRIMARY KEY, config_fingerprint TEXT NOT NULL, resolution_mode TEXT NOT NULL, config_json TEXT NOT NULL, diagnostics_json TEXT, updated_at_ms INTEGER NOT NULL);
+                 CREATE TABLE dependency_index_files (file_id INTEGER PRIMARY KEY REFERENCES files(file_id) ON DELETE CASCADE, project_id TEXT NOT NULL, symbol_input_fingerprint TEXT NOT NULL, config_fingerprint TEXT NOT NULL, resolver_version INTEGER NOT NULL, input_fingerprint TEXT NOT NULL, dep_count INTEGER NOT NULL, unresolved_count INTEGER NOT NULL, indexed_at_ms INTEGER NOT NULL);
+                 CREATE TABLE module_dependencies (project_id TEXT NOT NULL, dependency_id TEXT PRIMARY KEY, importer_file_id INTEGER NOT NULL REFERENCES files(file_id) ON DELETE CASCADE, target_file_id INTEGER REFERENCES files(file_id) ON DELETE SET NULL, source_specifier TEXT NOT NULL, dependency_kind TEXT NOT NULL, resolution_status TEXT NOT NULL, resolution_mode TEXT NOT NULL, is_type_only INTEGER NOT NULL, imported_name TEXT, local_name TEXT, source_export_name TEXT, start_offset INTEGER NOT NULL, end_offset INTEGER NOT NULL, start_line INTEGER NOT NULL, start_column INTEGER NOT NULL, end_line INTEGER NOT NULL, end_column INTEGER NOT NULL, resolved_package_name TEXT, resolved_subpath TEXT, diagnostic TEXT, resolver_version INTEGER NOT NULL, input_fingerprint TEXT NOT NULL, resolved_at_ms INTEGER NOT NULL);
+                 CREATE TABLE dependency_candidate_paths (candidate_path TEXT NOT NULL, importer_file_id INTEGER NOT NULL REFERENCES files(file_id) ON DELETE CASCADE, dependency_id TEXT NOT NULL REFERENCES module_dependencies(dependency_id) ON DELETE CASCADE, PRIMARY KEY (candidate_path, dependency_id));
+                 CREATE TABLE project_graph_file_state (file_id INTEGER PRIMARY KEY REFERENCES files(file_id) ON DELETE CASCADE, project_id TEXT NOT NULL, graph_version INTEGER NOT NULL, structural_fingerprint TEXT NOT NULL, semantic_fingerprint TEXT NOT NULL, symbol_count INTEGER NOT NULL DEFAULT 0, dependency_count INTEGER NOT NULL DEFAULT 0, updated_at_ms INTEGER NOT NULL);
+                 CREATE TABLE knowledge_units (ku_rowid INTEGER PRIMARY KEY AUTOINCREMENT, unit_id TEXT NOT NULL UNIQUE, project_id TEXT NOT NULL, unit_type TEXT NOT NULL, entity_type TEXT NOT NULL, entity_id TEXT NOT NULL, file_id INTEGER NULL REFERENCES files(file_id) ON DELETE CASCADE, title TEXT NOT NULL, relative_path TEXT NULL, searchable_text TEXT NOT NULL, summary_text TEXT NOT NULL, metadata_json TEXT NOT NULL, source_ref_json TEXT NOT NULL, knowledge_version INTEGER NOT NULL, input_fingerprint TEXT NOT NULL, updated_at_ms INTEGER NOT NULL);
+                 CREATE TRIGGER fail_v10_stamp
+                 BEFORE UPDATE ON storage_metadata
+                 WHEN NEW.schema_version = 10
+                 BEGIN
+                     SELECT RAISE(ABORT, 'injected v9->v10 failure');
+                 END;
+                 PRAGMA user_version = 8;",
+            )
+            .unwrap();
+            for ver in 1u32..=8u32 {
+                conn.execute(
+                    "INSERT INTO schema_migrations (version, description, applied_at_ms) VALUES (?1, 'seeded', 100)",
+                    rusqlite::params![ver],
+                )
+                .unwrap();
+            }
+            conn.execute(
+                "INSERT INTO storage_metadata VALUES (1, 8, 'codetraxis-storage/8 (sqlite-wal)', ?1, ?2, 100, 100, 100)",
+                rusqlite::params![resolved.project_id, resolved.canonical_root_str],
+            )
+            .unwrap();
+        }
+
+        let err = open_project_storage_internal(
+            &root_a,
+            Some(StorageOpenOptions {
+                data_dir: Some(data_dir_str.clone()),
+                ..Default::default()
+            }),
+        );
+        assert!(err.is_err());
+
+        // v8->v9 must have stamped version 9 (NOT 11), and v9->v10 must have rolled back
+        {
+            let conn = rusqlite::Connection::open(&resolved.db_path).unwrap();
+            let user_ver: u32 = conn
+                .query_row("PRAGMA user_version", [], |row| row.get(0))
+                .unwrap();
+            assert_eq!(user_ver, 9);
+            let (meta_ver, engine_ver): (u32, String) = conn
+                .query_row(
+                    "SELECT schema_version, storage_engine_version FROM storage_metadata WHERE id = 1",
+                    [],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .unwrap();
+            assert_eq!(meta_ver, 9);
+            assert_eq!(engine_ver, "codetraxis-storage/9 (sqlite-wal)");
+            let versions: Vec<u32> = read_migration_versions_and_descriptions(&conn)
+                .into_iter()
+                .map(|(v, _)| v)
+                .collect();
+            assert_eq!(versions, (1u32..=9u32).collect::<Vec<_>>());
+            assert!(!sqlite_table_exists(&conn, "symbol_references"));
+            assert!(!sqlite_table_exists(&conn, "reference_index_files"));
+            conn.execute_batch("DROP TRIGGER fail_v10_stamp;").unwrap();
+        }
+
+        // Recovery reopen completes v9 -> v10 -> v11 -> v12
+        let info = open_project_storage_internal(
+            &root_a,
+            Some(StorageOpenOptions {
+                data_dir: Some(data_dir_str),
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+        assert_eq!(info.schema_version, 12);
+        let inst = get_open_instance(&root_a).unwrap();
+        let guard = inst.writer.lock().unwrap();
+        let conn = guard.as_ref().unwrap();
+        let versions: Vec<u32> = read_migration_versions_and_descriptions(conn)
+            .into_iter()
+            .map(|(v, _)| v)
+            .collect();
+        assert_eq!(versions, (1u32..=12u32).collect::<Vec<_>>());
+        assert!(sqlite_table_exists(conn, "symbol_references"));
+        assert!(sqlite_table_exists(conn, "literal_index_files"));
+        assert!(sqlite_table_exists(conn, "source_literals"));
+    }
+
+    #[test]
+    fn test_prematurely_stamped_v12_missing_tables_or_indexes_rejected_without_mutation() {
+        // Case A: Stamped v12 but missing literal_index_files / source_literals (old v10->v11 premature v12 stamp)
+        {
+            let sb = TempSandbox::new("corrupt_v12_missing_tables");
+            let data_dir_str = sb.data_dir.to_string_lossy().into_owned();
+            let root_a = sb.project_a.to_string_lossy().into_owned();
+            let resolved =
+                paths::resolve_project_storage_paths(&root_a, Some(&data_dir_str), true).unwrap();
+            seed_v11_database(&resolved);
+            {
+                let conn = rusqlite::Connection::open(&resolved.db_path).unwrap();
+                conn.execute(
+                    "UPDATE storage_metadata SET schema_version = 12, storage_engine_version = ?1 WHERE id = 1",
+                    rusqlite::params![STORAGE_ENGINE_VERSION],
+                )
+                .unwrap();
+                conn.pragma_update(None, "user_version", 12u32).unwrap();
+            }
+
+            let res = open_project_storage_internal(
+                &root_a,
+                Some(StorageOpenOptions {
+                    data_dir: Some(data_dir_str),
+                    ..Default::default()
+                }),
+            );
+            assert!(matches!(res, Err(StorageError::SchemaInconsistency(_))));
+
+            // Verify zero silent mutation occurred on disk
+            let conn = rusqlite::Connection::open(&resolved.db_path).unwrap();
+            assert!(!sqlite_table_exists(&conn, "literal_index_files"));
+            assert!(!sqlite_table_exists(&conn, "source_literals"));
+            let user_ver: u32 = conn
+                .query_row("PRAGMA user_version", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(user_ver, 12);
+        }
+
+        // Case B: Stamped v12 with tables present but missing expected indexes
+        {
+            let sb = TempSandbox::new("corrupt_v12_missing_indexes");
+            let data_dir_str = sb.data_dir.to_string_lossy().into_owned();
+            let root_a = sb.project_a.to_string_lossy().into_owned();
+            let info = open_project_storage_internal(
+                &root_a,
+                Some(StorageOpenOptions {
+                    data_dir: Some(data_dir_str.clone()),
+                    ..Default::default()
+                }),
+            )
+            .unwrap();
+            close_project_storage_internal(&root_a).unwrap();
+
+            // Drop one graph index and one literal index to simulate an inconsistent v12 DB
+            {
+                let conn = rusqlite::Connection::open(&info.db_path).unwrap();
+                conn.execute_batch(
+                    "DROP INDEX idx_symref_graph_outgoing;
+                     DROP INDEX idx_literals_raw;",
+                )
+                .unwrap();
+            }
+
+            let res = open_project_storage_internal(
+                &root_a,
+                Some(StorageOpenOptions {
+                    data_dir: Some(data_dir_str),
+                    ..Default::default()
+                }),
+            );
+            assert!(matches!(res, Err(StorageError::SchemaInconsistency(_))));
+
+            // Verify neither index was silently recreated
+            let conn = rusqlite::Connection::open(&info.db_path).unwrap();
+            let recreated: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name IN ('idx_symref_graph_outgoing', 'idx_literals_raw')",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert_eq!(recreated, 0);
+        }
+
+        // Case C: Stamped v12 with literal tables present, but symbol_references still has old v10 CHECK (no 'ident_read')
+        {
+            let sb = TempSandbox::new("corrupt_v12_old_symref_check");
+            let data_dir_str = sb.data_dir.to_string_lossy().into_owned();
+            let root_a = sb.project_a.to_string_lossy().into_owned();
+            let resolved =
+                paths::resolve_project_storage_paths(&root_a, Some(&data_dir_str), true).unwrap();
+            seed_v10_database(&resolved);
+            {
+                let conn = rusqlite::Connection::open(&resolved.db_path).unwrap();
+                conn.execute_batch(schema::LITERAL_INDEX_DDL).unwrap();
+                conn.execute_batch(schema::REFERENCE_GRAPH_INDEX_DDL).unwrap();
+                conn.execute(
+                    "UPDATE storage_metadata SET schema_version = 12, storage_engine_version = ?1 WHERE id = 1",
+                    rusqlite::params![STORAGE_ENGINE_VERSION],
+                )
+                .unwrap();
+                conn.pragma_update(None, "user_version", 12u32).unwrap();
+            }
+
+            let res = open_project_storage_internal(
+                &root_a,
+                Some(StorageOpenOptions {
+                    data_dir: Some(data_dir_str),
+                    ..Default::default()
+                }),
+            );
+            assert!(matches!(res, Err(StorageError::SchemaInconsistency(_))));
+        }
+
+        // Case D: Stamped v11 (old v8->v9 bug) missing v10 tables — rejected BEFORE v11->v12 mutates DB
+        {
+            let sb = TempSandbox::new("corrupt_v11_missing_v10_tables");
+            let data_dir_str = sb.data_dir.to_string_lossy().into_owned();
+            let root_a = sb.project_a.to_string_lossy().into_owned();
+            let resolved =
+                paths::resolve_project_storage_paths(&root_a, Some(&data_dir_str), true).unwrap();
+            {
+                let conn = rusqlite::Connection::open(&resolved.db_path).unwrap();
+                conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+                conn.execute_batch(schema::SCHEMA_V1_DDL).unwrap();
+                conn.execute_batch(
+                    "DROP TABLE IF EXISTS source_literals;
+                     DROP TABLE IF EXISTS literal_index_files;
+                     DROP TABLE IF EXISTS symbol_references;
+                     DROP TABLE IF EXISTS reference_index_files;",
+                )
+                .unwrap();
+                conn.execute(
+                    "INSERT INTO storage_metadata (
+                        id, schema_version, storage_engine_version, project_id, canonical_root,
+                        created_at_ms, last_migration_at_ms, updated_at_ms
+                     ) VALUES (1, 11, 'codetraxis-storage/11 (sqlite-wal)', ?1, ?2, 1000, 1000, 1000)",
+                    rusqlite::params![resolved.project_id, resolved.canonical_root_str],
+                )
+                .unwrap();
+                conn.pragma_update(None, "user_version", 11u32).unwrap();
+            }
+
+            let res = open_project_storage_internal(
+                &root_a,
+                Some(StorageOpenOptions {
+                    data_dir: Some(data_dir_str),
+                    ..Default::default()
+                }),
+            );
+            assert!(matches!(res, Err(StorageError::SchemaInconsistency(_))));
+
+            // Verify v11->v12 did NOT mutate the DB
+            let conn = rusqlite::Connection::open(&resolved.db_path).unwrap();
+            let user_ver: u32 = conn
+                .query_row("PRAGMA user_version", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(user_ver, 11);
+            assert!(!sqlite_table_exists(&conn, "literal_index_files"));
+            assert!(!sqlite_table_exists(&conn, "source_literals"));
+        }
+    }
+
+    #[test]
+    fn test_concurrent_literal_search_single_call_never_returns_torn_page_and_tracks_write_epoch() {
+        let sb = TempSandbox::new("concurrent_literal_snapshot");
+        let data_dir_str = sb.data_dir.to_string_lossy().into_owned();
+        let root_a = sb.project_a.to_string_lossy().into_owned();
+
+        let info = open_project_storage_internal(
+            &root_a,
+            Some(StorageOpenOptions {
+                data_dir: Some(data_dir_str),
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+        let inst = get_open_instance(&info.canonical_root).unwrap();
+
+        let epoch0 = get_storage_write_epoch_internal(&info.canonical_root).unwrap();
+        assert_eq!(epoch0 % 2, 0);
+
+        upsert_files_batch_internal(
+            &inst,
+            vec![FileUpsertInput {
+                relative_path: "src/lit.ts".to_string(),
+                file_name: "lit.ts".to_string(),
+                parent_dir: "src".to_string(),
+                extension: "ts".to_string(),
+                entry_type: "file".to_string(),
+                size_bytes: 100,
+                modified_ms: 1000,
+                content_hash: Some("h1".to_string()),
+                last_observed_revision: 1,
+            }],
+        )
+        .unwrap();
+        let epoch1 = get_storage_write_epoch_internal(&info.canonical_root).unwrap();
+        assert_eq!(epoch1, epoch0 + 2);
+
+        let file = get_file_by_path_internal(&inst, "src/lit.ts")
+            .unwrap()
+            .unwrap();
+        let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let stop_writer = Arc::clone(&stop);
+        let inst_writer = Arc::clone(&inst);
+        let file_id = file.file_id;
+
+        // Writer thread alternates between 1 and 25 matching literals continuously.
+        let writer_handle = thread::spawn(move || {
+            let mut toggle = false;
+            let mut commits = 0u64;
+            while !stop_writer.load(Ordering::Relaxed) {
+                toggle = !toggle;
+                let count = if toggle { 1 } else { 25 };
+                let literals: Vec<SourceLiteralInput> = (0..count)
+                    .map(|k| SourceLiteralInput {
+                        literal_id: format!("lit_conc_{k}"),
+                        owner_symbol_id: None,
+                        literal_kind: "string".to_string(),
+                        raw_value: "'/api/concurrent'".to_string(),
+                        decoded_value: "/api/concurrent".to_string(),
+                        canonical_alias: Some("api_concurrent".to_string()),
+                        regexp_flags: None,
+                        is_dynamic_fragment: false,
+                        start_offset: (k * 20) as i64,
+                        end_offset: (k * 20 + 17) as i64,
+                        start_line: (k + 1) as i64,
+                        start_column: 0,
+                        end_line: (k + 1) as i64,
+                        end_column: 17,
+                    })
+                    .collect();
+                replace_file_literals_batch_internal(
+                    &inst_writer,
+                    vec![FileLiteralBundleInput {
+                        file_id,
+                        parse_fingerprint: "pf_conc".to_string(),
+                        extractor_version: 1,
+                        generation_revision: (commits + 1) as i64,
+                        index_status: Some("indexed".to_string()),
+                        literals,
+                    }],
+                )
+                .unwrap();
+                commits += 1;
+            }
+            commits
+        });
+
+        // Reader runs 300 iterations concurrently: COUNT(*) and SELECT must ALWAYS agree!
+        let mut observed_epoch_changes = 0u64;
+        for _ in 0..300 {
+            let e_before = inst.current_write_epoch();
+            let page = search_literals_page_internal(
+                &inst,
+                LiteralSearchOptions {
+                    query: "/api/concurrent".to_string(),
+                    limit: Some(50),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            let e_after = inst.current_write_epoch();
+            assert!(!page.has_more);
+            assert_eq!(
+                page.total_matched,
+                page.matches.len() as i64,
+                "single-call search_literals_page must never return torn total_matched vs matches"
+            );
+            assert!(
+                page.matches.is_empty() || page.matches.len() == 1 || page.matches.len() == 25
+            );
+            if e_before != e_after {
+                observed_epoch_changes += 1;
+            }
+        }
+
+        stop.store(true, Ordering::Relaxed);
+        let commits = writer_handle.join().unwrap();
+        assert!(commits > 0);
+        let final_epoch = get_storage_write_epoch_internal(&info.canonical_root).unwrap();
+        assert_eq!(final_epoch % 2, 0);
+        assert_eq!(final_epoch, epoch1 + commits * 2);
+        let _ = observed_epoch_changes;
     }
 }

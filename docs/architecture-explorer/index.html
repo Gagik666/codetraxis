@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>CodeTraxis Architecture Explorer</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#diagram">Skip to architecture</a>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">CT</span>
+        <div><strong>CodeTraxis</strong><span>Architecture &amp; Feature Explorer</span></div>
+      </div>
+      <div class="top-actions">
+        <label class="search-box">
+          <span class="sr-only">Search architecture</span>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+          <input id="search" type="search" placeholder="Search components, features, technologies…" autocomplete="off">
+        </label>
+        <button id="reset" class="button" type="button">Reset</button>
+      </div>
+    </header>
+
+    <nav id="view-tabs" class="view-tabs" aria-label="Explorer views"></nav>
+
+    <main>
+      <section class="hero">
+        <div>
+          <p class="eyebrow">SOURCE-VERIFIED SNAPSHOT</p>
+          <h1 id="view-title">Complete Architecture</h1>
+          <p id="view-description"></p>
+        </div>
+        <div class="legend" aria-label="Architecture layer legend">
+          <span><i class="dot rust"></i>Rust Core</span>
+          <span><i class="dot node"></i>Node / TypeScript</span>
+          <span><i class="dot runtime"></i>Runtime Agent</span>
+          <span><i class="dot ui"></i>Dashboard / IDE</span>
+          <span><i class="dot ai"></i>AI</span>
+          <span><i class="dot storage"></i>Persistence</span>
+        </div>
+      </section>
+
+      <section class="flow-bar" aria-label="Highlight a data flow">
+        <span>Highlight flow</span>
+        <div id="flow-buttons" class="flow-buttons"></div>
+      </section>
+
+      <div class="workspace">
+        <section id="diagram" class="diagram-card" tabindex="-1" aria-label="Interactive architecture diagram">
+          <div class="diagram-meta">
+            <span id="diagram-kicker"></span>
+            <span id="result-count" aria-live="polite"></span>
+          </div>
+          <div id="canvas" class="diagram-canvas">
+            <svg id="connectors" class="connectors" aria-hidden="true"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z"></path></marker></defs></svg>
+            <div id="nodes" class="nodes"></div>
+          </div>
+          <div id="view-note" class="view-note"></div>
+        </section>
+
+        <aside id="details" class="details-panel" aria-live="polite">
+          <div class="details-empty">
+            <span class="details-icon">⌁</span>
+            <h2>Select a component</h2>
+            <p>Click any block to inspect its responsibility, implementation, evidence, and limitations.</p>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <footer>
+      <span>Snapshot derived from repository implementation paths.</span>
+      <span>Static documentation · no runtime data or external network access</span>
+    </footer>
+  </div>
+  <script src="./app.js"></script>
+</body>
+</html>

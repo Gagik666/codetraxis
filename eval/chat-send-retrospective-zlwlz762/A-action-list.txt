@@ -1,0 +1,23 @@
+Ran list workspace root directory
+Ran list files in src directory
+Ran find chat and message files
+Ran find socket or stream files
+Analyzed ChatSendBar.tsx:L1-60
+Analyzed SmartChatSend.tsx:L1-250
+Analyzed chatEndpoints.ts:L1-28
+Analyzed chatService.ts:L1-140
+Analyzed ChatSlice.ts:L1-245
+Analyzed SmartChatSend.tsx:L250-431
+Analyzed reducers.ts:L1-250
+Analyzed asyncthunk.ts:L1-185
+Analyzed chatModel.tsx:L1-24
+Analyzed ChatMessages.tsx:L1-300
+Analyzed SmbChat1.tsx:L1-232
+Analyzed CommunityChatMessagesScreen.tsx:L1-285
+Analyzed ChatMessages.tsx:L301-410
+Ran search chat send and navigation usages
+Analyzed ChatSendItem.tsx:L1-154
+Analyzed types.ts:L1-81
+Analyzed ChatScreen.tsx:L1-200
+Analyzed axios.ts:L1-130
+Analyzed ChatGetItem.tsx:L1-90

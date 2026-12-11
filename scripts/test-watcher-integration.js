@@ -692,6 +692,7 @@ async function main() {
     try {
       const handle = watcherService.startWatcher(dir, undefined, { forceChokidar: true, debounceMs: 100 });
       assert(handle.backend === "chokidar", "Handle must use chokidar backend");
+      await handle.ready();
 
       fs.writeFileSync(path.join(dir, "fallback.txt"), "hello chokidar");
       await sleep(300);
@@ -728,6 +729,15 @@ async function main() {
       const m2 = handle2.getMetrics();
       assert(m2.rawEventsReceived > 0, "Project 2 must receive its events");
 
+      const p1Before = handle1.getMetrics().rawEventsReceived;
+      fs.writeFileSync(path.join(dir1, "p1-still-watched.txt"), "still active");
+      await sleep(200);
+      assert(
+        handle1.getMetrics().rawEventsReceived > p1Before,
+        "Opening project 2 must not stop project 1 watcher"
+      );
+
+      await handle1.close();
       await handle2.close();
     } finally {
       await watcherService.stopWatcher();
@@ -755,6 +765,42 @@ async function main() {
     } finally {
       cleanupTempDir(dir);
     }
+  });
+
+  await runTest("S18: Chokidar fallback watches paths deeper than ten levels", async () => {
+    const dir = createTempDir("s18-deep-fallback");
+    try {
+      const handle = watcherService.startWatcher(dir, undefined, {
+        forceChokidar: true,
+        debounceMs: 50,
+      });
+      await handle.ready();
+      const deepDir = path.join(dir, ...Array.from({ length: 14 }, (_, i) => `d${i}`));
+      fs.mkdirSync(deepDir, { recursive: true });
+      await sleep(150);
+      const before = handle.getMetrics().rawEventsReceived;
+      fs.writeFileSync(path.join(deepDir, "deep.ts"), "export const deep = true;");
+      await sleep(250);
+      assert(
+        handle.getMetrics().rawEventsReceived > before,
+        "Deep fallback file changes must be observed"
+      );
+      await handle.close();
+    } finally {
+      cleanupTempDir(dir);
+    }
+  });
+
+  await runTest("S19: Event accumulation overflow degrades to authoritative rescan", async () => {
+    const coalescer = new EventCoalescer();
+    for (let i = 0; i <= 10_000; i++) {
+      coalescer.recordEvent("change", `src/file-${i}.ts`, false);
+    }
+    const metrics = coalescer.getMetrics();
+    const summary = coalescer.flush();
+    assert(metrics.overflowRecoveries === 1, "Overflow recovery must be observable");
+    assert(summary.events.some((event) => event.kind === "rescan"), "Overflow must schedule rescan");
+    assert(summary.treeChanged === true, "Overflow rescan must invalidate the tree");
   });
 
   console.log(`\n${c.bold}Results: ${passed} passed, ${failed} failed.${c.reset}`);

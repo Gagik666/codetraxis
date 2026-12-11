@@ -1,9 +1,10 @@
 use napi_derive::napi;
 
-pub const CURRENT_SCHEMA_VERSION: u32 = 10;
-pub const STORAGE_ENGINE_VERSION: &str = "codetraxis-storage/10 (sqlite-wal)";
+pub const CURRENT_SCHEMA_VERSION: u32 = 12;
+pub const STORAGE_ENGINE_VERSION: &str = "codetraxis-storage/12 (sqlite-wal)";
 pub const MAX_REFERENCE_BATCH_FILES: usize = 1_000;
 pub const MAX_REFERENCES_PER_BATCH: usize = 100_000;
+pub const MAX_LITERALS_PER_FILE: usize = 100_000;
 pub const MAX_CANDIDATE_TARGETS_JSON_BYTES: usize = 4_096;
 pub const MAX_KNOWLEDGE_BATCH_UNITS: usize = 20_000;
 pub const DEFAULT_KNOWLEDGE_SEARCH_LIMIT: u32 = 30;
@@ -40,6 +41,102 @@ pub const MAX_BATCH_LOOKUP_PATHS: usize = 5_000;
 pub const DEFAULT_LIST_LIMIT: u32 = 200;
 pub const MAX_LIST_LIMIT: u32 = 1_000;
 pub const MAX_RELATIVE_PATH_BYTES: usize = 4_096;
+
+#[napi(object)]
+#[derive(Clone, Debug)]
+pub struct SourceLiteralInput {
+    pub literal_id: String,
+    pub owner_symbol_id: Option<String>,
+    pub literal_kind: String,
+    pub raw_value: String,
+    pub decoded_value: String,
+    pub canonical_alias: Option<String>,
+    pub regexp_flags: Option<String>,
+    pub is_dynamic_fragment: bool,
+    pub start_offset: i64,
+    pub end_offset: i64,
+    pub start_line: i64,
+    pub start_column: i64,
+    pub end_line: i64,
+    pub end_column: i64,
+}
+
+#[napi(object)]
+#[derive(Clone, Debug)]
+pub struct FileLiteralBundleInput {
+    pub file_id: i64,
+    pub parse_fingerprint: String,
+    pub extractor_version: u32,
+    pub generation_revision: i64,
+    pub index_status: Option<String>,
+    pub literals: Vec<SourceLiteralInput>,
+}
+
+#[napi(object)]
+#[derive(Clone, Debug)]
+pub struct StoredSourceLiteralRecord {
+    pub literal_id: String,
+    pub project_id: String,
+    pub file_id: i64,
+    pub relative_path: String,
+    pub owner_symbol_id: Option<String>,
+    pub literal_kind: String,
+    pub raw_value: String,
+    pub decoded_value: String,
+    pub canonical_alias: Option<String>,
+    pub regexp_flags: Option<String>,
+    pub is_dynamic_fragment: bool,
+    pub start_offset: i64,
+    pub end_offset: i64,
+    pub start_line: i64,
+    pub start_column: i64,
+    pub end_line: i64,
+    pub end_column: i64,
+    pub source_parse_fingerprint: String,
+    pub extractor_version: u32,
+    pub generation_revision: i64,
+    pub match_type: String,
+}
+
+#[napi(object)]
+#[derive(Clone, Debug, Default)]
+pub struct LiteralSearchOptions {
+    pub query: String,
+    pub compound_prefix: Option<bool>,
+    pub kinds: Option<Vec<String>>,
+    pub limit: Option<u32>,
+    pub offset: Option<u32>,
+}
+
+#[napi(object)]
+#[derive(Clone, Debug)]
+pub struct LiteralSearchPage {
+    pub matches: Vec<StoredSourceLiteralRecord>,
+    pub has_more: bool,
+    pub truncated: bool,
+    pub total_matched: i64,
+}
+
+#[napi(object)]
+#[derive(Clone, Debug)]
+pub struct LiteralReplaceResult {
+    pub files_processed: u32,
+    pub literals_persisted: u32,
+    pub duration_ms: f64,
+}
+
+#[napi(object)]
+#[derive(Clone, Debug)]
+pub struct LiteralIndexFileRecord {
+    pub file_id: i64,
+    pub project_id: String,
+    pub parse_fingerprint: String,
+    pub extractor_version: u32,
+    pub generation_revision: i64,
+    pub index_status: String,
+    pub literal_count: i64,
+    pub indexed_at_ms: i64,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SynchronousMode {
@@ -208,6 +305,14 @@ pub struct FileCursorOptions {
     pub after_file_id: Option<i64>,
     pub limit: Option<u32>,
     pub entry_type: Option<String>,
+}
+
+#[napi(object)]
+#[derive(Clone, Debug, Default)]
+pub struct FilePrefixCursorOptions {
+    pub prefix: String,
+    pub after_file_id: Option<i64>,
+    pub limit: Option<u32>,
 }
 
 #[napi(object)]
@@ -943,6 +1048,7 @@ pub struct GraphEdge {
     pub start_line: Option<u32>,
     pub resolved_package_name: Option<String>,
     pub diagnostic: Option<String>,
+    pub evidence_provenance: Option<String>,
 }
 
 #[napi(object)]
@@ -954,6 +1060,15 @@ pub struct GraphEdgeQueryOptions {
     pub include_unresolved: Option<bool>,
     pub limit: Option<u32>,
     pub offset: Option<u32>,
+}
+
+#[napi(object)]
+#[derive(Clone, Debug)]
+pub struct GraphEdgePageResult {
+    pub edges: Vec<GraphEdge>,
+    pub offset: u32,
+    pub limit: u32,
+    pub has_more: bool,
 }
 
 #[napi(object)]
@@ -1024,6 +1139,7 @@ pub struct GraphStatsResult {
     pub reexports_module_edge_count: i64,
     pub depends_on_package_edge_count: i64,
     pub imports_symbol_edge_count: i64,
+    pub symbol_reference_edge_count: i64,
     pub unresolved_dependency_count: i64,
     pub total_edge_count: i64,
     pub tracked_file_state_count: i64,
@@ -1143,10 +1259,21 @@ pub struct StoredKnowledgeUnitRecord {
 
 #[napi(object)]
 #[derive(Clone, Debug)]
+pub struct KnowledgeSearchLane {
+    pub lane_id: String,
+    pub fts_query: Option<String>,
+    pub path_terms: Option<Vec<String>>,
+    pub limit: Option<u32>,
+}
+
+#[napi(object)]
+#[derive(Clone, Debug)]
 pub struct KnowledgeSearchHit {
     pub unit: StoredKnowledgeUnitRecord,
     pub bm25_rank: f64,
     pub match_source: String,
+    pub matched_lanes: Option<Vec<String>>,
+    pub distinct_lane_count: Option<u32>,
 }
 
 #[napi(object)]
@@ -1157,6 +1284,30 @@ pub struct KnowledgeSearchOptions {
     pub like_terms: Option<Vec<String>>,
     pub unit_types: Option<Vec<String>>,
     pub limit: Option<u32>,
+    pub offset: Option<u32>,
+    pub lanes: Option<Vec<KnowledgeSearchLane>>,
+}
+
+#[napi(object)]
+#[derive(Clone, Debug)]
+pub struct KnowledgeSearchPage {
+    pub hits: Vec<KnowledgeSearchHit>,
+    pub has_more: bool,
+    pub truncated: bool,
+}
+
+#[napi(object)]
+#[derive(Clone, Debug)]
+pub struct DirectoryEntryStats {
+    pub direct_file_count: i64,
+    pub direct_directory_count: i64,
+}
+
+#[napi(object)]
+#[derive(Clone, Debug)]
+pub struct LanguageCount {
+    pub language: String,
+    pub count: i64,
 }
 
 #[napi(object)]
@@ -1271,6 +1422,7 @@ pub struct ReferenceQueryOptions {
     pub resolved_only: Option<bool>,
     pub min_confidence_tier: Option<String>,
     pub limit: Option<u32>,
+    pub offset: Option<u32>,
 }
 
 #[napi(object)]

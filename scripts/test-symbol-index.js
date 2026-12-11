@@ -30,6 +30,9 @@ const {
   resolveExtractedReferences,
   InMemoryIncrementalReferenceEngine,
 } = require("../server/dist/utils/indexer/symbols/referenceExtractor");
+const {
+  createReferenceIndexStage,
+} = require("../server/dist/utils/indexer/stages/referenceIndexStage");
 
 function makeTempDir(label) {
   return fs.mkdtempSync(path.join(os.tmpdir(), `codetraxis-p56-${label}-`));
@@ -605,6 +608,7 @@ export default { barrelViaDefaultObj };
       createSourceParsingStage(),
       createSymbolIndexStage(),
       createDependencyIndexStage(),
+      createReferenceIndexStage(),
       createProjectGraphStage(),
       createKnowledgeIndexStage(),
     ]);
@@ -614,7 +618,9 @@ export default { barrelViaDefaultObj };
 
     const sliceRec = await core.getFileByPath(projectRoot, "src/sliceModule.ts");
     const sliceSyms = await core.getSymbolsByFileId(projectRoot, sliceRec.fileId, { limit: 100 });
-    const sliceByName = new Map(sliceSyms.map((s) => [s.name, s]));
+    const sliceByName = new Map(
+      sliceSyms.filter((s) => s.parentSymbolId === null).map((s) => [s.name, s])
+    );
 
     assert.equal(sliceByName.get("alphaNamed")?.isExported, true);
     assert.equal(sliceByName.get("betaNamed")?.isExported, true);
@@ -1241,9 +1247,205 @@ async function testInMemoryIncrementalReferenceEngine(dataDir) {
   console.log("OK");
 }
 
+async function testExtractorV3LexicalAndNestedSemantics(dataDir) {
+  process.stdout.write(
+    "Test 9: Extractor v3 lexical identity, exact local references, nested objects & wrappers... "
+  );
+  const projectRoot = makeTempDir("extractor-v3");
+  try {
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/semantic.tsx"),
+      `import React, { forwardRef, memo } from "react";
+import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
+
+function consume(input: unknown) { return input; }
+function getVersion() { return Promise.resolve("1"); }
+export function scoped() {
+  let value = 1;
+  consume(value);
+  {
+    let value = 2;
+    consume(value);
+    return value;
+  }
+  try { consume(value); } catch (error) { consume(error); }
+  for (const item of [1]) { consume(item); }
+  [1].map(() => { const local = 1; return local; });
+  [2].map(() => { const local = 2; return local; });
+  return value;
+}
+
+export const endpointConfig = {
+  api: { version: "/api/version/" },
+  handlers: { save() { return true; } },
+};
+export const MemoScreen = memo(() => <div />);
+export const RefScreen = forwardRef((_props, _ref) => <div />);
+export const getVersionThunk = createAsyncThunk("start/version", async () => {
+  const response = await getVersion();
+  return response;
+});
+export const slice = createSlice({
+  name: "sample",
+  initialState: { count: 0 },
+  reducers: { increment(state) { state.count += 1; } },
+});
+`
+    );
+
+    const manager = new IndexPipelineManager({ dataDir });
+    manager.registerStages([
+      createProjectDiscoveryStage(),
+      createFileClassificationStage(),
+      createSourceParsingStage(),
+      createSymbolIndexStage(),
+      createDependencyIndexStage(),
+      createReferenceIndexStage(),
+    ]);
+    await manager.startProjectIndexing(projectRoot, { revision: 1 });
+    const pipelineStatus = await manager.waitForProjectIdle(projectRoot);
+    assert.equal(
+      pipelineStatus.stages["reference-index"]?.status,
+      "completed",
+      pipelineStatus.stages["reference-index"]?.lastError ?? "Reference Index did not complete"
+    );
+
+    const file = await core.getFileByPath(projectRoot, "src/semantic.tsx");
+    const symbols = await core.getSymbolsByFileId(projectRoot, file.fileId, { limit: 500 });
+    const artifact = await core.getAstArtifactByFileId(projectRoot, file.fileId);
+    assert.ok(artifact);
+    const doc = decodeAstDocument(artifact.payload, artifact.compression);
+
+    const values = symbols.filter((symbol) => symbol.name === "value");
+    const locals = symbols.filter((symbol) => symbol.name === "local");
+    assert.equal(values.length, 2, "outer and block bindings must both be indexed");
+    assert.equal(new Set(values.map((symbol) => symbol.symbolId)).size, 2);
+    assert.equal(locals.length, 2, "anonymous callbacks must own distinct local identities");
+    assert.equal(new Set(locals.map((symbol) => symbol.symbolId)).size, 2);
+
+    const scoped = symbols.find((symbol) => symbol.name === "scoped");
+    assert.ok(scoped);
+    for (const symbol of [...values, ...locals]) {
+      assert.equal(symbol.parentSymbolId, scoped.symbolId);
+    }
+    assert.equal(symbols.filter((symbol) => symbol.name === "error").length, 1);
+    assert.equal(symbols.filter((symbol) => symbol.name === "item").length, 1);
+    const thunk = symbols.find((symbol) => symbol.name === "getVersionThunk");
+    const response = symbols.find((symbol) => symbol.name === "response");
+    assert.ok(thunk && response);
+    assert.equal(response.parentSymbolId, thunk.symbolId);
+
+    const refs = extractReferencesFromAst(doc, file.fileId, symbols);
+    const resolved = resolveExtractedReferences(refs, {
+      symbolsByFileId: new Map([[file.fileId, symbols]]),
+      depsByImporterFileId: new Map([[file.fileId, []]]),
+      exportsByFileId: new Map([[file.fileId, []]]),
+      docsByFileId: new Map([[file.fileId, doc]]),
+    });
+    const valueRefs = resolved.filter(
+      (reference) => reference.sourceName === "value" && reference.status === "resolved"
+    );
+    assert.ok(valueRefs.length >= 4, "call arguments and return reads must be retained");
+    assert.equal(
+      new Set(valueRefs.map((reference) => reference.targetSymbolId)).size,
+      2,
+      "nested and outer value reads must resolve to different declarations"
+    );
+    for (const reference of valueRefs) {
+      assert.equal(reference.reason, "resolved_lexical");
+    }
+    for (const name of ["error", "item", "local"]) {
+      const matching = resolved.filter(
+        (reference) => reference.sourceName === name && reference.status === "resolved"
+      );
+      assert.ok(matching.length > 0, `${name} reads must resolve lexically`);
+      assert.ok(matching.every((reference) => reference.reason === "resolved_lexical"));
+    }
+    const getVersionCall = resolved.find(
+      (reference) =>
+        reference.sourceName === "getVersion" && reference.refKind === "calls_symbol"
+    );
+    assert.equal(getVersionCall?.status, "resolved");
+    assert.equal(getVersionCall?.targetSymbolName, "getVersion");
+    const persistedRefs = await core.queryOutgoingReferences(projectRoot, file.fileId, {
+      limit: 500,
+    });
+    const persistedValueTargets = new Set(
+      persistedRefs
+        .filter(
+          (reference) =>
+            reference.sourceName === "value" && reference.resolutionStatus === "resolved"
+        )
+        .map((reference) => reference.targetSymbolId)
+    );
+    assert.equal(
+      persistedValueTargets.size,
+      2,
+      `Reference Index must persist both exact lexical targets; stored=${JSON.stringify(
+        persistedRefs.map((reference) => ({
+          sourceName: reference.sourceName,
+          status: reference.resolutionStatus,
+          target: reference.targetSymbolId,
+          reason: reference.resolutionReason,
+        }))
+      )}`
+    );
+    assert.ok(
+      persistedRefs.some(
+        (reference) =>
+          reference.sourceName === "value" && reference.provenance === "ident_read"
+      ),
+      "return reads must preserve ident_read provenance"
+    );
+    assert.ok(
+      persistedRefs.some(
+        (reference) =>
+          reference.sourceName === "value" && reference.provenance === "ident_arg"
+      ),
+      "call-argument reads must preserve ident_arg provenance"
+    );
+
+    const propertyNames = new Set(
+      symbols.filter((symbol) => symbol.kind === "property" || symbol.kind === "method")
+        .map((symbol) => symbol.qualifiedName)
+    );
+    assert.ok(propertyNames.has("endpointConfig.api"));
+    assert.ok(propertyNames.has("endpointConfig.api.version"));
+    assert.ok(propertyNames.has("endpointConfig.handlers.save"));
+    assert.ok(
+      propertyNames.has("slice.reducers.increment"),
+      `missing nested Redux member; extracted: ${Array.from(propertyNames).sort().join(", ")}`
+    );
+    assert.equal(symbols.find((symbol) => symbol.name === "MemoScreen")?.semanticRole, "component");
+    assert.equal(symbols.find((symbol) => symbol.name === "RefScreen")?.semanticRole, "component");
+
+    const firstIds = symbols.map((symbol) => symbol.symbolId).sort();
+    await manager.invalidateStage(
+      projectRoot,
+      SYMBOL_INDEX_STAGE_ID,
+      "determinism check",
+      { fullReset: true, affectedPaths: [], reasons: ["determinism check"] },
+      { autoSchedule: true }
+    );
+    await manager.waitForProjectIdle(projectRoot);
+    const secondIds = (await core.getSymbolsByFileId(projectRoot, file.fileId, { limit: 500 }))
+      .map((symbol) => symbol.symbolId)
+      .sort();
+    assert.deepEqual(secondIds, firstIds, "unchanged source must keep stable symbol IDs");
+    await manager.shutdownPipeline();
+  } finally {
+    rmSafe(projectRoot);
+  }
+  console.log("OK");
+}
+
 async function main() {
   const dataDir = makeTempDir("appdata");
   try {
+    if (process.env.CODETRAXIS_TEST_EXTRACTOR_V3_ONLY === "1") {
+      await testExtractorV3LexicalAndNestedSemantics(dataDir);
+      return;
+    }
     await testAstExtractionAndReactHeuristics(dataDir);
     await testImportsExportsAndLinks(dataDir);
     await testIdentitySearchPaginationAndIncremental(dataDir);
@@ -1252,6 +1454,7 @@ async function main() {
     await testInMemoryReferenceExtractionAndBarrels(dataDir);
     await testRelationshipSemanticsAndCallbackClassification(dataDir);
     await testInMemoryIncrementalReferenceEngine(dataDir);
+    await testExtractorV3LexicalAndNestedSemantics(dataDir);
     console.log("\nALL PHASE 5.6 SYMBOL INDEX TESTS PASSED!");
   } finally {
     await core.closeAllProjectStorages().catch(() => {});

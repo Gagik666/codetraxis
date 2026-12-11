@@ -47,6 +47,59 @@
   color: #838184;
 }
 
+.sourceSection {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  margin: -2px 0 12px;
+}
+
+.sourceLabel {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #838184;
+}
+
+.sourceLocation {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  gap: 0;
+  padding: 3px 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: #75beff;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.sourceLocation:hover {
+  background: rgba(117, 190, 255, 0.1);
+  text-decoration: underline;
+}
+
+.sourceLocation:focus-visible {
+  outline: none;
+  border-color: #75beff;
+  box-shadow: 0 0 0 2px rgba(117, 190, 255, 0.25);
+}
+
+.sourceFunction {
+  color: #9cdcfe;
+}
+
+.sourceOpenIcon {
+  margin-left: 6px;
+  color: #75beff;
+  text-decoration: none;
+}
+
 .tabBar {
   display: flex;
   align-items: center;

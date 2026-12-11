@@ -589,7 +589,36 @@ async function runTests() {
       await mgr.waitForProjectIdle(projC);
       assert.equal(stageHits.disc, 4);
 
-      assert.equal(adapter.getMetrics().totalBatchesDispatched, 5);
+      // A delayed watcher batch must not manufacture a new revision. Within one
+      // coalescing window the highest observed revision remains authoritative.
+      await adapter.recordChanges(
+        projC,
+        [{ kind: "change", path: "src/app.ts", isDir: false, revision: 17 }],
+        17
+      );
+      await adapter.recordChanges(
+        projC,
+        [{ kind: "change", path: "src/app.ts", isDir: false, revision: 16 }],
+        16
+      );
+      await adapter.flushAll();
+      await mgr.waitForProjectIdle(projC);
+      assert.equal(mgr.getProjectPipelineStatus(projC).currentRevision, 17);
+
+      await adapter.recordChanges(
+        projC,
+        [{ kind: "change", path: "src/app.ts", isDir: false, revision: 16 }],
+        16
+      );
+      await adapter.flushAll();
+      await mgr.waitForProjectIdle(projC);
+      assert.equal(
+        mgr.getProjectPipelineStatus(projC).currentRevision,
+        17,
+        "stale watcher revision must not advance the pipeline revision"
+      );
+
+      assert.equal(adapter.getMetrics().totalBatchesDispatched, 7);
       adapter.dispose();
       await mgr.shutdownPipeline();
     }

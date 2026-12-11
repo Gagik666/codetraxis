@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "seed": "codetraxis-phase9a-v1",
+  "runs": [
+    {
+      "order": 1,
+      "runId": "trigger_checkout_retry-r3-A",
+      "taskId": "trigger_checkout_retry",
+      "repetition": 3,
+      "arm": "A"
+    },
+    {
+      "order": 2,
+      "runId": "control_architecture-r1-A",
+      "taskId": "control_architecture",
+      "repetition": 1,
+      "arm": "A"
+    },
+    {
+      "order": 3,
+      "runId": "control_architecture-r1-B",
+      "taskId": "control_architecture",
+      "repetition": 1,
+      "arm": "B"
+    },
+    {
+      "order": 4,
+      "runId": "endpoint_trace_orders-r3-B",
+      "taskId": "endpoint_trace_orders",
+      "repetition": 3,
+      "arm": "B"
+    },
+    {
+      "order": 5,
+      "runId": "dependency_impact_api_error-r3-B",
+      "taskId": "dependency_impact_api_error",
+      "repetition": 3,
+      "arm": "B"
+    },
+    {
+      "order": 6,
+      "runId": "caller_chain_api_request-r1-A",
+      "taskId": "caller_chain_api_request",
+      "repetition": 1,
+      "arm": "A"
+    },
+    {
+      "order": 7,
+      "runId": "dependency_impact_api_error-r1-B",
+      "taskId": "dependency_impact_api_error",
+      "repetition": 1,
+      "arm": "B"
+    },
+    {
+      "order": 8,
+      "runId": "endpoint_trace_orders-r1-B",
+      "taskId": "endpoint_trace_orders",
+      "repetition": 1,
+      "arm": "B"
+    },
+    {
+      "order": 9,
+      "runId": "caller_chain_api_request-r2-B",
+      "taskId": "caller_chain_api_request",
+      "repetition": 2,
+      "arm": "B"
+    },
+    {
+      "order": 10,
+      "runId": "dependency_impact_api_error-r3-A",
+      "taskId": "dependency_impact_api_error",
+      "repetition": 3,
+      "arm": "A"
+    },
+    {
+      "order": 11,
+      "runId": "trigger_checkout_retry-r1-B",
+      "taskId": "trigger_checkout_retry",
+      "repetition": 1,
+      "arm": "B"
+    },
+    {
+      "order": 12,
+      "runId": "caller_chain_api_request-r2-A",
+      "taskId": "caller_chain_api_request",
+      "repetition": 2,
+      "arm": "A"
+    },
+    {
+      "order": 13,
+      "runId": "dependency_impact_api_error-r1-A",
+      "taskId": "dependency_impact_api_error",
+      "repetition": 1,
+      "arm": "A"
+    },
+    {
+      "order": 14,
+      "runId": "dependency_impact_api_error-r2-B",
+      "taskId": "dependency_impact_api_error",
+      "repetition": 2,
+      "arm": "B"
+    },
+    {
+      "order": 15,
+      "runId": "trigger_checkout_retry-r2-A",
+      "taskId": "trigger_checkout_retry",
+      "repetition": 2,
+      "arm": "A"
+    },
+    {
+      "order": 16,
+      "runId": "control_architecture-r2-B",
+      "taskId": "control_architecture",
+      "repetition": 2,
+      "arm": "B"
+    },
+    {
+      "order": 17,
+      "runId": "trigger_checkout_retry-r2-B",
+      "taskId": "trigger_checkout_retry",
+      "repetition": 2,
+      "arm": "B"
+    },
+    {
+      "order": 18,
+      "runId": "trigger_checkout_retry-r3-B",
+      "taskId": "trigger_checkout_retry",
+      "repetition": 3,
+      "arm": "B"
+    },
+    {
+      "order": 19,
+      "runId": "control_architecture-r3-A",
+      "taskId": "control_architecture",
+      "repetition": 3,
+      "arm": "A"
+    },
+    {
+      "order": 20,
+      "runId": "caller_chain_api_request-r3-B",
+      "taskId": "caller_chain_api_request",
+      "repetition": 3,
+      "arm": "B"
+    },
+    {
+      "order": 21,
+      "runId": "endpoint_trace_orders-r2-A",
+      "taskId": "endpoint_trace_orders",
+      "repetition": 2,
+      "arm": "A"
+    },
+    {
+      "order": 22,
+      "runId": "dependency_impact_api_error-r2-A",
+      "taskId": "dependency_impact_api_error",
+      "repetition": 2,
+      "arm": "A"
+    },
+    {
+      "order": 23,
+      "runId": "endpoint_trace_orders-r2-B",
+      "taskId": "endpoint_trace_orders",
+      "repetition": 2,
+      "arm": "B"
+    },
+    {
+      "order": 24,
+      "runId": "control_architecture-r3-B",
+      "taskId": "control_architecture",
+      "repetition": 3,
+      "arm": "B"
+    },
+    {
+      "order": 25,
+      "runId": "caller_chain_api_request-r3-A",
+      "taskId": "caller_chain_api_request",
+      "repetition": 3,
+      "arm": "A"
+    },
+    {
+      "order": 26,
+      "runId": "endpoint_trace_orders-r3-A",
+      "taskId": "endpoint_trace_orders",
+      "repetition": 3,
+      "arm": "A"
+    },
+    {
+      "order": 27,
+      "runId": "endpoint_trace_orders-r1-A",
+      "taskId": "endpoint_trace_orders",
+      "repetition": 1,
+      "arm": "A"
+    },
+    {
+      "order": 28,
+      "runId": "trigger_checkout_retry-r1-A",
+      "taskId": "trigger_checkout_retry",
+      "repetition": 1,
+      "arm": "A"
+    },
+    {
+      "order": 29,
+      "runId": "caller_chain_api_request-r1-B",
+      "taskId": "caller_chain_api_request",
+      "repetition": 1,
+      "arm": "B"
+    },
+    {
+      "order": 30,
+      "runId": "control_architecture-r2-A",
+      "taskId": "control_architecture",
+      "repetition": 2,
+      "arm": "A"
+    }
+  ]
+}

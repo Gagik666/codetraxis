@@ -24,7 +24,7 @@ CodeTraxis never adds provider API keys or executes external LLMs directly. Run 
    ```
    (And uninstall before running pure **Baseline** mode: `node bin/cli.js skill uninstall --client cursor --project eval/phase81/benchmark-workspace`.)
 3. Open a fresh chat window for each trial (minimum **3 trials** per condition, randomized Baseline vs Assisted order), keeping the exact model pinned (disable Auto routing).
-4. Record trial answers, executed `codetraxis.mjs` commands, and host-reported token usage in a `trials.json` array matching `scoreSingleTrial`.
+4. Record trial answers, authenticated REST request counts, and host-reported token usage in a `trials.json` array matching `scoreSingleTrial`.
 5. Run automated scoring:
    ```bash
    node eval/phase81/score-evaluation.js --trials eval/phase81/results/trials.json --out eval/phase81/results/scorecard.json
@@ -32,7 +32,9 @@ CodeTraxis never adds provider API keys or executes external LLMs directly. Run 
 
 ## Pure-Retrieval Mode & Ripgrep Baseline (No LLM)
 
-Run deterministic retrieval evaluation directly against Halper (or any registered project) comparing `codetraxis` (`context build`, `knowledge search`, `symbols find`, `graph dependents`) against a `ripgrep` baseline:
+Run deterministic retrieval evaluation directly against Halper (or any registered project) comparing authenticated CodeTraxis REST retrieval against a `ripgrep` baseline:
+
+Provide the approved loopback base in `CODETRAXIS_LOCAL_API_URL` and provision `CODETRAXIS_LOCAL_API_TOKEN` privately. Pass the registered project ID via `--project-id` or `CODETRAXIS_PROJECT_ID`.
 
 ```bash
 node eval/phase81/run-pure-retrieval-eval.js \

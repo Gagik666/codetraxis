@@ -13,6 +13,12 @@ import {
   redactUrl,
   redactHeaders,
   redactStringValue,
+  sanitizeCallSiteStack,
+  resolveCallSiteCaptureMode,
+  shouldRetainCallSite,
+  consumeCallSiteContext,
+  __tv_captureCallSite,
+  getRuntimeMeta,
 } from "../shared";
 
 const INSTALLED_KEY = "__tv_xhr_installed__";
@@ -71,6 +77,34 @@ export function setupXhrInterceptor(bridge: TreeViewerBridge): void {
       let reqHeaders: Record<string, string> | undefined;
       let start = 0;
       let requestBody: unknown;
+      // Synchronous bounded call-site capture at send() entry.
+      // Prefer the application-level stack handed over by the Axios `_request` instrumentation
+      // (consumed once, only valid inside the synchronous adapter call); otherwise capture here.
+      const callSiteMode = resolveCallSiteCaptureMode(bridge.config);
+      let pendingCallSiteStack: string | undefined =
+        consumeCallSiteContext() ?? __tv_captureCallSite(bridge.config);
+      // Listeners are scoped to THIS send() so reused XHR objects never replay a previous request.
+      const attached: Array<[string, () => void]> = [];
+      const detachAll = () => {
+        for (const [t, h] of attached) {
+          try { this.removeEventListener(t, h); } catch { /* ignore */ }
+        }
+        attached.length = 0;
+      };
+      const once = (type: string, fn: () => void) => {
+        const handler = () => {
+          detachAll();
+          fn();
+        };
+        attached.push([type, handler]);
+        this.addEventListener(type, handler);
+      };
+      const retained = (failed: boolean): string | undefined => {
+        const raw = pendingCallSiteStack;
+        pendingCallSiteStack = undefined;
+        if (!raw || !shouldRetainCallSite(callSiteMode, failed)) return undefined;
+        return sanitizeCallSiteStack(raw, bridge.config);
+      };
 
       try {
         const redaction = bridge.config?.redaction;
@@ -94,10 +128,12 @@ export function setupXhrInterceptor(bridge: TreeViewerBridge): void {
 
         bridge.send({
           id, type: "network", transport: "xhr", method, url: safeUrl,
-          requestBody, requestHeaders: reqHeaders, state: "pending", timestamp: start,
+          requestBody, requestHeaders: reqHeaders,
+          state: "pending", transportState: "pending", httpOutcome: "unknown",
+          timestamp: start,
         });
 
-        this.addEventListener("load", () => {
+        once("load", () => {
           try {
             let responseBody: unknown;
             const respType = this.responseType || "";
@@ -145,28 +181,74 @@ export function setupXhrInterceptor(bridge: TreeViewerBridge): void {
               }
             } catch { /* ignore */ }
 
+            const hasHttpStatus = typeof this.status === "number" && this.status > 0;
+            const httpOk = hasHttpStatus && this.status >= 200 && this.status < 400;
+            const callSiteStack = retained(!httpOk);
             bridge.send({
               id, type: "network", transport: "xhr", method, url: safeUrl,
-              status: this.status, requestBody, requestHeaders: reqHeaders,
+              status: this.status,
+              httpStatus: hasHttpStatus ? this.status : undefined,
+              requestBody, requestHeaders: reqHeaders,
               responseBody, responseHeaders,
-              state: this.status >= 200 && this.status < 400 ? "success" : "error",
+              state: httpOk ? "success" : "error",
+              transportState: hasHttpStatus ? "success" : "error",
+              httpOutcome: hasHttpStatus ? (httpOk ? "success" : "failure") : "unknown",
               duration: Date.now() - start, timestamp: start,
+              ...(callSiteStack ? { callSiteStack, runtimeMeta: getRuntimeMeta() } : {}),
             });
           } catch { /* never break application load handler */ }
         });
 
-        this.addEventListener("error", () => {
+        once("error", () => {
           try {
+            const callSiteStack = retained(true);
             bridge.send({
               id, type: "network", transport: "xhr", method, url: safeUrl,
               requestBody, requestHeaders: reqHeaders,
-              state: "error", duration: Date.now() - start, timestamp: start,
+              state: "error", transportState: "error", httpOutcome: "unknown",
+              duration: Date.now() - start, timestamp: start,
+              ...(callSiteStack ? { callSiteStack, runtimeMeta: getRuntimeMeta() } : {}),
             });
           } catch { /* never break application error handler */ }
         });
+
+        once("timeout", () => {
+          try {
+            const callSiteStack = retained(true);
+            bridge.send({
+              id, type: "network", transport: "xhr", method, url: safeUrl,
+              requestBody, requestHeaders: reqHeaders,
+              state: "error", transportState: "error", httpOutcome: "unknown",
+              error: { name: "TimeoutError", message: "XHR request timed out" },
+              duration: Date.now() - start, timestamp: start,
+              ...(callSiteStack ? { callSiteStack, runtimeMeta: getRuntimeMeta() } : {}),
+            });
+          } catch { /* never break application timeout handler */ }
+        });
+
+        once("abort", () => {
+          try {
+            const callSiteStack = retained(true);
+            bridge.send({
+              id, type: "network", transport: "xhr", method, url: safeUrl,
+              requestBody, requestHeaders: reqHeaders,
+              state: "error", transportState: "aborted", httpOutcome: "unknown",
+              error: { name: "AbortError", message: "XHR request aborted" },
+              duration: Date.now() - start, timestamp: start,
+              ...(callSiteStack ? { callSiteStack, runtimeMeta: getRuntimeMeta() } : {}),
+            });
+          } catch { /* never break application abort handler */ }
+        });
       } catch { /* never break original XHR send */ }
 
-      return _origSend.apply(this, [body]);
+      try {
+        return _origSend.apply(this, [body]);
+      } catch (err) {
+        // send() itself threw (e.g. InvalidStateError): no terminal event will fire for this attempt.
+        detachAll();
+        pendingCallSiteStack = undefined;
+        throw err;
+      }
     };
   } catch { /* not available */ }
 }

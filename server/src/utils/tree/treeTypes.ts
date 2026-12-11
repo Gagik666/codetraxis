@@ -12,6 +12,7 @@ export interface SnapshotNode {
   parentPath: string; // "" for top-level entries
   size?: number;
   modifiedMs?: number;
+  contentHash?: string;
   gitStatus?: GitStatus;
 }
 
@@ -25,6 +26,7 @@ export interface TreeNode {
   gitStatus?: GitStatus;
   size?: number;
   modifiedMs?: number;
+  contentHash?: string;
   children?: TreeNode[];
 }
 

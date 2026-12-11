@@ -22,8 +22,16 @@ type ProjectEvent =
   | TreePatchMessage
   | TreeResyncMessage;
 
-const WS_URL = `ws://localhost:3333/ws`;
 const RECONNECT_MS = 3000;
+
+function getWatcherWsUrl(): string {
+  if (typeof window === "undefined") {
+    return "ws://localhost:3333/ws";
+  }
+  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+  const host = window.location.host || "localhost:3333";
+  return `${protocol}//${host}/ws`;
+}
 
 export const useProjectWatcher = () => {
   const dispatch = useDispatch<AppDispatch>();
@@ -40,7 +48,7 @@ export const useProjectWatcher = () => {
 
   useEffect(() => {
     const connect = () => {
-      const ws = new WebSocket(WS_URL);
+      const ws = new WebSocket(getWatcherWsUrl());
       wsRef.current = ws;
 
       ws.onopen = () => {

@@ -11,7 +11,13 @@ import {
 } from "../../../native/codetraxisCore";
 import { loadGitignore } from "../../file/gitignoreLoader";
 import type { ProjectTreeSnapshot } from "../../tree/projectTreeSnapshot";
-import { StageCancelledError } from "../stageErrors";
+import { IncompleteInputError, StageCancelledError } from "../stageErrors";
+import {
+  findManagedSkillBundleRoot,
+  findManagedSkillCandidateRoot,
+  getManagedSkillBundleRoots,
+  isManagedSkillMetadataPath,
+} from "../../../skills/managedSkillBundles";
 import type {
   IndexStage,
   IndexStageContext,
@@ -20,7 +26,7 @@ import type {
 } from "../stageTypes";
 
 export const PROJECT_DISCOVERY_STAGE_ID = "project-discovery";
-export const PROJECT_DISCOVERY_STAGE_VERSION = 1;
+export const PROJECT_DISCOVERY_STAGE_VERSION = 3;
 
 export type SnapshotLookup = (canonicalRoot: string) => ProjectTreeSnapshot | null | undefined;
 
@@ -81,7 +87,7 @@ function fromScanEntry(entry: ScanEntry, revision: number): FileUpsertInput {
     entryType,
     sizeBytes: entryType === "folder" ? 0 : Math.max(0, Math.trunc(entry.size ?? 0)),
     modifiedMs: Math.round(entry.modifiedMs ?? 0),
-    contentHash: null,
+    contentHash: entry.contentHash ?? null,
     lastObservedRevision: revision,
   };
 }
@@ -96,7 +102,7 @@ function fromScanNode(node: ScanNode, revision: number): FileUpsertInput {
     entryType,
     sizeBytes: entryType === "folder" ? 0 : Math.max(0, Math.trunc(node.size ?? 0)),
     modifiedMs: Math.round(node.modifiedMs ?? 0),
-    contentHash: null,
+    contentHash: node.contentHash ?? null,
     lastObservedRevision: revision,
   };
 }
@@ -112,6 +118,31 @@ function hashFileIfExists(filePath: string): string {
   } catch {
     return "missing";
   }
+}
+
+function fingerprintSnapshot(snapshot: ProjectTreeSnapshot | null | undefined): string {
+  if (!snapshot) return "snapshot-unavailable";
+  const hash = crypto.createHash("sha256");
+  hash.update(snapshot.isScanComplete() ? "complete\0" : "incomplete\0");
+  const nodes = Array.from(snapshot.getNodesByPath().values()).sort((a, b) =>
+    a.path.localeCompare(b.path)
+  );
+  for (const node of nodes) {
+    hash.update(node.path);
+    hash.update("\0");
+    hash.update(node.type);
+    hash.update("\0");
+    hash.update(String(node.size ?? ""));
+    hash.update("\0");
+    hash.update(String(node.modifiedMs ?? ""));
+    hash.update("\0");
+    hash.update(node.contentHash ?? "");
+    hash.update("\n");
+  }
+  for (const issue of snapshot.getScanIssues()) {
+    hash.update(`issue\0${issue.path}\0${issue.kind}\0${issue.message}\n`);
+  }
+  return hash.digest("hex");
 }
 
 export function createProjectDiscoveryStage(
@@ -160,8 +191,14 @@ export function createProjectDiscoveryStage(
           };
         }
 
-        const rel = change.path.replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+        let rel = change.path.replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
         if (!rel) return { invalidate: false };
+
+        // The ownership marker changes the indexing status of the complete
+        // installer-owned subtree, not only metadata.json itself.
+        if (isManagedSkillMetadataPath(rel)) {
+          rel = findManagedSkillCandidateRoot(rel) ?? rel;
+        }
 
         if (rel === ".gitignore" || rel.endsWith("/.gitignore")) {
           ignoreCache.delete(canonicalRoot);
@@ -217,6 +254,7 @@ export function createProjectDiscoveryStage(
         includeHidden: true,
         followSymlinks: false,
         rootGitignoreHash: hashFileIfExists(path.join(canonicalRoot, ".gitignore")),
+        filesystemSnapshotFingerprint: fingerprintSnapshot(options.getSnapshot?.(canonicalRoot)),
       };
     },
 
@@ -233,6 +271,7 @@ export function createProjectDiscoveryStage(
         scope.affectedPaths.length <= batchSize;
 
       if (canRunIncremental) {
+        const managedRoots = getManagedSkillBundleRoots(ctx.canonicalRoot);
         let upserts: FileUpsertInput[] = [];
         const deletePrefixes: string[] = [];
         const handledRenamePaths = new Set<string>();
@@ -270,6 +309,12 @@ export function createProjectDiscoveryStage(
           handledRenamePaths.add(pair.oldPath);
           handledRenamePaths.add(pair.newPath);
 
+          const managedNewRoot = findManagedSkillBundleRoot(ctx.canonicalRoot, pair.newPath);
+          if (managedNewRoot) {
+            deletePrefixes.push(pair.oldPath, managedNewRoot);
+            continue;
+          }
+
           const meta = getEntryMetadata(ctx.canonicalRoot, pair.newPath);
           if (!meta) {
             deletePrefixes.push(pair.oldPath, pair.newPath);
@@ -299,6 +344,7 @@ export function createProjectDiscoveryStage(
             const sub = await scanSubtree(ctx.canonicalRoot, meta.path, {
               respectGitignore: true,
               includeEntries: true,
+              exclude: managedRoots,
             });
             for (const entry of sub.entries ?? []) {
               upserts.push(fromScanEntry(entry, ctx.inputRevision));
@@ -314,6 +360,12 @@ export function createProjectDiscoveryStage(
         for (const relPath of scope.affectedPaths) {
           throwIfAborted(ctx);
           if (handledRenamePaths.has(relPath) || !isSafeRelativePath(relPath)) {
+            continue;
+          }
+
+          const managedRoot = findManagedSkillBundleRoot(ctx.canonicalRoot, relPath);
+          if (managedRoot) {
+            deletePrefixes.push(managedRoot);
             continue;
           }
 
@@ -336,6 +388,7 @@ export function createProjectDiscoveryStage(
             const sub = await scanSubtree(ctx.canonicalRoot, meta.path, {
               respectGitignore: true,
               includeEntries: true,
+              exclude: managedRoots,
             });
             for (const entry of sub.entries ?? []) {
               upserts.push(fromScanEntry(entry, ctx.inputRevision));
@@ -375,6 +428,8 @@ export function createProjectDiscoveryStage(
       let updated = 0;
       let unchanged = 0;
       let usedSnapshot = false;
+      let scanComplete = true;
+      let scanIssues: readonly { path: string; kind: string; message: string }[] = [];
 
       let knownTotal: number | undefined;
       const existingSnapshot =
@@ -407,11 +462,14 @@ export function createProjectDiscoveryStage(
 
       if (existingSnapshot && existingSnapshot.size() > 0) {
         usedSnapshot = true;
+        scanComplete = existingSnapshot.isScanComplete();
+        scanIssues = existingSnapshot.getScanIssues();
         for (const node of existingSnapshot.getNodesByPath().values()) {
           throwIfAborted(ctx);
           if (!isSafeRelativePath(node.path) || isAlwaysExcludedRelPath(node.path)) {
             continue;
           }
+          if (findManagedSkillBundleRoot(ctx.canonicalRoot, node.path)) continue;
           if (node.type === "folder") totalFolders++;
           else totalFiles++;
 
@@ -423,7 +481,7 @@ export function createProjectDiscoveryStage(
             entryType: node.type,
             sizeBytes: node.type === "folder" ? 0 : Math.max(0, Math.trunc(node.size ?? 0)),
             modifiedMs: Math.round(node.modifiedMs ?? 0),
-            contentHash: null,
+            contentHash: node.contentHash ?? null,
             lastObservedRevision: ctx.inputRevision,
           });
           if (batch.length >= batchSize) {
@@ -436,8 +494,13 @@ export function createProjectDiscoveryStage(
           includeHidden: true,
           followSymlinks: false,
           includeEntries: true,
+          includeTree: false,
+          includeContentHashes: true,
+          exclude: getManagedSkillBundleRoots(ctx.canonicalRoot),
         });
         throwIfAborted(ctx);
+        scanComplete = scanResult.complete;
+        scanIssues = scanResult.issues;
 
         const entries = scanResult.entries ?? [];
         for (let i = 0; i < entries.length; i++) {
@@ -455,6 +518,16 @@ export function createProjectDiscoveryStage(
       await flushChunk();
 
       throwIfAborted(ctx);
+      if (!scanComplete) {
+        const sample = scanIssues
+          .slice(0, 3)
+          .map((issue) => `${issue.path || "."} (${issue.kind})`)
+          .join(", ");
+        throw new IncompleteInputError(
+          PROJECT_DISCOVERY_STAGE_ID,
+          `${scanIssues.length} filesystem location(s) could not be inspected${sample ? `: ${sample}` : ""}; stale records were preserved and pruning was skipped`
+        );
+      }
       // Prune entries no longer present or newly ignored on full rescan / reopen sync
       const pruned = await ctx.storage.pruneFilesBeforeRevision(ctx.inputRevision);
 

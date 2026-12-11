@@ -1,10 +1,11 @@
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { cleanupLegacySkillRuntime } from "./legacyArtifactCleanup";
 import { getDefaultLocalRuntimeDir, type LocalRuntimeDescriptorFile } from "./localApiSecurity";
 import {
   assertSafeSkillTargetHierarchy,
   detectActiveRuntimeProjectId,
+  detectActiveRuntimePort,
   generateSkillBundle,
   inspectSkillDirectory,
   readExistingSkillMetadata,
@@ -42,6 +43,18 @@ export function getDefaultGeneratedBundleDir(projectRoot: string): string {
   return path.join(path.resolve(projectRoot), ".codetraxis", "skills", SKILL_NAME);
 }
 
+function retireLegacyRuntime(projectRoot: string): void {
+  // Preserve the runtime while any installed wrapper still needs it, including custom edits.
+  try {
+    const hasLegacyWrapper = SUPPORTED_SKILL_CLIENTS.some(client =>
+      fs.lstatSync(path.join(getClientSkillDir(projectRoot, client), "scripts", "offline.mjs"), { throwIfNoEntry: false })
+    );
+    if (!hasLegacyWrapper) cleanupLegacySkillRuntime(projectRoot);
+  } catch {
+    // An unreadable legacy location is left intact.
+  }
+}
+
 export interface InstallSkillResult {
   client: SupportedSkillClient;
   targetDir: string;
@@ -55,8 +68,8 @@ export interface InstallSkillResult {
 export interface SkillInstallVerification {
   discoverable: boolean;
   skillMdValid: boolean;
-  cliAvailable: boolean;
-  cliExecutable: string;
+  projectBound: boolean;
+  endpointPresent: boolean;
   issues: string[];
 }
 
@@ -76,30 +89,15 @@ export function verifySkillDirectoryInstall(targetDir: string): SkillInstallVeri
     issues.push("SKILL.md is missing.");
   }
 
-  const cliExecutable = path.join(targetDir, "scripts", "codetraxis.mjs");
-  let cliAvailable = false;
-  if (fs.existsSync(cliExecutable)) {
-    try {
-      execFileSync(process.execPath, [cliExecutable, "--help"], {
-        encoding: "utf8",
-        timeout: 4000,
-        stdio: ["ignore", "pipe", "pipe"],
-      });
-      cliAvailable = true;
-    } catch (err) {
-      issues.push(`CLI help execution failed: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  } else {
-    issues.push("CLI entrypoint scripts/codetraxis.mjs is missing.");
-  }
-
-  return {
-    discoverable: skillMdValid && cliAvailable,
-    skillMdValid,
-    cliAvailable,
-    cliExecutable,
-    issues,
-  };
+  const meta = readExistingSkillMetadata(targetDir);
+  const inspection = inspectSkillDirectory(targetDir);
+  const projectBound = Boolean(meta?.projectId);
+  const endpointPresent = Boolean(meta?.connection?.port);
+  const complete = ["SKILL.md", "references/rest-api.md"].every(file => inspection.unmodifiedManagedFiles.includes(file));
+  if (!complete) issues.push("Managed REST Skill files are missing or modified.");
+  if (!projectBound) issues.push("No project binding is present.");
+  if (!endpointPresent) issues.push("Supply the local REST address through the host.");
+  return { discoverable: skillMdValid && complete, skillMdValid, projectBound, endpointPresent, issues };
 }
 
 export function installSkillForClients(options: {
@@ -109,6 +107,8 @@ export function installSkillForClients(options: {
   force?: boolean;
   dryRun?: boolean;
   runtimeDir?: string;
+  connectionPort?: number;
+  localNavigation?: boolean;
 }): InstallSkillResult[] {
   const projectRoot = path.resolve(options.projectRoot);
   const clients = Array.isArray(options.client)
@@ -171,6 +171,8 @@ export function installSkillForClients(options: {
         force: options.force,
         dryRun: options.dryRun,
         runtimeDir: options.runtimeDir,
+        connectionPort: options.connectionPort,
+        localNavigation: options.localNavigation,
       });
       const verification = options.dryRun ? undefined : verifySkillDirectoryInstall(targetDir);
       cached = { gen, verification };
@@ -188,6 +190,7 @@ export function installSkillForClients(options: {
     });
   }
 
+  if (!options.dryRun) retireLegacyRuntime(projectRoot);
   return results;
 }
 
@@ -261,12 +264,14 @@ export function updateInstalledSkills(options: {
         : liveProjectId ?? meta?.projectId ?? undefined;
 
     const inspection = inspectSkillDirectory(targetDir);
+    const livePort = detectActiveRuntimePort(options.runtimeDir, projectRoot, projectIdToBind ?? null);
     const alreadyCurrent =
       meta &&
       meta.skillVersion === SKILL_TEMPLATE_VERSION &&
       meta.skillSchemaVersion === SKILL_SCHEMA_VERSION &&
       options.projectId === undefined &&
       (!liveProjectId || meta.projectId === liveProjectId) &&
+      (!livePort || meta.connection?.port === livePort) &&
       !options.force &&
       inspection.modifiedManagedFiles.length === 0;
 
@@ -440,7 +445,7 @@ export function uninstallSkillForClients(options: {
     const preservedModifiedFiles: string[] = [];
 
     for (const rel of managedRelPaths) {
-      if (modifiedSet.has(rel) && options.preserveModified && !options.force) {
+      if (modifiedSet.has(rel) && (rel.startsWith("scripts/") || (options.preserveModified && !options.force))) {
         preservedModifiedFiles.push(rel);
         continue;
       }
@@ -481,6 +486,7 @@ export function uninstallSkillForClients(options: {
     });
   }
 
+  if (!options.dryRun) retireLegacyRuntime(projectRoot);
   return results;
 }
 

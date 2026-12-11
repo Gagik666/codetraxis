@@ -9,6 +9,7 @@ import type {
   StageFingerprintContext,
 } from "../stageTypes";
 import { DEPENDENCY_INDEX_STAGE_ID } from "./dependencyIndexStage";
+import { REFERENCE_INDEX_STAGE_ID } from "./referenceIndexStage";
 
 export const PROJECT_GRAPH_STAGE_ID = "project-graph";
 export const PROJECT_GRAPH_STAGE_VERSION = 1;
@@ -98,7 +99,7 @@ export function createProjectGraphStage(options: ProjectGraphStageOptions = {}):
   return {
     id: PROJECT_GRAPH_STAGE_ID,
     version: PROJECT_GRAPH_STAGE_VERSION,
-    dependencies: [DEPENDENCY_INDEX_STAGE_ID],
+    dependencies: [DEPENDENCY_INDEX_STAGE_ID, REFERENCE_INDEX_STAGE_ID],
     priority: 40,
     resourceProfile: {
       workloadKind: "io",
@@ -116,10 +117,13 @@ export function createProjectGraphStage(options: ProjectGraphStageOptions = {}):
     },
     computeFingerprintInput(context: StageFingerprintContext) {
       const depUpstream = context.upstreamOutputs.get(DEPENDENCY_INDEX_STAGE_ID);
+      const refUpstream = context.upstreamOutputs.get(REFERENCE_INDEX_STAGE_ID);
       return {
         stageVersion: PROJECT_GRAPH_STAGE_VERSION,
         dependencyStageRevision: depUpstream?.outputRevision ?? 0,
         dependencyStageFingerprint: depUpstream?.inputFingerprint ?? "",
+        referenceStageRevision: refUpstream?.outputRevision ?? 0,
+        referenceStageFingerprint: refUpstream?.inputFingerprint ?? "",
       };
     },
     async execute(ctx: IndexStageContext): Promise<IndexStageResult> {
@@ -207,14 +211,31 @@ export function createProjectGraphStage(options: ProjectGraphStageOptions = {}):
         // 2. Include importers whose resolved/candidate dependencies pointed to moved/deleted/changed targets
         const directIds = Array.from(targetFileIdSet);
         if (directIds.length > 0) {
-          const depImporters = await ctx.storage.findImportersByTargetFileIds(directIds, 1_000);
-          for (const id of depImporters) targetFileIdSet.add(id);
+          let afterImporterFileId = 0;
+          for (;;) {
+            checkAbort(ctx.signal);
+            const depImporters = await ctx.storage.findImportersByTargetFileIds(
+              directIds,
+              1_000,
+              afterImporterFileId
+            );
+            for (const id of depImporters) targetFileIdSet.add(id);
+            if (depImporters.length < 1_000) break;
+            afterImporterFileId = depImporters[depImporters.length - 1];
+          }
         }
-        const candidateImporters = await ctx.storage.findImportersByCandidatePaths(
-          affectedPaths,
-          1_000
-        );
-        for (const id of candidateImporters) targetFileIdSet.add(id);
+        let afterCandidateImporterFileId = 0;
+        for (;;) {
+          checkAbort(ctx.signal);
+          const candidateImporters = await ctx.storage.findImportersByCandidatePaths(
+            affectedPaths,
+            1_000,
+            afterCandidateImporterFileId
+          );
+          for (const id of candidateImporters) targetFileIdSet.add(id);
+          if (candidateImporters.length < 1_000) break;
+          afterCandidateImporterFileId = candidateImporters[candidateImporters.length - 1];
+        }
 
         const allIds = Array.from(targetFileIdSet);
         for (let i = 0; i < allIds.length; i += batchSize) {

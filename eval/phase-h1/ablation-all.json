@@ -1,0 +1,1268 @@
+{
+  "label": "ablation-all",
+  "serverDist": "/tmp/ct-h1-builds/all",
+  "fixtures": [
+    {
+      "name": "appt",
+      "refs": {
+        "package.json": [],
+        "src": [],
+        "src/axios": [],
+        "src/axios/axios.ts": [
+          {
+            "line": 12,
+            "from": "processQueue",
+            "refKind": "references_symbol",
+            "sourceName": "token",
+            "target": "token",
+            "status": "resolved",
+            "reason": "resolved_lexical",
+            "provenance": "ident_arg",
+            "targetResolutionKind": "local_variable"
+          },
+          {
+            "line": 12,
+            "from": "processQueue",
+            "refKind": "references_symbol",
+            "sourceName": "error",
+            "target": "error",
+            "status": "resolved",
+            "reason": "resolved_lexical",
+            "provenance": "ident_arg",
+            "targetResolutionKind": "local_variable"
+          },
+          {
+            "line": 19,
+            "refKind": "calls_symbol",
+            "sourceName": "getAccessToken",
+            "target": "getAccessToken",
+            "status": "resolved",
+            "reason": "resolved_import",
+            "provenance": "call_expr",
+            "targetResolutionKind": "function_implementation"
+          },
+          {
+            "line": 23,
+            "refKind": "references_symbol",
+            "sourceName": "request",
+            "target": "request",
+            "status": "resolved",
+            "reason": "resolved_lexical",
+            "provenance": "ident_read",
+            "targetResolutionKind": "local_variable"
+          },
+          {
+            "line": 31,
+            "refKind": "references_symbol",
+            "sourceName": "error",
+            "target": "error",
+            "status": "resolved",
+            "reason": "resolved_lexical",
+            "provenance": "ident_arg",
+            "targetResolutionKind": "local_variable"
+          },
+          {
+            "line": 34,
+            "refKind": "references_symbol",
+            "sourceName": "u",
+            "target": "u",
+            "status": "resolved",
+            "reason": "resolved_lexical",
+            "provenance": "ident_arg",
+            "targetResolutionKind": "local_variable"
+          },
+          {
+            "line": 35,
+            "refKind": "references_symbol",
+            "sourceName": "error",
+            "target": "error",
+            "status": "resolved",
+            "reason": "resolved_lexical",
+            "provenance": "ident_arg",
+            "targetResolutionKind": "local_variable"
+          },
+          {
+            "line": 41,
+            "refKind": "references_symbol",
+            "sourceName": "queueError",
+            "target": "queueError",
+            "status": "resolved",
+            "reason": "resolved_lexical",
+            "provenance": "ident_arg",
+            "targetResolutionKind": "local_variable"
+          },
+          {
+            "line": 44,
+            "refKind": "references_symbol",
+            "sourceName": "originalRequest",
+            "target": "originalRequest",
+            "status": "resolved",
+            "reason": "resolved_lexical",
+            "provenance": "ident_arg",
+            "targetResolutionKind": "value_or_component"
+          },
+          {
+            "line": 52,
+            "refKind": "calls_symbol",
+            "sourceName": "postRefreshToken",
+            "target": "postRefreshToken",
+            "status": "resolved",
+            "reason": "resolved_import",
+            "provenance": "call_expr",
+            "targetResolutionKind": "function_implementation"
+          },
+          {
+            "line": 53,
+            "refKind": "calls_symbol",
+            "sourceName": "getAccessToken",
+            "target": "getAccessToken",
+            "status": "resolved",
+            "reason": "resolved_import",
+            "provenance": "call_expr",
+            "targetResolutionKind": "function_implementation"
+          },
+          {
+            "line": 55,
+            "refKind": "calls_symbol",
+            "sourceName": "processQueue",
+            "target": "processQueue",
+            "status": "resolved",
+            "reason": "resolved_lexical",
+            "provenance": "call_expr",
+            "targetResolutionKind": "function_implementation"
+          },
+          {
+            "line": 55,
+            "refKind": "references_symbol",
+            "sourceName": "newToken",
+            "target": "newToken",
+            "status": "resolved",
+            "reason": "resolved_lexical",
+            "provenance": "ident_arg",
+            "targetResolutionKind": "value_or_component"
+          },
+          {
+            "line": 57,
+            "refKind": "references_symbol",
+            "sourceName": "originalRequest",
+            "target": "originalRequest",
+            "status": "resolved",
+            "reason": "resolved_lexical",
+            "provenance": "ident_arg",
+            "targetResolutionKind": "value_or_component"
+          },
+          {
+            "line": 59,
+            "refKind": "calls_symbol",
+            "sourceName": "processQueue",
+            "target": "processQueue",
+            "status": "resolved",
+            "reason": "resolved_lexical",
+            "provenance": "call_expr",
+            "targetResolutionKind": "function_implementation"
+          },
+          {
+            "line": 59,
+            "refKind": "references_symbol",
+            "sourceName": "refreshError",
+            "target": "refreshError",
+            "status": "resolved",
+            "reason": "resolved_lexical",
+            "provenance": "ident_arg",
+            "targetResolutionKind": "local_variable"
+          },
+          {
+            "line": 60,
+            "refKind": "references_symbol",
+            "sourceName": "refreshError",
+            "target": "refreshError",
+            "status": "resolved",
+            "reason": "resolved_lexical",
+            "provenance": "ident_arg",
+            "targetResolutionKind": "local_variable"
+          }
+        ],
+        "src/axios/endpints": [],
+        "src/axios/endpints/profileEndpoints.ts": [],
+        "src/axios/services": [],
+        "src/axios/services/profileService.ts": [
+          {
+            "line": 6,
+            "from": "getAppointmentHistoryByClient",
+            "refKind": "references_symbol",
+            "qualifier": "smartAxios",
+            "sourceName": "get",
+            "target": "smartAxios",
+            "status": "resolved",
+            "reason": "resolved_imported_instance_member_call",
+            "provenance": "call_expr",
+            "targetResolutionKind": "value_or_component"
+          },
+          {
+            "line": 6,
+            "from": "getAppointmentHistoryByClient",
+            "refKind": "references_symbol",
+            "qualifier": "profileEndpoints",
+            "sourceName": "getAppointmentHistoryByClient",
+            "target": "getAppointmentHistoryByClient",
+            "status": "resolved",
+            "reason": "resolved_object_property",
+            "provenance": "member_ref",
+            "targetResolutionKind": "local_variable"
+          }
+        ],
+        "src/axios/services/refreshTokenService.ts": [
+          {
+            "line": 7,
+            "from": "postRefreshToken",
+            "refKind": "calls_symbol",
+            "sourceName": "setAccessToken",
+            "target": "setAccessToken",
+            "status": "resolved",
+            "reason": "resolved_import",
+            "provenance": "call_expr",
+            "targetResolutionKind": "function_implementation"
+          }
+        ],
+        "src/axios/tokenStore.ts": [],
+        "src/components": [],
+        "src/components/profile": [],
+        "src/components/profile/historyAppointmentItem": [],
+        "src/components/profile/historyAppointmentItem/HistoryAppointmentItem.tsx": [
+          {
+            "line": 50,
+            "from": "HistoryAppointmentItem",
+            "refKind": "references_symbol",
+            "sourceName": "data",
+            "target": "data",
+            "status": "resolved",
+            "reason": "resolved_lexical",
+            "provenance": "ident_arg",
+            "targetResolutionKind": "local_variable"
+          }
+        ],
+        "src/redux": [],
+        "src/redux/slices": [],
+        "src/redux/slices/profileSlice": [],
+        "src/redux/slices/profileSlice/ProfileSlice.ts": [
+          {
+            "line": 11,
+            "from": "extraReducers",
+            "refKind": "references_symbol",
+            "qualifier": "getAppointmentHistoryByClientThunk",
+            "sourceName": "pending",
+            "target": "getAppointmentHistoryByClientThunk",
+            "status": "resolved",
+            "reason": "resolved_rtk_thunk_lifecycle",
+            "provenance": "member_ref",
+            "targetResolutionKind": "value_or_component"
+          },
+          {
+            "line": 14,
+            "from": "extraReducers",
+            "refKind": "references_symbol",
+            "qualifier": "getAppointmentHistoryByClientThunk",
+            "sourceName": "fulfilled",
+            "target": "getAppointmentHistoryByClientThunk",
+            "status": "resolved",
+            "reason": "resolved_rtk_thunk_lifecycle",
+            "provenance": "member_ref",
+            "targetResolutionKind": "value_or_component"
+          },
+          {
+            "line": 18,
+            "from": "extraReducers",
+            "refKind": "references_symbol",
+            "qualifier": "getAppointmentHistoryByClientThunk",
+            "sourceName": "rejected",
+            "target": "getAppointmentHistoryByClientThunk",
+            "status": "resolved",
+            "reason": "resolved_rtk_thunk_lifecycle",
+            "provenance": "member_ref",
+            "targetResolutionKind": "value_or_component"
+          }
+        ],
+        "src/redux/slices/profileSlice/asyncthunk.ts": [
+          {
+            "line": 9,
+            "from": "getAppointmentHistoryByClientThunk",
+            "refKind": "calls_symbol",
+            "sourceName": "getAppointmentHistoryByClient",
+            "target": "getAppointmentHistoryByClient",
+            "status": "resolved",
+            "reason": "resolved_import",
+            "provenance": "call_expr",
+            "targetResolutionKind": "function_implementation"
+          },
+          {
+            "line": 9,
+            "from": "getAppointmentHistoryByClientThunk",
+            "refKind": "references_symbol",
+            "sourceName": "id",
+            "target": "id",
+            "status": "resolved",
+            "reason": "resolved_lexical",
+            "provenance": "ident_arg",
+            "targetResolutionKind": "local_variable"
+          }
+        ],
+        "src/safety": [],
+        "src/safety/adversarialBindings.ts": [
+          {
+            "line": 10,
+            "from": "ambiguousCall",
+            "refKind": "calls_symbol",
+            "qualifier": "dupClient",
+            "sourceName": "get",
+            "status": "ambiguous",
+            "reason": "ambiguous_import_target",
+            "provenance": "call_expr",
+            "targetResolutionKind": "unresolved_or_ambiguous"
+          },
+          {
+            "line": 14,
+            "from": "nonImportedExternal",
+            "refKind": "calls_symbol",
+            "qualifier": "globalThis.externalSdk",
+            "sourceName": "get",
+            "status": "unresolved",
+            "reason": "unresolved_member_or_local_obj",
+            "provenance": "call_expr",
+            "targetResolutionKind": "unresolved_or_ambiguous"
+          },
+          {
+            "line": 18,
+            "from": "directValidUse",
+            "refKind": "references_symbol",
+            "qualifier": "smartAxios",
+            "sourceName": "post",
+            "target": "smartAxios",
+            "status": "resolved",
+            "reason": "resolved_imported_instance_member_call",
+            "provenance": "call_expr",
+            "targetResolutionKind": "value_or_component"
+          }
+        ],
+        "src/safety/ambiguousBarrel.ts": [],
+        "src/safety/dupA.ts": [],
+        "src/safety/dupB.ts": [],
+        "src/screens": [],
+        "src/screens/profileScreens": [],
+        "src/screens/profileScreens/historyAppointmentsScreen": [],
+        "src/screens/profileScreens/historyAppointmentsScreen/HistoryAppointmentsScreen.tsx": [
+          {
+            "line": 7,
+            "from": "HistoryAppointmentsScreen",
+            "refKind": "calls_symbol",
+            "sourceName": "selectHistory",
+            "target": "selectHistory",
+            "status": "resolved",
+            "reason": "resolved_import",
+            "provenance": "call_expr",
+            "targetResolutionKind": "function_implementation"
+          },
+          {
+            "line": 11,
+            "from": "HistoryAppointmentsScreen",
+            "refKind": "renders_component",
+            "sourceName": "HistoryAppointmentItem",
+            "target": "HistoryAppointmentItem",
+            "status": "resolved",
+            "reason": "resolved_import",
+            "provenance": "jsx_element",
+            "targetResolutionKind": "function_implementation"
+          },
+          {
+            "line": 11,
+            "from": "HistoryAppointmentsScreen",
+            "refKind": "references_symbol",
+            "sourceName": "index",
+            "target": "index",
+            "status": "resolved",
+            "reason": "resolved_lexical",
+            "provenance": "ident_arg",
+            "targetResolutionKind": "local_variable"
+          }
+        ],
+        "src/screens/profileScreens/informationScreen": [],
+        "src/screens/profileScreens/informationScreen/InformationScreen.tsx": [
+          {
+            "line": 8,
+            "from": "openHistory",
+            "refKind": "dispatches_thunk",
+            "sourceName": "getAppointmentHistoryByClientThunk",
+            "target": "getAppointmentHistoryByClientThunk",
+            "status": "resolved",
+            "reason": "resolved_import",
+            "provenance": "dispatch_call",
+            "targetResolutionKind": "value_or_component"
+          },
+          {
+            "line": 10,
+            "from": "InformationScreen",
+            "refKind": "binds_handler",
+            "sourceName": "openHistory",
+            "target": "openHistory",
+            "status": "resolved",
+            "reason": "resolved_lexical",
+            "provenance": "jsx_callback",
+            "targetResolutionKind": "function_implementation"
+          }
+        ],
+        "tsconfig.json": []
+      },
+      "results": [
+        {
+          "id": "appt_workflow_nav",
+          "view": "navigation",
+          "latencyMs": 38.89,
+          "cpuMs": 45.71,
+          "nativeCalls": 134,
+          "firstPageBytes": 13843,
+          "firstPageEstTokens": 3461,
+          "cumulativeBytes": 29726,
+          "cumulativeEstTokens": 7432,
+          "continuationAvailable": true,
+          "continuationOmittedCount": 79,
+          "continuationPages": 2,
+          "searchCandidateCount": 15,
+          "searchDistinctFiles": 9,
+          "searchMaxPerFile": 3,
+          "searchFileRecall": "5/7",
+          "searchMissingFiles": [
+            "src/screens/profileScreens/informationScreen/InformationScreen.tsx",
+            "src/axios/axios.ts"
+          ],
+          "firstPageFileRecall": "6/7",
+          "cumulativeFileRecall": "6/7",
+          "expectedSymbolRecall": "n/a",
+          "searchSymbolRecall": "n/a",
+          "missingFilesFirstPage": [
+            "src/axios/axios.ts"
+          ],
+          "deliveredFiles": [
+            "src/screens/profileScreens/historyAppointmentsScreen/HistoryAppointmentsScreen.tsx",
+            "src/components/profile/historyAppointmentItem/HistoryAppointmentItem.tsx",
+            "src/redux/slices/profileSlice/ProfileSlice.ts",
+            "src/redux/slices/profileSlice/asyncthunk.ts",
+            "src/axios/services/profileService.ts",
+            "src/axios/endpints/profileEndpoints.ts",
+            "src/screens/profileScreens/informationScreen/InformationScreen.tsx"
+          ],
+          "deliveredSymbolCount": 4,
+          "deliveredExcerptCount": 2,
+          "excerptPaths": [
+            "src/components/profile/historyAppointmentItem/HistoryAppointmentItem.tsx",
+            "src/screens/profileScreens/historyAppointmentsScreen/HistoryAppointmentsScreen.tsx"
+          ],
+          "totalRelationships": 8,
+          "verifiedRelationships": 8,
+          "verifiedRelSummaries": [
+            "calls_symbol:src/redux/slices/profileSlice/asyncthunk.ts:getAppointmentHistoryByClientThunk->src/axios/services/profileService.ts:getAppointmentHistoryByClient",
+            "calls_symbol:src/screens/profileScreens/historyAppointmentsScreen/HistoryAppointmentsScreen.tsx:HistoryAppointmentsScreen->src/redux/slices/profileSlice/ProfileSlice.ts:selectHistory",
+            "renders_component:src/screens/profileScreens/historyAppointmentsScreen/HistoryAppointmentsScreen.tsx:HistoryAppointmentsScreen->src/components/profile/historyAppointmentItem/HistoryAppointmentItem.tsx:HistoryAppointmentItem",
+            "dispatches_thunk:src/screens/profileScreens/informationScreen/InformationScreen.tsx:openHistory->src/redux/slices/profileSlice/asyncthunk.ts:getAppointmentHistoryByClientThunk",
+            "references_symbol:src/redux/slices/profileSlice/ProfileSlice.ts:extraReducers->src/redux/slices/profileSlice/asyncthunk.ts:getAppointmentHistoryByClientThunk",
+            "references_symbol:src/redux/slices/profileSlice/ProfileSlice.ts:extraReducers->src/redux/slices/profileSlice/asyncthunk.ts:getAppointmentHistoryByClientThunk",
+            "references_symbol:src/redux/slices/profileSlice/ProfileSlice.ts:extraReducers->src/redux/slices/profileSlice/asyncthunk.ts:getAppointmentHistoryByClientThunk",
+            "references_symbol:src/axios/services/profileService.ts:getAppointmentHistoryByClient->src/axios/axios.ts:smartAxios"
+          ],
+          "frameworkAxiosDetected": true,
+          "frameworkInterceptorCount": 2,
+          "frameworkRetryCount": 2,
+          "frameworkDirectRetryCount": 2,
+          "frameworkNestedRetryCount": 1,
+          "frameworkServiceLinkCount": 1,
+          "sufficiencyStatus": "sufficient",
+          "requiredSatisfied": "1/1",
+          "obligationKinds": null
+        },
+        {
+          "id": "appt_workflow_pack",
+          "view": "contextPack",
+          "latencyMs": 47.23,
+          "cpuMs": 54.84,
+          "nativeCalls": 128,
+          "firstPageBytes": 15956,
+          "firstPageEstTokens": 3989,
+          "cumulativeBytes": 79641,
+          "cumulativeEstTokens": 19911,
+          "continuationAvailable": true,
+          "continuationOmittedCount": 0,
+          "continuationPages": 5,
+          "searchCandidateCount": 15,
+          "searchDistinctFiles": 9,
+          "searchMaxPerFile": 3,
+          "searchFileRecall": "5/7",
+          "searchMissingFiles": [
+            "src/screens/profileScreens/informationScreen/InformationScreen.tsx",
+            "src/axios/axios.ts"
+          ],
+          "firstPageFileRecall": "6/7",
+          "cumulativeFileRecall": "6/7",
+          "expectedSymbolRecall": "n/a",
+          "searchSymbolRecall": "n/a",
+          "missingFilesFirstPage": [
+            "src/axios/axios.ts"
+          ],
+          "deliveredFiles": [
+            "src/screens/profileScreens/historyAppointmentsScreen/HistoryAppointmentsScreen.tsx",
+            "src/components/profile/historyAppointmentItem/HistoryAppointmentItem.tsx",
+            "src/redux/slices/profileSlice/ProfileSlice.ts",
+            "src/redux/slices/profileSlice/asyncthunk.ts",
+            "src/axios/services/profileService.ts",
+            "src/axios/endpints/profileEndpoints.ts",
+            "src/screens/profileScreens/informationScreen/InformationScreen.tsx"
+          ],
+          "deliveredSymbolCount": 1,
+          "deliveredExcerptCount": 2,
+          "excerptPaths": [
+            "src/components/profile/historyAppointmentItem/HistoryAppointmentItem.tsx",
+            "src/screens/profileScreens/historyAppointmentsScreen/HistoryAppointmentsScreen.tsx"
+          ],
+          "totalRelationships": 4,
+          "verifiedRelationships": 3,
+          "verifiedRelSummaries": [
+            "calls_symbol:src/redux/slices/profileSlice/asyncthunk.ts:getAppointmentHistoryByClientThunk->src/axios/services/profileService.ts:getAppointmentHistoryByClient",
+            "calls_symbol:src/screens/profileScreens/historyAppointmentsScreen/HistoryAppointmentsScreen.tsx:HistoryAppointmentsScreen->src/redux/slices/profileSlice/ProfileSlice.ts:selectHistory",
+            "renders_component:src/screens/profileScreens/historyAppointmentsScreen/HistoryAppointmentsScreen.tsx:HistoryAppointmentsScreen->src/components/profile/historyAppointmentItem/HistoryAppointmentItem.tsx:HistoryAppointmentItem"
+          ],
+          "frameworkAxiosDetected": true,
+          "frameworkInterceptorCount": 1,
+          "frameworkRetryCount": 1,
+          "frameworkDirectRetryCount": 1,
+          "frameworkNestedRetryCount": 1,
+          "frameworkServiceLinkCount": 1,
+          "sufficiencyStatus": "partially_sufficient",
+          "requiredSatisfied": "0/1",
+          "obligationKinds": [
+            "architecture_structure:partial",
+            "relationship_path:partial"
+          ]
+        },
+        {
+          "id": "appt_short_fts",
+          "view": "navigation",
+          "latencyMs": 12.25,
+          "cpuMs": 14.29,
+          "nativeCalls": 97,
+          "firstPageBytes": 12975,
+          "firstPageEstTokens": 3244,
+          "cumulativeBytes": 18544,
+          "cumulativeEstTokens": 4636,
+          "continuationAvailable": true,
+          "continuationOmittedCount": 27,
+          "continuationPages": 1,
+          "searchCandidateCount": 15,
+          "searchDistinctFiles": 8,
+          "searchMaxPerFile": 4,
+          "searchFileRecall": "4/4",
+          "searchMissingFiles": [],
+          "firstPageFileRecall": "4/4",
+          "cumulativeFileRecall": "4/4",
+          "expectedSymbolRecall": "n/a",
+          "searchSymbolRecall": "n/a",
+          "missingFilesFirstPage": [],
+          "deliveredFiles": [
+            "src/screens/profileScreens/historyAppointmentsScreen/HistoryAppointmentsScreen.tsx",
+            "src/components/profile/historyAppointmentItem/HistoryAppointmentItem.tsx",
+            "src/axios/services/profileService.ts",
+            "src/axios/endpints/profileEndpoints.ts",
+            "src/redux/slices/profileSlice/asyncthunk.ts",
+            "src/redux/slices/profileSlice/ProfileSlice.ts",
+            "src/screens/profileScreens/informationScreen/InformationScreen.tsx"
+          ],
+          "deliveredSymbolCount": 10,
+          "deliveredExcerptCount": 2,
+          "excerptPaths": [
+            "src/components/profile/historyAppointmentItem/HistoryAppointmentItem.tsx",
+            "src/screens/profileScreens/historyAppointmentsScreen/HistoryAppointmentsScreen.tsx"
+          ],
+          "totalRelationships": 12,
+          "verifiedRelationships": 5,
+          "verifiedRelSummaries": [
+            "calls_symbol:src/redux/slices/profileSlice/asyncthunk.ts:getAppointmentHistoryByClientThunk->src/axios/services/profileService.ts:getAppointmentHistoryByClient",
+            "calls_symbol:src/screens/profileScreens/historyAppointmentsScreen/HistoryAppointmentsScreen.tsx:HistoryAppointmentsScreen->src/redux/slices/profileSlice/ProfileSlice.ts:selectHistory",
+            "renders_component:src/screens/profileScreens/historyAppointmentsScreen/HistoryAppointmentsScreen.tsx:HistoryAppointmentsScreen->src/components/profile/historyAppointmentItem/HistoryAppointmentItem.tsx:HistoryAppointmentItem",
+            "references_symbol:src/axios/services/profileService.ts:getAppointmentHistoryByClient->src/axios/endpints/profileEndpoints.ts:getAppointmentHistoryByClient",
+            "references_symbol:src/axios/services/profileService.ts:getAppointmentHistoryByClient->src/axios/axios.ts:smartAxios"
+          ],
+          "frameworkAxiosDetected": false,
+          "frameworkInterceptorCount": 0,
+          "frameworkRetryCount": 0,
+          "frameworkDirectRetryCount": 0,
+          "frameworkNestedRetryCount": 0,
+          "frameworkServiceLinkCount": 0,
+          "sufficiencyStatus": "sufficient",
+          "requiredSatisfied": "2/2",
+          "obligationKinds": [
+            "entity_identity:satisfied",
+            "source_proof:satisfied"
+          ]
+        },
+        {
+          "id": "appt_local_param_exact",
+          "view": "navigation",
+          "latencyMs": 3.06,
+          "cpuMs": 4.08,
+          "nativeCalls": 24,
+          "firstPageBytes": 4921,
+          "firstPageEstTokens": 1231,
+          "cumulativeBytes": 4921,
+          "cumulativeEstTokens": 1231,
+          "continuationAvailable": false,
+          "continuationOmittedCount": 0,
+          "continuationPages": 0,
+          "searchCandidateCount": 2,
+          "searchDistinctFiles": 1,
+          "searchMaxPerFile": 2,
+          "searchFileRecall": "1/1",
+          "searchMissingFiles": [],
+          "firstPageFileRecall": "1/1",
+          "cumulativeFileRecall": "1/1",
+          "expectedSymbolRecall": "1/1",
+          "searchSymbolRecall": "1/1",
+          "missingFilesFirstPage": [],
+          "deliveredFiles": [
+            "src/axios/services/profileService.ts"
+          ],
+          "deliveredSymbolCount": 1,
+          "deliveredExcerptCount": 2,
+          "excerptPaths": [
+            "src/axios/services/profileService.ts"
+          ],
+          "totalRelationships": 5,
+          "verifiedRelationships": 0,
+          "verifiedRelSummaries": [],
+          "frameworkAxiosDetected": false,
+          "frameworkInterceptorCount": 0,
+          "frameworkRetryCount": 0,
+          "frameworkDirectRetryCount": 0,
+          "frameworkNestedRetryCount": 0,
+          "frameworkServiceLinkCount": 0,
+          "sufficiencyStatus": "sufficient",
+          "requiredSatisfied": "2/2",
+          "obligationKinds": [
+            "entity_identity:satisfied",
+            "source_proof:satisfied"
+          ]
+        },
+        {
+          "id": "appt_local_param_nl",
+          "view": "navigation",
+          "latencyMs": 5.24,
+          "cpuMs": 5.75,
+          "nativeCalls": 49,
+          "firstPageBytes": 11171,
+          "firstPageEstTokens": 2793,
+          "cumulativeBytes": 13131,
+          "cumulativeEstTokens": 3283,
+          "continuationAvailable": true,
+          "continuationOmittedCount": 8,
+          "continuationPages": 1,
+          "searchCandidateCount": 8,
+          "searchDistinctFiles": 4,
+          "searchMaxPerFile": 3,
+          "searchFileRecall": "1/1",
+          "searchMissingFiles": [],
+          "firstPageFileRecall": "1/1",
+          "cumulativeFileRecall": "1/1",
+          "expectedSymbolRecall": "1/1",
+          "searchSymbolRecall": "1/1",
+          "missingFilesFirstPage": [],
+          "deliveredFiles": [
+            "src/axios/services/profileService.ts",
+            "src/axios/axios.ts",
+            "src/axios/endpints/profileEndpoints.ts",
+            "src/redux/slices/profileSlice/asyncthunk.ts"
+          ],
+          "deliveredSymbolCount": 4,
+          "deliveredExcerptCount": 2,
+          "excerptPaths": [
+            "src/axios/endpints/profileEndpoints.ts",
+            "src/axios/services/profileService.ts"
+          ],
+          "totalRelationships": 12,
+          "verifiedRelationships": 2,
+          "verifiedRelSummaries": [
+            "references_symbol:src/axios/services/profileService.ts:getAppointmentHistoryByClient->src/axios/axios.ts:smartAxios",
+            "references_symbol:src/safety/adversarialBindings.ts:directValidUse->src/axios/axios.ts:smartAxios"
+          ],
+          "frameworkAxiosDetected": false,
+          "frameworkInterceptorCount": 0,
+          "frameworkRetryCount": 0,
+          "frameworkDirectRetryCount": 0,
+          "frameworkNestedRetryCount": 0,
+          "frameworkServiceLinkCount": 0,
+          "sufficiencyStatus": "sufficient",
+          "requiredSatisfied": "2/2",
+          "obligationKinds": [
+            "entity_identity:satisfied",
+            "source_proof:satisfied"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "billing",
+      "refs": {
+        "package.json": [],
+        "src": [],
+        "src/components": [],
+        "src/components/billing": [],
+        "src/components/billing/invoiceLineItem": [],
+        "src/components/billing/invoiceLineItem/InvoiceLineItem.tsx": [
+          {
+            "line": 32,
+            "from": "InvoiceLineItem",
+            "refKind": "references_symbol",
+            "sourceName": "vatExempt",
+            "target": "vatExempt",
+            "status": "resolved",
+            "reason": "resolved_lexical",
+            "provenance": "ident_arg",
+            "targetResolutionKind": "local_variable"
+          }
+        ],
+        "src/http": [],
+        "src/http/billingApi.ts": [
+          {
+            "line": 5,
+            "from": "fetchCustomerInvoices",
+            "refKind": "references_symbol",
+            "qualifier": "billingClient",
+            "sourceName": "get",
+            "target": "billingClient",
+            "status": "resolved",
+            "reason": "resolved_imported_instance_member_call",
+            "provenance": "call_expr",
+            "targetResolutionKind": "value_or_component"
+          }
+        ],
+        "src/http/billingClient.ts": [
+          {
+            "line": 8,
+            "refKind": "calls_symbol",
+            "sourceName": "getBillingToken",
+            "target": "getBillingToken",
+            "status": "resolved",
+            "reason": "resolved_import",
+            "provenance": "call_expr",
+            "targetResolutionKind": "function_implementation"
+          },
+          {
+            "line": 10,
+            "refKind": "references_symbol",
+            "sourceName": "config",
+            "target": "config",
+            "status": "resolved",
+            "reason": "resolved_lexical",
+            "provenance": "ident_read",
+            "targetResolutionKind": "local_variable"
+          },
+          {
+            "line": 19,
+            "refKind": "references_symbol",
+            "sourceName": "err",
+            "target": "err",
+            "status": "resolved",
+            "reason": "resolved_lexical",
+            "provenance": "ident_arg",
+            "targetResolutionKind": "local_variable"
+          },
+          {
+            "line": 23,
+            "refKind": "calls_symbol",
+            "sourceName": "renewBillingSession",
+            "target": "renewBillingSession",
+            "status": "resolved",
+            "reason": "resolved_import",
+            "provenance": "call_expr",
+            "targetResolutionKind": "function_implementation"
+          },
+          {
+            "line": 27,
+            "refKind": "references_symbol",
+            "sourceName": "origReq",
+            "target": "origReq",
+            "status": "resolved",
+            "reason": "resolved_lexical",
+            "provenance": "ident_arg",
+            "targetResolutionKind": "value_or_component"
+          }
+        ],
+        "src/http/sessionRefresh.ts": [
+          {
+            "line": 8,
+            "from": "renewBillingSession",
+            "refKind": "references_symbol",
+            "sourceName": "bearerToken",
+            "target": "bearerToken",
+            "status": "resolved",
+            "reason": "resolved_lexical",
+            "provenance": "ident_read",
+            "targetResolutionKind": "value_or_component"
+          }
+        ],
+        "src/screens": [],
+        "src/screens/billing": [],
+        "src/screens/billing/InvoiceHistoryScreen.tsx": [
+          {
+            "line": 7,
+            "from": "InvoiceHistoryScreen",
+            "refKind": "calls_symbol",
+            "sourceName": "selectCustomerInvoices",
+            "target": "selectCustomerInvoices",
+            "status": "resolved",
+            "reason": "resolved_import",
+            "provenance": "call_expr",
+            "targetResolutionKind": "function_implementation"
+          },
+          {
+            "line": 8,
+            "from": "InvoiceHistoryScreen",
+            "refKind": "renders_component",
+            "sourceName": "InvoiceLineItem",
+            "target": "InvoiceLineItem",
+            "status": "resolved",
+            "reason": "resolved_import",
+            "provenance": "jsx_element",
+            "targetResolutionKind": "function_implementation"
+          },
+          {
+            "line": 8,
+            "from": "InvoiceHistoryScreen",
+            "refKind": "references_symbol",
+            "sourceName": "i",
+            "target": "i",
+            "status": "resolved",
+            "reason": "resolved_lexical",
+            "provenance": "ident_arg",
+            "targetResolutionKind": "local_variable"
+          }
+        ],
+        "src/screens/billing/LedgerSummaryScreen.tsx": [
+          {
+            "line": 8,
+            "from": "onOpenInvoices",
+            "refKind": "dispatches_thunk",
+            "sourceName": "loadCustomerInvoicesThunk",
+            "target": "loadCustomerInvoicesThunk",
+            "status": "resolved",
+            "reason": "resolved_import",
+            "provenance": "dispatch_call",
+            "targetResolutionKind": "value_or_component"
+          },
+          {
+            "line": 10,
+            "from": "LedgerSummaryScreen",
+            "refKind": "binds_handler",
+            "sourceName": "onOpenInvoices",
+            "target": "onOpenInvoices",
+            "status": "resolved",
+            "reason": "resolved_lexical",
+            "provenance": "jsx_callback",
+            "targetResolutionKind": "function_implementation"
+          }
+        ],
+        "src/store": [],
+        "src/store/billing": [],
+        "src/store/billing/billingSlice.ts": [
+          {
+            "line": 11,
+            "from": "extraReducers",
+            "refKind": "references_symbol",
+            "qualifier": "loadCustomerInvoicesThunk",
+            "sourceName": "pending",
+            "target": "loadCustomerInvoicesThunk",
+            "status": "resolved",
+            "reason": "resolved_rtk_thunk_lifecycle",
+            "provenance": "member_ref",
+            "targetResolutionKind": "value_or_component"
+          },
+          {
+            "line": 14,
+            "from": "extraReducers",
+            "refKind": "references_symbol",
+            "qualifier": "loadCustomerInvoicesThunk",
+            "sourceName": "fulfilled",
+            "target": "loadCustomerInvoicesThunk",
+            "status": "resolved",
+            "reason": "resolved_rtk_thunk_lifecycle",
+            "provenance": "member_ref",
+            "targetResolutionKind": "value_or_component"
+          }
+        ],
+        "src/store/billing/billingThunks.ts": [
+          {
+            "line": 8,
+            "from": "loadCustomerInvoicesThunk",
+            "refKind": "calls_symbol",
+            "sourceName": "fetchCustomerInvoices",
+            "target": "fetchCustomerInvoices",
+            "status": "resolved",
+            "reason": "resolved_import",
+            "provenance": "call_expr",
+            "targetResolutionKind": "function_implementation"
+          },
+          {
+            "line": 8,
+            "from": "loadCustomerInvoicesThunk",
+            "refKind": "references_symbol",
+            "sourceName": "accountId",
+            "target": "accountId",
+            "status": "resolved",
+            "reason": "resolved_lexical",
+            "provenance": "ident_arg",
+            "targetResolutionKind": "local_variable"
+          }
+        ],
+        "tsconfig.json": []
+      },
+      "results": [
+        {
+          "id": "billing_workflow_nav",
+          "view": "navigation",
+          "latencyMs": 18.19,
+          "cpuMs": 20.68,
+          "nativeCalls": 130,
+          "firstPageBytes": 13858,
+          "firstPageEstTokens": 3465,
+          "cumulativeBytes": 26801,
+          "cumulativeEstTokens": 6701,
+          "continuationAvailable": true,
+          "continuationOmittedCount": 68,
+          "continuationPages": 1,
+          "searchCandidateCount": 15,
+          "searchDistinctFiles": 8,
+          "searchMaxPerFile": 3,
+          "searchFileRecall": "5/6",
+          "searchMissingFiles": [
+            "src/screens/billing/LedgerSummaryScreen.tsx"
+          ],
+          "firstPageFileRecall": "6/6",
+          "cumulativeFileRecall": "6/6",
+          "expectedSymbolRecall": "n/a",
+          "searchSymbolRecall": "n/a",
+          "missingFilesFirstPage": [],
+          "deliveredFiles": [
+            "src/screens/billing/InvoiceHistoryScreen.tsx",
+            "src/http/billingApi.ts",
+            "src/store/billing/billingThunks.ts",
+            "src/store/billing/billingSlice.ts",
+            "src/http/sessionRefresh.ts",
+            "src/http/billingClient.ts",
+            "src/components/billing/invoiceLineItem/InvoiceLineItem.tsx",
+            "src/screens/billing/LedgerSummaryScreen.tsx"
+          ],
+          "deliveredSymbolCount": 10,
+          "deliveredExcerptCount": 2,
+          "excerptPaths": [
+            "src/screens/billing/InvoiceHistoryScreen.tsx"
+          ],
+          "totalRelationships": 12,
+          "verifiedRelationships": 6,
+          "verifiedRelSummaries": [
+            "calls_symbol:src/store/billing/billingThunks.ts:loadCustomerInvoicesThunk->src/http/billingApi.ts:fetchCustomerInvoices",
+            "calls_symbol:src/screens/billing/InvoiceHistoryScreen.tsx:InvoiceHistoryScreen->src/store/billing/billingSlice.ts:selectCustomerInvoices",
+            "renders_component:src/screens/billing/InvoiceHistoryScreen.tsx:InvoiceHistoryScreen->src/components/billing/invoiceLineItem/InvoiceLineItem.tsx:InvoiceLineItem",
+            "dispatches_thunk:src/screens/billing/LedgerSummaryScreen.tsx:onOpenInvoices->src/store/billing/billingThunks.ts:loadCustomerInvoicesThunk",
+            "references_symbol:src/http/billingApi.ts:fetchCustomerInvoices->src/http/billingClient.ts:billingClient",
+            "references_symbol:src/store/billing/billingSlice.ts:extraReducers->src/store/billing/billingThunks.ts:loadCustomerInvoicesThunk"
+          ],
+          "frameworkAxiosDetected": true,
+          "frameworkInterceptorCount": 2,
+          "frameworkRetryCount": 1,
+          "frameworkDirectRetryCount": 1,
+          "frameworkNestedRetryCount": 1,
+          "frameworkServiceLinkCount": 1,
+          "sufficiencyStatus": "sufficient",
+          "requiredSatisfied": "1/1",
+          "obligationKinds": null
+        },
+        {
+          "id": "billing_workflow_pack",
+          "view": "contextPack",
+          "latencyMs": 36.35,
+          "cpuMs": 40.32,
+          "nativeCalls": 117,
+          "firstPageBytes": 15472,
+          "firstPageEstTokens": 3868,
+          "cumulativeBytes": 71651,
+          "cumulativeEstTokens": 17913,
+          "continuationAvailable": true,
+          "continuationOmittedCount": 0,
+          "continuationPages": 5,
+          "searchCandidateCount": 15,
+          "searchDistinctFiles": 8,
+          "searchMaxPerFile": 3,
+          "searchFileRecall": "5/6",
+          "searchMissingFiles": [
+            "src/screens/billing/LedgerSummaryScreen.tsx"
+          ],
+          "firstPageFileRecall": "6/6",
+          "cumulativeFileRecall": "6/6",
+          "expectedSymbolRecall": "n/a",
+          "searchSymbolRecall": "n/a",
+          "missingFilesFirstPage": [],
+          "deliveredFiles": [
+            "src/screens/billing/InvoiceHistoryScreen.tsx",
+            "src/http/billingApi.ts",
+            "src/store/billing/billingThunks.ts",
+            "src/store/billing/billingSlice.ts",
+            "src/http/sessionRefresh.ts",
+            "src/http/billingClient.ts",
+            "src/components/billing/invoiceLineItem/InvoiceLineItem.tsx",
+            "src/screens/billing/LedgerSummaryScreen.tsx"
+          ],
+          "deliveredSymbolCount": 1,
+          "deliveredExcerptCount": 3,
+          "excerptPaths": [
+            "src/screens/billing/InvoiceHistoryScreen.tsx",
+            "src/store/billing/billingThunks.ts"
+          ],
+          "totalRelationships": 4,
+          "verifiedRelationships": 3,
+          "verifiedRelSummaries": [
+            "dispatches_thunk:src/screens/billing/LedgerSummaryScreen.tsx:onOpenInvoices->src/store/billing/billingThunks.ts:loadCustomerInvoicesThunk",
+            "calls_symbol:src/store/billing/billingThunks.ts:loadCustomerInvoicesThunk->src/http/billingApi.ts:fetchCustomerInvoices",
+            "renders_component:src/screens/billing/InvoiceHistoryScreen.tsx:InvoiceHistoryScreen->src/components/billing/invoiceLineItem/InvoiceLineItem.tsx:InvoiceLineItem"
+          ],
+          "frameworkAxiosDetected": true,
+          "frameworkInterceptorCount": 1,
+          "frameworkRetryCount": 1,
+          "frameworkDirectRetryCount": 1,
+          "frameworkNestedRetryCount": 1,
+          "frameworkServiceLinkCount": 1,
+          "sufficiencyStatus": "partially_sufficient",
+          "requiredSatisfied": "0/1",
+          "obligationKinds": [
+            "architecture_structure:partial",
+            "relationship_path:partial"
+          ]
+        },
+        {
+          "id": "billing_short_fts",
+          "view": "navigation",
+          "latencyMs": 10.91,
+          "cpuMs": 12.34,
+          "nativeCalls": 84,
+          "firstPageBytes": 13043,
+          "firstPageEstTokens": 3261,
+          "cumulativeBytes": 22398,
+          "cumulativeEstTokens": 5600,
+          "continuationAvailable": true,
+          "continuationOmittedCount": 61,
+          "continuationPages": 1,
+          "searchCandidateCount": 15,
+          "searchDistinctFiles": 9,
+          "searchMaxPerFile": 3,
+          "searchFileRecall": "3/3",
+          "searchMissingFiles": [],
+          "firstPageFileRecall": "3/3",
+          "cumulativeFileRecall": "3/3",
+          "expectedSymbolRecall": "n/a",
+          "searchSymbolRecall": "n/a",
+          "missingFilesFirstPage": [],
+          "deliveredFiles": [
+            "src/screens/billing/InvoiceHistoryScreen.tsx",
+            "src/components/billing/invoiceLineItem/InvoiceLineItem.tsx",
+            "src/store/billing/billingSlice.ts",
+            "src/store/billing/billingThunks.ts",
+            "src/screens/billing/LedgerSummaryScreen.tsx",
+            "src/http/billingApi.ts"
+          ],
+          "deliveredSymbolCount": 10,
+          "deliveredExcerptCount": 2,
+          "excerptPaths": [
+            "src/screens/billing/InvoiceHistoryScreen.tsx",
+            "src/components/billing/invoiceLineItem/InvoiceLineItem.tsx"
+          ],
+          "totalRelationships": 12,
+          "verifiedRelationships": 6,
+          "verifiedRelSummaries": [
+            "dispatches_thunk:src/screens/billing/LedgerSummaryScreen.tsx:onOpenInvoices->src/store/billing/billingThunks.ts:loadCustomerInvoicesThunk",
+            "calls_symbol:src/screens/billing/InvoiceHistoryScreen.tsx:InvoiceHistoryScreen->src/store/billing/billingSlice.ts:selectCustomerInvoices",
+            "renders_component:src/screens/billing/InvoiceHistoryScreen.tsx:InvoiceHistoryScreen->src/components/billing/invoiceLineItem/InvoiceLineItem.tsx:InvoiceLineItem",
+            "calls_symbol:src/store/billing/billingThunks.ts:loadCustomerInvoicesThunk->src/http/billingApi.ts:fetchCustomerInvoices",
+            "references_symbol:src/store/billing/billingSlice.ts:extraReducers->src/store/billing/billingThunks.ts:loadCustomerInvoicesThunk",
+            "references_symbol:src/store/billing/billingSlice.ts:extraReducers->src/store/billing/billingThunks.ts:loadCustomerInvoicesThunk"
+          ],
+          "frameworkAxiosDetected": false,
+          "frameworkInterceptorCount": 0,
+          "frameworkRetryCount": 0,
+          "frameworkDirectRetryCount": 0,
+          "frameworkNestedRetryCount": 0,
+          "frameworkServiceLinkCount": 0,
+          "sufficiencyStatus": "sufficient",
+          "requiredSatisfied": "2/2",
+          "obligationKinds": [
+            "entity_identity:satisfied",
+            "source_proof:satisfied"
+          ]
+        },
+        {
+          "id": "billing_exact_locate",
+          "view": "navigation",
+          "latencyMs": 7.31,
+          "cpuMs": 8.05,
+          "nativeCalls": 88,
+          "firstPageBytes": 13576,
+          "firstPageEstTokens": 3394,
+          "cumulativeBytes": 16248,
+          "cumulativeEstTokens": 4062,
+          "continuationAvailable": true,
+          "continuationOmittedCount": 13,
+          "continuationPages": 1,
+          "searchCandidateCount": 6,
+          "searchDistinctFiles": 3,
+          "searchMaxPerFile": 3,
+          "searchFileRecall": "1/1",
+          "searchMissingFiles": [],
+          "firstPageFileRecall": "1/1",
+          "cumulativeFileRecall": "1/1",
+          "expectedSymbolRecall": "1/1",
+          "searchSymbolRecall": "1/1",
+          "missingFilesFirstPage": [],
+          "deliveredFiles": [
+            "src/http/billingApi.ts",
+            "src/http/billingClient.ts",
+            "src/store/billing/billingThunks.ts",
+            "src/screens/billing/LedgerSummaryScreen.tsx",
+            "src/store/billing/billingSlice.ts"
+          ],
+          "deliveredSymbolCount": 7,
+          "deliveredExcerptCount": 2,
+          "excerptPaths": [
+            "src/http/billingApi.ts"
+          ],
+          "totalRelationships": 12,
+          "verifiedRelationships": 5,
+          "verifiedRelSummaries": [
+            "dispatches_thunk:src/screens/billing/LedgerSummaryScreen.tsx:onOpenInvoices->src/store/billing/billingThunks.ts:loadCustomerInvoicesThunk",
+            "calls_symbol:src/store/billing/billingThunks.ts:loadCustomerInvoicesThunk->src/http/billingApi.ts:fetchCustomerInvoices",
+            "references_symbol:src/store/billing/billingSlice.ts:extraReducers->src/store/billing/billingThunks.ts:loadCustomerInvoicesThunk",
+            "references_symbol:src/store/billing/billingSlice.ts:extraReducers->src/store/billing/billingThunks.ts:loadCustomerInvoicesThunk",
+            "references_symbol:src/http/billingApi.ts:fetchCustomerInvoices->src/http/billingClient.ts:billingClient"
+          ],
+          "frameworkAxiosDetected": false,
+          "frameworkInterceptorCount": 0,
+          "frameworkRetryCount": 0,
+          "frameworkDirectRetryCount": 0,
+          "frameworkNestedRetryCount": 0,
+          "frameworkServiceLinkCount": 0,
+          "sufficiencyStatus": "sufficient",
+          "requiredSatisfied": "2/2",
+          "obligationKinds": [
+            "entity_identity:satisfied",
+            "source_proof:satisfied"
+          ]
+        },
+        {
+          "id": "billing_local_exact",
+          "view": "navigation",
+          "latencyMs": 2.43,
+          "cpuMs": 2.77,
+          "nativeCalls": 24,
+          "firstPageBytes": 4220,
+          "firstPageEstTokens": 1055,
+          "cumulativeBytes": 4220,
+          "cumulativeEstTokens": 1055,
+          "continuationAvailable": false,
+          "continuationOmittedCount": 0,
+          "continuationPages": 0,
+          "searchCandidateCount": 2,
+          "searchDistinctFiles": 1,
+          "searchMaxPerFile": 2,
+          "searchFileRecall": "1/1",
+          "searchMissingFiles": [],
+          "firstPageFileRecall": "1/1",
+          "cumulativeFileRecall": "1/1",
+          "expectedSymbolRecall": "1/1",
+          "searchSymbolRecall": "1/1",
+          "missingFilesFirstPage": [],
+          "deliveredFiles": [
+            "src/http/billingApi.ts"
+          ],
+          "deliveredSymbolCount": 1,
+          "deliveredExcerptCount": 2,
+          "excerptPaths": [
+            "src/http/billingApi.ts"
+          ],
+          "totalRelationships": 3,
+          "verifiedRelationships": 0,
+          "verifiedRelSummaries": [],
+          "frameworkAxiosDetected": false,
+          "frameworkInterceptorCount": 0,
+          "frameworkRetryCount": 0,
+          "frameworkDirectRetryCount": 0,
+          "frameworkNestedRetryCount": 0,
+          "frameworkServiceLinkCount": 0,
+          "sufficiencyStatus": "sufficient",
+          "requiredSatisfied": "2/2",
+          "obligationKinds": [
+            "entity_identity:satisfied",
+            "source_proof:satisfied"
+          ]
+        },
+        {
+          "id": "billing_local_nl",
+          "view": "navigation",
+          "latencyMs": 8.48,
+          "cpuMs": 11.46,
+          "nativeCalls": 57,
+          "firstPageBytes": 10470,
+          "firstPageEstTokens": 2618,
+          "cumulativeBytes": 19334,
+          "cumulativeEstTokens": 4834,
+          "continuationAvailable": true,
+          "continuationOmittedCount": 62,
+          "continuationPages": 1,
+          "searchCandidateCount": 15,
+          "searchDistinctFiles": 7,
+          "searchMaxPerFile": 4,
+          "searchFileRecall": "1/1",
+          "searchMissingFiles": [],
+          "firstPageFileRecall": "1/1",
+          "cumulativeFileRecall": "1/1",
+          "expectedSymbolRecall": "1/1",
+          "searchSymbolRecall": "1/1",
+          "missingFilesFirstPage": [],
+          "deliveredFiles": [
+            "src/components/billing/invoiceLineItem/InvoiceLineItem.tsx",
+            "src/screens/billing/InvoiceHistoryScreen.tsx",
+            "src/http/billingApi.ts",
+            "src/store/billing/billingSlice.ts",
+            "src/http/billingClient.ts",
+            "src/store/billing/billingThunks.ts",
+            "src/screens/billing/LedgerSummaryScreen.tsx"
+          ],
+          "deliveredSymbolCount": 10,
+          "deliveredExcerptCount": 2,
+          "excerptPaths": [
+            "src/screens/billing/InvoiceHistoryScreen.tsx",
+            "src/components/billing/invoiceLineItem/InvoiceLineItem.tsx"
+          ],
+          "totalRelationships": 11,
+          "verifiedRelationships": 2,
+          "verifiedRelSummaries": [
+            "calls_symbol:src/screens/billing/InvoiceHistoryScreen.tsx:InvoiceHistoryScreen->src/store/billing/billingSlice.ts:selectCustomerInvoices",
+            "renders_component:src/screens/billing/InvoiceHistoryScreen.tsx:InvoiceHistoryScreen->src/components/billing/invoiceLineItem/InvoiceLineItem.tsx:InvoiceLineItem"
+          ],
+          "frameworkAxiosDetected": false,
+          "frameworkInterceptorCount": 0,
+          "frameworkRetryCount": 0,
+          "frameworkDirectRetryCount": 0,
+          "frameworkNestedRetryCount": 0,
+          "frameworkServiceLinkCount": 0,
+          "sufficiencyStatus": "partially_sufficient",
+          "requiredSatisfied": "1/2",
+          "obligationKinds": [
+            "entity_identity:satisfied",
+            "source_proof:truncated"
+          ]
+        }
+      ]
+    }
+  ]
+}

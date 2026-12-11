@@ -7,9 +7,9 @@ import type {
 import {
   AST_NORMALIZATION_VERSION,
   MAX_DECOMPRESSED_AST_BYTES,
-  decodeAstDocument,
 } from "../parsers/parserTypes";
-import { StageCancelledError } from "../stageErrors";
+import { decodeValidatedAstArtifact } from "../parsers/validatedAstArtifact";
+import { IncompleteInputError, StageCancelledError } from "../stageErrors";
 import type {
   ChangeEventInput,
   IndexStage,
@@ -331,6 +331,35 @@ export class SymbolIndexStage implements IndexStage {
         this.maxDecompressedAstBytes
       );
 
+      const [artifact, latestParse] = await Promise.all([
+        context.storage.getAstArtifactByFileId(candidate.fileId),
+        context.storage.getParseResultsByFileIds([candidate.fileId]),
+      ]);
+      const currentParse = latestParse[0];
+      if (
+        !currentParse ||
+        currentParse.status !== "completed" ||
+        currentParse.parseFingerprint !== candidate.parseFingerprint
+      ) {
+        metrics.filesSkippedNonCompleted += 1;
+        continue;
+      }
+
+      let astDoc;
+      try {
+        astDoc = decodeValidatedAstArtifact(
+          currentParse,
+          artifact,
+          this.maxDecompressedAstBytes
+        );
+      } catch (error) {
+        metrics.astDecodeFailed += 1;
+        throw new IncompleteInputError(
+          SYMBOL_INDEX_STAGE_ID,
+          error instanceof Error ? error.message : String(error)
+        );
+      }
+
       if (
         !isTargetedIncremental &&
         candidate.indexedInputFingerprint === inputFingerprint &&
@@ -357,45 +386,6 @@ export class SymbolIndexStage implements IndexStage {
           metrics.filesReused += 1;
           continue;
         }
-      }
-
-      const artifact = await context.storage.getAstArtifactByFileId(candidate.fileId);
-      if (!artifact) {
-        metrics.filesSkippedNonCompleted += 1;
-        toDeleteIds.push(candidate.fileId);
-        continue;
-      }
-
-      // Guard against stale/mismatched AST artifact versions before traversing
-      if (artifact.astNormalizationVersion !== candidate.astNormalizationVersion) {
-        toDeleteIds.push(candidate.fileId);
-        continue;
-      }
-
-      let astDoc;
-      try {
-        astDoc = decodeAstDocument(
-          artifact.payload,
-          artifact.compression,
-          this.maxDecompressedAstBytes
-        );
-      } catch {
-        metrics.astDecodeFailed += 1;
-        toDeleteIds.push(candidate.fileId);
-        continue;
-      }
-
-      // Verify parse metadata consistency right before committing symbols
-      const latestParse = (
-        await context.storage.getParseResultsByFileIds([candidate.fileId])
-      )[0];
-      if (
-        !latestParse ||
-        latestParse.status !== "completed" ||
-        latestParse.parseFingerprint !== candidate.parseFingerprint
-      ) {
-        metrics.filesSkippedNonCompleted += 1;
-        continue;
       }
 
       const extracted = extractSymbolsFromAst(

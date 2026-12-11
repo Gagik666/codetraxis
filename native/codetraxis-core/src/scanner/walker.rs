@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
+use std::fs::File;
 use std::path::Path;
 use std::time::Instant;
 
@@ -7,14 +8,22 @@ use globset::{Glob, GlobSet, GlobSetBuilder};
 use ignore::WalkBuilder;
 
 use super::config::ScanOptions;
-use super::entry::{ScanEntry, ScanNode, ScanResult};
+use super::entry::{ScanEntry, ScanIssue, ScanNode, ScanResult};
 use super::error::ScannerError;
 
 const DEFAULT_EXCLUDED_DIRS: &[&str] = &["node_modules", ".git"];
 
 const DEFAULT_EXCLUDED_FILES: &[&str] = &[".DS_Store"];
 
-const DEFAULT_EXCLUDED_PATTERNS: &[&str] = &["**/*.sock", "**/*.socket", "**/com.apple.launchd.*"];
+const DEFAULT_EXCLUDED_PATTERNS: &[&str] = &[
+    "**/*.sock",
+    "**/*.socket",
+    "**/com.apple.launchd.*",
+    ".codetraxis/snapshots",
+    ".codetraxis/snapshots/**",
+    ".codetraxis/offline",
+    ".codetraxis/offline/**",
+];
 
 struct RawNode {
     name: String,
@@ -22,6 +31,7 @@ struct RawNode {
     is_dir: bool,
     size: Option<i64>,
     modified_ms: Option<f64>,
+    content_hash: Option<String>,
 }
 
 fn build_glob_set(patterns: &[String]) -> Result<GlobSet, ScannerError> {
@@ -42,6 +52,42 @@ fn to_posix_path(path: &Path) -> String {
     } else {
         s.into_owned()
     }
+}
+
+fn scan_error_path(error: &ignore::Error) -> Option<&Path> {
+    match error {
+        ignore::Error::WithPath { path, .. } => Some(path.as_path()),
+        ignore::Error::WithLineNumber { err, .. } | ignore::Error::WithDepth { err, .. } => {
+            scan_error_path(err)
+        }
+        ignore::Error::Partial(errors) => errors.iter().find_map(scan_error_path),
+        ignore::Error::Loop { child, .. } => Some(child.as_path()),
+        _ => None,
+    }
+}
+
+#[cfg(unix)]
+fn metadata_snapshot_matches(before: &fs::Metadata, after: &fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    before.len() == after.len()
+        && before.modified().ok() == after.modified().ok()
+        && before.ctime() == after.ctime()
+        && before.ctime_nsec() == after.ctime_nsec()
+}
+#[cfg(not(unix))]
+fn metadata_snapshot_matches(before: &fs::Metadata, after: &fs::Metadata) -> bool {
+    before.len() == after.len() && before.modified().ok() == after.modified().ok()
+}
+
+#[cfg(unix)]
+fn metadata_identity_matches(left: &fs::Metadata, right: &fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    left.dev() == right.dev() && left.ino() == right.ino()
+}
+
+#[cfg(not(unix))]
+fn metadata_identity_matches(left: &fs::Metadata, right: &fs::Metadata) -> bool {
+    metadata_snapshot_matches(left, right)
 }
 
 pub fn scan_project_internal(
@@ -162,6 +208,7 @@ pub fn get_entry_metadata_internal(
         },
         size,
         modified_ms,
+        content_hash: None,
         children: None,
     }))
 }
@@ -242,6 +289,8 @@ pub fn scan_dir_internal(
     let respect_gitignore = opts.respect_gitignore.unwrap_or(true);
     let include_hidden = opts.include_hidden.unwrap_or(true);
     let follow_symlinks = opts.follow_symlinks.unwrap_or(false);
+    let include_tree = opts.include_tree.unwrap_or(true);
+    let include_content_hashes = opts.include_content_hashes.unwrap_or(false);
 
     let mut builder = WalkBuilder::new(&canonical_target);
     builder
@@ -313,11 +362,23 @@ pub fn scan_dir_internal(
 
     let mut total_files: u32 = 0;
     let mut total_folders: u32 = 0;
+    let mut issues: Vec<ScanIssue> = Vec::new();
 
     for result in builder.build() {
         let entry = match result {
             Ok(e) => e,
-            Err(_) => continue, // Gracefully skip unreadable entries
+            Err(err) => {
+                let issue_path = scan_error_path(&err)
+                    .and_then(|p| p.strip_prefix(&canonical_root).ok())
+                    .map(to_posix_path)
+                    .unwrap_or_default();
+                issues.push(ScanIssue {
+                    path: issue_path,
+                    kind: "walk_error".to_string(),
+                    message: err.to_string(),
+                });
+                continue;
+            }
         };
 
         let depth = entry.depth();
@@ -326,9 +387,12 @@ pub fn scan_dir_internal(
         }
 
         let entry_path = entry.path();
+        let mut verified_symlink_target = None;
         if !follow_symlinks && entry.path_is_symlink() {
             match fs::canonicalize(entry_path) {
-                Ok(resolved) if resolved.starts_with(&canonical_root) => {}
+                Ok(resolved) if resolved.starts_with(&canonical_root) => {
+                    verified_symlink_target = Some(resolved);
+                }
                 _ => continue, // Skip external or dangling symlinks escaping root
             }
         }
@@ -366,6 +430,58 @@ pub fn scan_dir_internal(
                 (is_dir, size, None)
             }
         };
+        let content_hash = if include_content_hashes
+            && !is_dir
+            && size.is_some_and(|bytes| bytes >= 0)
+        {
+            let verified_hash_path = verified_symlink_target.as_deref().unwrap_or(entry_path);
+            match File::open(verified_hash_path).and_then(|mut file| {
+                let before = file.metadata()?;
+                if before.len() != size.unwrap_or_default() as u64 {
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::InvalidData,
+                        "source metadata changed before hashing",
+                    ));
+                }
+                let digest = crate::storage::paths::sha256_reader_exact_hex(
+                    &mut file,
+                    before.len(),
+                    before.len(),
+                )?;
+                let after = file.metadata()?;
+                let path_after = fs::metadata(verified_hash_path)?;
+                if let Some(expected_target) = verified_symlink_target.as_deref() {
+                    if fs::canonicalize(entry_path)?.as_path() != expected_target {
+                        return Err(std::io::Error::new(
+                            std::io::ErrorKind::InvalidData,
+                            "symlink target changed while hashing",
+                        ));
+                    }
+                }
+                if !metadata_snapshot_matches(&before, &after)
+                    || !metadata_snapshot_matches(&after, &path_after)
+                    || !metadata_identity_matches(&after, &path_after)
+                {
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::InvalidData,
+                        "source identity or metadata changed while hashing",
+                    ));
+                }
+                Ok(digest)
+            }) {
+                Ok(digest) => Some(digest),
+                Err(err) => {
+                    issues.push(ScanIssue {
+                        path: rel_posix.clone(),
+                        kind: "content_read_error".to_string(),
+                        message: err.to_string(),
+                    });
+                    None
+                }
+            }
+        } else {
+            None
+        };
 
         if is_dir {
             total_folders += 1;
@@ -384,6 +500,7 @@ pub fn scan_dir_internal(
                 },
                 size,
                 modified_ms,
+                content_hash: content_hash.clone(),
                 depth: depth as u32,
             });
         }
@@ -400,12 +517,15 @@ pub fn scan_dir_internal(
             is_dir,
             size,
             modified_ms,
+            content_hash,
         };
 
-        parent_to_children
-            .entry(parent_posix)
-            .or_default()
-            .push(raw);
+        if include_tree {
+            parent_to_children
+                .entry(parent_posix)
+                .or_default()
+                .push(raw);
+        }
     }
 
     fn assemble_tree(parent_path: &str, map: &mut HashMap<String, Vec<RawNode>>) -> Vec<ScanNode> {
@@ -435,6 +555,7 @@ pub fn scan_dir_internal(
                     },
                     size: raw.size,
                     modified_ms: raw.modified_ms,
+                    content_hash: raw.content_hash,
                     children,
                 }
             })
@@ -445,7 +566,11 @@ pub fn scan_dir_internal(
         Ok(p) => to_posix_path(p),
         Err(_) => String::new(),
     };
-    let tree = assemble_tree(&root_parent, &mut parent_to_children);
+    let tree = if include_tree {
+        assemble_tree(&root_parent, &mut parent_to_children)
+    } else {
+        Vec::new()
+    };
     let duration_ms = start_time.elapsed().as_secs_f64() * 1000.0;
 
     Ok(ScanResult {
@@ -455,6 +580,8 @@ pub fn scan_dir_internal(
         duration_ms,
         tree,
         entries: flat_entries,
+        complete: issues.is_empty(),
+        issues,
     })
 }
 
@@ -602,6 +729,41 @@ mod tests {
         assert!(names.contains(&".env".to_string()));
         assert!(names.contains(&".gitignore".to_string()));
         assert!(names.contains(&"index.js".to_string()));
+    }
+
+    #[test]
+    fn test_managed_offline_artifacts_are_excluded_without_hiding_user_files() {
+        let td = TestDir::new("offline_managed");
+        td.write_file(".codetraxis/offline/runtime/internal.js", "managed");
+        td.write_file(".codetraxis/snapshots/g-test/index.sqlite", "managed");
+        td.write_file(".codetraxis/user-note.md", "user");
+        td.write_file(".agents/skills/codetraxis/SKILL.md", "managed");
+        td.write_file(".agents/skills/custom/SKILL.md", "user");
+        let res = scan_project_internal(
+            &td.path_str(),
+            Some(ScanOptions {
+                include_entries: Some(true),
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+        let paths: Vec<String> = res
+            .entries
+            .unwrap()
+            .into_iter()
+            .map(|entry| entry.path)
+            .collect();
+        assert!(!paths
+            .iter()
+            .any(|item| item.starts_with(".codetraxis/offline")));
+        assert!(!paths
+            .iter()
+            .any(|item| item.starts_with(".codetraxis/snapshots")));
+        // Skill ownership is determined by the server from a validated metadata marker.
+        // The low-level scanner must not hide a same-named user directory by default.
+        assert!(paths.contains(&".agents/skills/codetraxis/SKILL.md".to_string()));
+        assert!(paths.contains(&".codetraxis/user-note.md".to_string()));
+        assert!(paths.contains(&".agents/skills/custom/SKILL.md".to_string()));
     }
 
     #[test]
@@ -874,5 +1036,53 @@ mod tests {
 
         let scan = scan_project_internal(&td.path_str(), None).unwrap();
         assert_eq!(scan.total_files, 1);
+    }
+
+    #[test]
+    fn test_22_entries_only_avoids_duplicate_tree() {
+        let td = TestDir::new("entries_only");
+        td.write_file("src/index.ts", "export const value = 1;");
+        let result = scan_project_internal(
+            &td.path_str(),
+            Some(ScanOptions {
+                include_entries: Some(true),
+                include_tree: Some(false),
+                include_content_hashes: Some(true),
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+        assert!(result.complete);
+        assert!(result.issues.is_empty());
+        assert!(result.tree.is_empty());
+        let entries = result.entries.unwrap();
+        assert_eq!(entries.len(), 2);
+        let source = entries
+            .iter()
+            .find(|entry| entry.path == "src/index.ts")
+            .unwrap();
+        assert_eq!(
+            source.content_hash.as_deref(),
+            Some(crate::storage::paths::sha256_hex(b"export const value = 1;").as_str())
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn test_23_unreadable_subtree_marks_scan_incomplete() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let td = TestDir::new("unreadable_subtree");
+        td.write_file("visible.ts", "export const visible = true;");
+        td.write_file("private/hidden.ts", "export const hidden = true;");
+        let private_dir = td.path.join("private");
+        fs::set_permissions(&private_dir, fs::Permissions::from_mode(0o000)).unwrap();
+
+        let result = scan_project_internal(&td.path_str(), None).unwrap();
+        fs::set_permissions(&private_dir, fs::Permissions::from_mode(0o700)).unwrap();
+
+        assert!(!result.complete);
+        assert!(!result.issues.is_empty());
+        assert!(result.tree.iter().any(|node| node.name == "visible.ts"));
     }
 }

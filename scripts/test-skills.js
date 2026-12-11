@@ -2,23 +2,28 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const { execFileSync, spawn } = require("node:child_process");
+const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const express = require("express");
 
+const serverDist = path.resolve(process.env.CODETRAXIS_SERVER_DIST || path.join(__dirname, "..", "server", "dist"));
 const {
   ProjectLifecycleController,
   PROJECT_DISCOVERY_STAGE_ID,
   KNOWLEDGE_INDEX_STAGE_ID,
   ApproxCharTokenCounter,
-} = require("../server/dist/utils/indexer");
+} = require(path.join(serverDist, "utils/indexer"));
 const {
   SKILL_NAME,
   SKILL_TEMPLATE_VERSION,
   LOCAL_API_PREFIX,
+  LOCAL_NAVIGATION_PREFIX,
+  LOCAL_API_MAX_RESPONSE_BYTES,
+  LocalNavigationAccess,
+  isNativeNavigationRequest,
   createSkillsHttpRouter,
   initializeLocalApiSecurity,
   generateSkillBundle,
@@ -28,7 +33,7 @@ const {
   getSkillStatusReport,
   getClientSkillDir,
   resolveRegisteredProject,
-} = require("../server/dist/skills");
+} = require(path.join(serverDist, "skills"));
 
 function makeTempDir(label) {
   return fs.mkdtempSync(path.join(os.tmpdir(), `codetraxis-p8r-${label}-`));
@@ -76,28 +81,32 @@ function parseFrontmatter(markdown) {
   return fields;
 }
 
-function runQueryCli(scriptPath, args, envExtra = {}) {
-  return new Promise((resolve, reject) => {
-    const child = spawn("node", [scriptPath, ...args], {
-      env: { ...process.env, ...envExtra },
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    let stdout = "";
-    let stderr = "";
-    child.stdout.on("data", (d) => { stdout += d.toString(); });
-    child.stderr.on("data", (d) => { stderr += d.toString(); });
-    child.on("error", reject);
-    child.on("close", (status) => {
-      resolve({ status, stdout, stderr });
-    });
-  });
-}
-
 async function testSkillFormatGenerationAndInstallation() {
   const tmp = makeTempDir("format-install");
   const repoRoot = path.join(tmp, "repo");
   const customOutside = path.join(tmp, "outside");
   fs.mkdirSync(repoRoot, { recursive: true });
+
+  const legacy = path.join(repoRoot, ".codetraxis", "offline", "runtime");
+  const marker = "server/dist/offline/offlineCli.js";
+  fs.mkdirSync(path.join(legacy, path.dirname(marker)), { recursive: true });
+  fs.writeFileSync(path.join(legacy, marker), "managed wrapper");
+  const legacyHash = require("node:crypto").createHash("sha256");
+  for (const segment of ["server", "server/dist", "server/dist/offline", marker]) {
+    legacyHash.update(segment.split("/").join(path.sep));
+  }
+  legacyHash.update("managed wrapper");
+  fs.writeFileSync(path.join(legacy, "runtime-manifest.json"), JSON.stringify({ formatVersion: 1, runtimeVersion: legacyHash.digest("hex") }));
+  const snapshots = path.join(repoRoot, ".codetraxis", "snapshots");
+  fs.mkdirSync(snapshots);
+  fs.writeFileSync(path.join(snapshots, "index.sqlite"), "preserved database");
+  const { cleanupLegacySkillRuntime } = require(path.join(serverDist, "skills/legacyArtifactCleanup"));
+  fs.writeFileSync(path.join(legacy, "user-notes.txt"), "custom");
+  assert.equal(cleanupLegacySkillRuntime(repoRoot), false);
+  assert.equal(fs.readFileSync(path.join(legacy, "user-notes.txt"), "utf8"), "custom");
+  fs.unlinkSync(path.join(legacy, "user-notes.txt"));
+  assert.equal(cleanupLegacySkillRuntime(repoRoot), true);
+  assert.ok(fs.existsSync(path.join(snapshots, "index.sqlite")));
   fs.mkdirSync(customOutside, { recursive: true });
 
   // 1. Wrong basename rejected
@@ -129,41 +138,9 @@ async function testSkillFormatGenerationAndInstallation() {
   assert.equal(genRes.skillName, SKILL_NAME);
   assert.equal(genRes.projectId, "proj_12345");
 
-  const expectedRelFiles = [
-    "SKILL.md",
-    "scripts/codetraxis.mjs",
-    "scripts/config.mjs",
-    "scripts/auth.mjs",
-    "scripts/apiClient.mjs",
-    "scripts/output.mjs",
-    "scripts/errors.mjs",
-    "scripts/commands/status.mjs",
-    "scripts/commands/project.mjs",
-    "scripts/commands/indexing.mjs",
-    "scripts/commands/context.mjs",
-    "scripts/commands/knowledge.mjs",
-    "scripts/commands/symbols.mjs",
-    "scripts/commands/graph.mjs",
-    "scripts/commands/runtime.mjs",
-    "references/cli-commands.md",
-    "references/response-schema.md",
-    "references/workflows.md",
-    "metadata.json",
-  ];
-  for (const rel of expectedRelFiles) {
-    assert.ok(fs.existsSync(path.join(bundleDir, rel)), `Missing Skill file: ${rel}`);
-  }
-
-  // Check canonical hash equality (no independent duplicate CLI copies)
-  const canonicalCliRoot = path.resolve(__dirname, "../codetraxisAgent/ai/cli");
-  for (const rel of expectedRelFiles.filter((r) => r.startsWith("scripts/"))) {
-    const cliRel = rel.slice("scripts/".length);
-    assert.equal(
-      fs.readFileSync(path.join(bundleDir, rel), "utf8"),
-      fs.readFileSync(path.join(canonicalCliRoot, cliRel), "utf8"),
-      `Bundled CLI file ${rel} must match canonical codetraxisAgent/ai/cli/${cliRel}`
-    );
-  }
+  const expectedRelFiles = ["SKILL.md", "references/rest-api.md", "metadata.json"];
+  for (const rel of expectedRelFiles) assert.ok(fs.existsSync(path.join(bundleDir, rel)), rel);
+  assert.equal(fs.existsSync(path.join(bundleDir, "scripts")), false);
 
   // Frontmatter & compact disclosure checks
   const skillMd = fs.readFileSync(path.join(bundleDir, "SKILL.md"), "utf8");
@@ -173,14 +150,51 @@ async function testSkillFormatGenerationAndInstallation() {
   assert.ok(fm.description && fm.description.length > 20 && fm.description.length <= 1024);
   assert.ok(Buffer.byteLength(skillMd, "utf8") < 6 * 1024, "SKILL.md must stay compact");
 
+  // Tokenless Skills must use host-native, narrowly scoped command approval when loopback is sandbox-blocked.
+  const navigationBundleDir = path.join(tmp, "tokenless", SKILL_NAME);
+  generateSkillBundle({
+    outputDir: navigationBundleDir,
+    projectId: "proj_12345",
+    connectionPort: 3333,
+    localNavigation: true,
+  });
+  const navigationSkill = fs.readFileSync(path.join(navigationBundleDir, "SKILL.md"), "utf8");
+  const navigationReference = fs.readFileSync(path.join(navigationBundleDir, "references/rest-api.md"), "utf8");
+  const openingLines = navigationSkill.split("\n").slice(0, 20).join("\n");
+  assert.match(openingLines, /relevant question about this project's code, behavior, architecture, or impact/);
+  assert.match(openingLines, /attempt Navigate before broad source exploration/);
+  assert.match(openingLines, /Navigate first.*POST \/context/);
+  assert.match(openingLines, /one-time command approval/);
+  assert.match(openingLines, /approval is denied or unavailable, fall back to standard tools/);
+  assert.match(openingLines, /Do not invoke CodeTraxis for unrelated tasks or when a query is unnecessary/);
+  assert.ok(
+    openingLines.indexOf("Navigate first") < openingLines.indexOf("Project ID:"),
+    "task-first Navigate workflow must precede connection details"
+  );
+  for (const body of [navigationSkill, navigationReference]) {
+    assert.match(body, /local read-only CodeTraxis Navigation API/);
+    assert.match(body, /bound loopback endpoint/);
+    assert.match(body, /Never disable the sandbox globally/);
+    assert.match(body, /persistent unrestricted/);
+    assert.match(body, /automatically bypass restrictions/);
+  }
+  assert.match(navigationSkill, /Run only after approval/);
+  assert.match(navigationSkill, /Antigravity may use its native per-command prompt/);
+  assert.match(navigationReference, /native command-approval mechanism/);
+  assert.match(navigationReference, /denial or unavailable approval/);
+  assert.match(navigationReference, /POST \/context\/continue/);
+  assert.match(navigationReference, /nextCursor/);
+  assert.match(navigationSkill, /Use ContextPack for workflows/);
+  assert.match(navigationSkill, /continuation\.preview\.nextPage.*preview\.maxTokens first/);
+  assert.match(navigationSkill, /no visible resolved references/);
+  assert.match(navigationSkill, /\/context\/continue/);
+
   // Ensure no secrets or local absolute paths exist in any generated file
   for (const rel of expectedRelFiles) {
     const body = fs.readFileSync(path.join(bundleDir, rel), "utf8");
     assert.ok(!body.includes(os.homedir()), `${rel} must not contain user home path`);
     assert.ok(!body.includes(repoRoot), `${rel} must not contain repo path`);
-    if (!rel.startsWith("scripts/")) {
-      assert.ok(!body.includes("Bearer "), `${rel} must not embed auth headers or tokens`);
-    }
+    assert.doesNotMatch(body, /Bearer [A-Za-z0-9_-]{20,}/, `${rel} must not embed a bearer token`);
   }
 
   const meta = JSON.parse(fs.readFileSync(path.join(bundleDir, "metadata.json"), "utf8"));
@@ -190,6 +204,21 @@ async function testSkillFormatGenerationAndInstallation() {
 
   // Idempotent regeneration passes cleanly when unmodified
   generateSkillBundle({ outputDir: bundleDir, projectId: "proj_12345" });
+  const oldScripts = [
+    { relativePath: "scripts/codetraxis.mjs", current: "legacy wrapper", original: "legacy wrapper" },
+    { relativePath: "scripts/commands/context.mjs", current: "user-edited wrapper", original: "legacy command" },
+  ];
+  const metaPath = path.join(bundleDir, "metadata.json");
+  const previous = JSON.parse(fs.readFileSync(metaPath, "utf8"));
+  previous.skillVersion = "3.1.0";
+  for (const file of oldScripts) {
+    writeFileSyncEnsure(path.join(bundleDir, file.relativePath), file.current);
+    previous.managedFiles.push({ relativePath: file.relativePath, sha256: require("node:crypto").createHash("sha256").update(file.original).digest("hex") });
+  }
+  fs.writeFileSync(metaPath, JSON.stringify(previous));
+  generateSkillBundle({ outputDir: bundleDir, projectId: "proj_12345", force: true });
+  assert.equal(fs.existsSync(path.join(bundleDir, oldScripts[0].relativePath)), false);
+  assert.equal(fs.readFileSync(path.join(bundleDir, oldScripts[1].relativePath), "utf8"), "user-edited wrapper");
 
   // 4. Shared Skill Ownership & reference counting: codex + antigravity share .agents/skills/codetraxis
   const codexOnlyRes = installSkillForClients({
@@ -276,23 +305,11 @@ async function testSkillFormatGenerationAndInstallation() {
   assert.ok(fs.existsSync(path.join(repoRoot, ".kiro/skills/codetraxis/SKILL.md")));
   assert.ok(installRes.every((entry) => entry.verification && entry.verification.discoverable === true));
 
-  // Verify CWD-independent workspace-relative CLI invocation paths inside every generated SKILL.md
-  assert.ok(
-    fs.readFileSync(path.join(repoRoot, ".agents/skills/codetraxis/SKILL.md"), "utf8")
-      .includes("node .agents/skills/codetraxis/scripts/codetraxis.mjs status")
-  );
-  assert.ok(
-    fs.readFileSync(path.join(repoRoot, ".claude/skills/codetraxis/SKILL.md"), "utf8")
-      .includes("node .claude/skills/codetraxis/scripts/codetraxis.mjs status")
-  );
-  assert.ok(
-    fs.readFileSync(path.join(repoRoot, ".cursor/skills/codetraxis/SKILL.md"), "utf8")
-      .includes("node .cursor/skills/codetraxis/scripts/codetraxis.mjs status")
-  );
-  assert.ok(
-    fs.readFileSync(path.join(repoRoot, ".kiro/skills/codetraxis/SKILL.md"), "utf8")
-      .includes("node .kiro/skills/codetraxis/scripts/codetraxis.mjs status")
-  );
+  for (const { targetDir } of installRes) {
+    const markdown = fs.readFileSync(path.join(targetDir, "SKILL.md"), "utf8");
+    assert.match(markdown, /POST \/context/);
+    assert.doesNotMatch(markdown, /scripts\/codetraxis\.mjs/);
+  }
 
   // Add unrelated sibling skill + custom user file inside Cursor skill folder
   const unrelatedSkill = path.join(repoRoot, ".cursor/skills/my-custom-skill/SKILL.md");
@@ -325,7 +342,19 @@ async function testSkillFormatGenerationAndInstallation() {
   const forcedUpdate = updateInstalledSkills({ projectRoot: repoRoot, client: "cursor", force: true });
   assert.equal(forcedUpdate[0].action, "updated");
 
-  // Check up_to_date path when clean
+  // Older template metadata is reported and upgraded; a second clean update is idempotent.
+  const kiroDir = getClientSkillDir(repoRoot, "kiro");
+  const kiroMetaPath = path.join(kiroDir, "metadata.json");
+  const oldKiroMeta = JSON.parse(fs.readFileSync(kiroMetaPath, "utf8"));
+  oldKiroMeta.skillVersion = "4.2.0";
+  fs.writeFileSync(kiroMetaPath, JSON.stringify(oldKiroMeta, null, 2) + "\n");
+  const outdatedStatus = await getSkillStatusReport({ projectRoot: repoRoot, runtimeDir: path.join(tmp, "none") });
+  assert.equal(outdatedStatus.clients.find((client) => client.client === "kiro").needsUpdate, true);
+  const versionUpgrade = updateInstalledSkills({ projectRoot: repoRoot, client: "kiro" });
+  assert.equal(versionUpgrade[0].action, "updated");
+  assert.equal(versionUpgrade[0].skillVersion, SKILL_TEMPLATE_VERSION);
+  const upgradedMeta = JSON.parse(fs.readFileSync(kiroMetaPath, "utf8"));
+  assert.equal(upgradedMeta.skillVersion, SKILL_TEMPLATE_VERSION);
   const secondUpdate = updateInstalledSkills({ projectRoot: repoRoot, client: "kiro" });
   assert.equal(secondUpdate[0].action, "up_to_date");
 
@@ -465,11 +494,18 @@ async function testLocalApiSecurityCliAndIntegration() {
     // ignore symlink-restricted environments
   }
 
-  const lifecycle = new ProjectLifecycleController();
-  const managed = await lifecycle.openProject(projectRoot, undefined, { dataDir });
+  // This API fixture installs Skills while testing revision-bound pagination.
+  // Drive revision changes explicitly below rather than racing the native watcher.
+  const lifecycle = new ProjectLifecycleController({watch:false});
+  const managed = await lifecycle.openProject(projectRoot, undefined, { dataDir, watch:false });
   await managed.startupPromise;
   const pStatus = await waitForProjectIndexed(lifecycle, projectRoot);
   const projectId = pStatus.projectId;
+  const secondRoot = path.join(tmp, "second-project");
+  writeFileSyncEnsure(path.join(secondRoot, "src/other.ts"), "export const other = true;\n");
+  const second = await lifecycle.openProject(secondRoot, undefined, { dataDir });
+  await second.startupPromise;
+  const secondProjectId = (await waitForProjectIndexed(lifecycle, secondRoot)).projectId;
 
   const app = express();
   const httpServer = http.createServer(app);
@@ -484,8 +520,18 @@ async function testLocalApiSecurityCliAndIntegration() {
     rateLimitWindowMs: 10_000,
     rateLimitMaxRequests: 150,
   });
-  const skillsHandle = createSkillsHttpRouter({ lifecycle, securityConfig });
+  const localNavigation = new LocalNavigationAccess();
+  const skillsHandle = createSkillsHttpRouter({ lifecycle, securityConfig, localNavigation });
   app.use(LOCAL_API_PREFIX, skillsHandle.router);
+  app.use(LOCAL_NAVIGATION_PREFIX, skillsHandle.router);
+  const previousWorkingDir = process.env.WORKING_DIR;
+  process.env.WORKING_DIR = projectRoot;
+  app.use(express.json());
+  app.use("/api/agent", require(path.join(serverDist, "routes/agent.route")).createAgentRoutes({
+    lifecycle, securityConfig, localNavigation, port,
+    originPolicy: require(path.join(serverDist, "utils/security/uiOriginPolicy")).createUiOriginPolicy({ port }),
+    runtimeDir,
+  }));
   // Confirm NO /mcp endpoint exists!
   app.use((_req, res) => {
     res.status(404).json({ notFound: true });
@@ -500,7 +546,6 @@ async function testLocalApiSecurityCliAndIntegration() {
     projectId,
     runtimeDir,
   });
-  const queryScript = path.join(installed.targetDir, "scripts", "codetraxis.mjs");
 
   try {
     // 1. Verify /mcp is completely absent & runtime descriptor permissions are 0600 outside repo
@@ -558,7 +603,7 @@ async function testLocalApiSecurityCliAndIntegration() {
       const r = await fetch(`${baseUrl}/files/context`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ relativePath: badPath }),
+        body: JSON.stringify({ projectId, relativePath: badPath }),
       });
       assert.equal(r.status, 403, `Expected 403 for forbidden path ${badPath}`);
     }
@@ -575,234 +620,220 @@ async function testLocalApiSecurityCliAndIntegration() {
     });
     assert.equal(pathProj.status, 400);
 
-    // 3. Test ALL Helper CLI subcommands using runtimeDir auto-discovery (NO token in Skill dir!)
-    // Wait briefly for watcher to settle from installing .cursor/skills inside projectRoot above.
-    await new Promise((r) => setTimeout(r, 450));
-    await waitForProjectIndexed(lifecycle, projectRoot);
-    const discBefore = lifecycle.pipelineManager.getProjectPipelineStatus(projectRoot).stages[PROJECT_DISCOVERY_STAGE_ID];
-    const tokenFileMtimeBefore = fs.statSync(path.join(projectRoot, "src/auth/tokenService.ts")).mtimeMs;
-    const cliEnv = { CODETRAXIS_RUNTIME_DIR: runtimeDir };
+    // Direct host requests use the binding without a bundled executable.
+    const skillText = fs.readFileSync(path.join(installed.targetDir, "SKILL.md"), "utf8");
+    assert.ok(skillText.includes(projectId) && skillText.includes(baseUrl));
+    assert.ok(!skillText.includes(token));
+    const direct = (route, { method = "GET", body, credential = token } = {}) =>
+      fetch(baseUrl + route, { method, redirect: "error", headers: {
+        Authorization: "Bearer " + credential, "Content-Type": "application/json",
+      }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const json = async (route, options) => {
+      const res = await direct(route, options);
+      assert.equal(res.status, 200, await res.clone().text());
+      return res.json();
+    };
+    const issue = async ttlSeconds => json("/credentials", { method: "POST", body: { projectId, ttlSeconds } });
+    const grant = await issue(120);
+    assert.equal(grant.projectId, projectId);
+    assert.ok(grant.expiresAtMs > Date.now());
+    const scoped = opts => ({ ...opts, credential: grant.token });
+    const read = () => scoped({ method: "GET" });
+    const post = body => scoped({ method: "POST", body: { projectId, ...body } });
+    assert.equal((await direct("/status", read())).status, 403);
+    assert.equal((await direct("/status?projectId=another-project", read())).status, 403);
+    assert.equal((await direct("/context?projectId=another-project", post({ query: "verifyToken" }))).status, 403);
+    assert.equal((await direct("/credentials", post({ ttlSeconds: 60 }))).status, 403);
+    assert.equal((await direct("/credentials/" + grant.credentialId, scoped({ method: "DELETE" }))).status, 403);
+    assert.equal((await direct("/runtime/capture-config", post({ mode: "all" }))).status, 403);
+    const status = await json("/status?projectId=" + projectId, read());
+    assert.equal(status.project.projectId, projectId);
+    assert.equal(status.project.ready, true);
+    assert.equal(status.storage.dbPath, undefined);
 
-    const cliStatus = JSON.parse((await runQueryCli(queryScript, ["status"], cliEnv)).stdout);
-    assert.equal(cliStatus.success, true);
-    assert.equal(cliStatus.command, "status");
-    assert.equal(cliStatus.data.indexingReady, true);
-    assert.equal(cliStatus.data.projectId, projectId);
-    assert.equal(cliStatus.data.storage.dbPath, undefined);
-    assert.equal(cliStatus.data.storage.canonicalRoot, undefined);
+    const nav = await json("/context", post({ query: "verifyToken", view: "navigation", focusSymbols: ["verifyToken"] }));
+    const hit = nav.navigation.symbols.find(symbol => symbol.name === "verifyToken");
+    assert.ok(hit?.lineRange && hit.relevanceReasons.length);
+    assert.ok(nav.navigation.sourceRanges.length && nav.navigation.sourceRanges.every(range => !("text" in range)));
+    const pack = await json("/context", post({ query: "verifyToken", focusSymbols: ["verifyToken"] }));
+    assert.ok(pack.contextPack.excerpts.length);
+    const inspected = await json("/symbols/" + hit.symbolId + "?projectId=" + projectId, read());
+    assert.equal(inspected.symbol.symbolId, hit.symbolId);
+    assert.ok(inspected.contextPack.excerpts.length);
+    const file = await json("/files/context", post({ fileId: hit.fileId }));
+    assert.equal(file.file.fileId, hit.fileId);
+    const graph = await json("/graph/path", post({ fromPath: "src/routes/loginController.ts", toFileId: hit.fileId, includeSource: true }));
+    assert.ok(graph.found && graph.source.some(excerpt => excerpt.sourceFingerprint && excerpt.text.includes("verifyToken")));
+    const knowledge = await json("/search", post({ query: "verifyToken", unitTypes: ["symbol", "file"] }));
+    assert.ok(knowledge.candidates.some(candidate => candidate.symbolId === hit.symbolId));
+    const neighbors = await json("/graph/neighbors", post({ nodeId: hit.symbolId, direction: "incoming" }));
+    assert.equal(neighbors.rootNodeId, "sym:" + hit.symbolId);
 
-    const cliOverview = JSON.parse(
-      (await runQueryCli(queryScript, ["project", "overview", "--max-tokens", "1800"], cliEnv)).stdout
-    );
-    assert.equal(cliOverview.success, true);
-    assert.equal(cliOverview.command, "project.overview");
-    assert.ok(cliOverview.data.architectureUnits.length > 0);
-
-    const cliSearch = JSON.parse(
-      (await runQueryCli(queryScript, ["knowledge", "search", "verifyToken", "--types", "symbol,file"], cliEnv)).stdout
-    );
-    assert.equal(cliSearch.success, true);
-    assert.ok(cliSearch.data.items.some((c) => c.title.includes("verifyToken")));
-    assert.ok(!cliSearch.data.items.some((c) => c.relativePath === ".env"));
-
-    const cliSymSearch = JSON.parse(
-      (await runQueryCli(queryScript, ["symbols", "find", "verifyToken", "--exported-only"], cliEnv)).stdout
-    );
-    assert.equal(cliSymSearch.success, true);
-    assert.equal(cliSymSearch.data.totalMatched, 1);
-    assert.equal(cliSymSearch.data.matches[0].matchTier, "exact_case");
-    const symId = cliSymSearch.data.matches[0].symbolId;
-
-    const cliTokenSymSearch = JSON.parse(
-      (await runQueryCli(queryScript, ["symbols", "find", "token", "--exported-only", "--kind", "function", "--limit", "5"], cliEnv)).stdout
-    );
-    assert.equal(cliTokenSymSearch.success, true);
-    const verifyHit = cliTokenSymSearch.data.matches.find((m) => m.name === "verifyToken");
-    assert.ok(verifyHit, "Lowercase token search 'token' with SQL filters must return verifyToken");
-    assert.equal(verifyHit.matchTier, "token");
-    assert.ok(
-      cliTokenSymSearch.data.matches.some((m) => m.name === "refreshToken" && m.kind === "arrow_function"),
-      "--kind function must match arrow_function as well as function"
-    );
-
-    const cliEmptyKindSearch = JSON.parse(
-      (await runQueryCli(queryScript, ["symbols", "find", "token", "--kind", "class", "--exported-only"], cliEnv)).stdout
-    );
-    assert.equal(cliEmptyKindSearch.success, true);
-    assert.equal(cliEmptyKindSearch.data.totalMatched, 0);
-    assert.ok(Array.isArray(cliEmptyKindSearch.data.availableKinds));
-    assert.ok(cliEmptyKindSearch.data.availableKinds.includes("function"));
-    assert.ok(cliEmptyKindSearch.data.availableKinds.includes("arrow_function"));
-
-    const cliNocaseSymSearch = JSON.parse(
-      (await runQueryCli(queryScript, ["symbols", "find", "verifytoken", "--exported-only", "--limit", "200"], cliEnv)).stdout
-    );
-    assert.equal(cliNocaseSymSearch.success, true);
-    assert.equal(cliNocaseSymSearch.data.matches[0].name, "verifyToken");
-    assert.equal(cliNocaseSymSearch.data.matches[0].matchTier, "exact_nocase");
-
-    const cliSymById = JSON.parse((await runQueryCli(queryScript, ["symbols", "context", "--id", symId], cliEnv)).stdout);
-    assert.equal(cliSymById.success, true);
-    assert.equal(cliSymById.data.symbol.name, "verifyToken");
-    const excerptText = cliSymById.data.excerpts.map((e) => e.text).join("\n");
-    assert.ok(!excerptText.includes("sk_live_0123456789abcdef9999"));
-    assert.ok(excerptText.includes("[REDACTED]"));
-
-    const cliFile = JSON.parse(
-      (await runQueryCli(queryScript, ["file", "context", "--path", "src/routes/loginController.ts"], cliEnv)).stdout
-    );
-    assert.equal(cliFile.success, true);
-    assert.equal(cliFile.data.file.relativePath, "src/routes/loginController.ts");
-
-    const cliDeps = JSON.parse(
-      (await runQueryCli(queryScript, ["graph", "dependencies", "--path", "src/routes/loginController.ts"], cliEnv)).stdout
-    );
-    assert.equal(cliDeps.success, true);
-    assert.ok(cliDeps.data.nodes.some((n) => n.relativePath === "src/auth/tokenService.ts"));
-
-    const cliDependents = JSON.parse(
-      (await runQueryCli(queryScript, ["graph", "dependents", "--path", "src/auth/tokenService.ts"], cliEnv)).stdout
-    );
-    assert.equal(cliDependents.success, true);
-    assert.ok(cliDependents.data.nodes.some((n) => n.relativePath === "src/routes/loginController.ts"));
-
-    const cliGraphPath = JSON.parse(
-      (await runQueryCli(
-        queryScript,
-        ["graph", "path", "--from", "src/index.ts", "--to", "src/auth/tokenService.ts", "--depth", "4"],
-        cliEnv
-      )).stdout
-    );
-    assert.equal(cliGraphPath.success, true);
-    assert.equal(cliGraphPath.data.found, true);
-    assert.equal(cliGraphPath.data.hopCount, 2);
-
-    const cliRawStdout = (await runQueryCli(
-      queryScript,
-      [
-        "context",
-        "build",
-        "--task",
-        "token verification",
-        "--focus-paths",
-        "src/auth/tokenService.ts",
-        "--focus-symbols",
-        "verifyToken",
-        "--max-tokens",
-        "2500",
-      ],
-      cliEnv
-    )).stdout;
-    assert.ok(!cliRawStdout.trim().includes("\n"), "Default CLI output must be single-line minified JSON");
-    const cliContext = JSON.parse(cliRawStdout);
-    assert.equal(cliContext.success, true);
-    assert.equal(cliContext.data.context.citations, undefined, "citations must be omitted unless --explain is passed");
-    assert.ok(
-      cliContext.data.context.relevantSymbols.every((s) => s.relativePath && s.lineRange && s.relevanceReasons === undefined),
-      "relevantSymbols must retain path and lineRange while omitting relevanceReasons without --explain"
-    );
-    assert.ok(!JSON.stringify(cliContext).includes("super_secret_env_999"));
-
-    const cliExplainJson = JSON.parse(
-      (await runQueryCli(
-        queryScript,
-        [
-          "context",
-          "build",
-          "--task",
-          "token verification",
-          "--explain",
-          "--max-tokens",
-          "2500",
-        ],
-        cliEnv
-      )).stdout
-    );
-    assert.ok(cliExplainJson.data.context.citations.length > 0, "--explain must restore citations");
-    assert.ok(
-      cliExplainJson.data.context.relevantSymbols.every((s) => Array.isArray(s.relevanceReasons)),
-      "--explain must restore relevanceReasons"
-    );
-
-    // API-level check: POST /context returns server-derived ContextPack.relevantFiles even when unitTypes=["symbol"]
-    const apiSymCtxRes = await fetch(`${baseUrl}/context`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        projectId,
-        query: "verifyToken",
-        unitTypes: ["symbol"],
-        maxTokens: 2000,
-      }),
+    const host = `http://127.0.0.1:${port}`;
+    const localBase = host + LOCAL_NAVIGATION_PREFIX;
+    const statusPath = "/status?projectId=" + projectId;
+    const native = (route, body, headers = {}) => fetch(localBase + route, {
+      method: body === undefined ? "GET" : "POST",
+      headers: { ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      redirect: "error",
     });
-    assert.equal(apiSymCtxRes.status, 200);
-    const apiSymCtxBody = await apiSymCtxRes.json();
-    assert.ok(
-      Array.isArray(apiSymCtxBody.contextPack.relevantFiles) &&
-        apiSymCtxBody.contextPack.relevantFiles.length > 0 &&
-        apiSymCtxBody.contextPack.relevantFiles.length <= 8,
-      "Local API ContextPack must expose server-derived relevantFiles (1..8)"
-    );
-    assert.ok(
-      apiSymCtxBody.contextPack.relevantFiles.some((f) => f.relativePath === "src/auth/tokenService.ts")
-    );
-
-    // Copied Skill with mismatched projectId must fail strictly!
-    const badBinding = await runQueryCli(queryScript, ["status", "--project-id", "other_project_999"], cliEnv);
-    assert.equal(badBinding.status, 5);
-    assert.equal(JSON.parse(badBinding.stdout).error.code, "PROJECT_NOT_REGISTERED");
-
-    // Multi-project resolver check
-    assert.throws(
-      () =>
-        resolveRegisteredProject({
-          listOpenProjects: () => [
-            { projectRoot, canonicalRoot: projectRoot, projectName: "app", projectId: "a", runtimeProjectId: "a" },
-            { projectRoot: outsideDir, canonicalRoot: outsideDir, projectName: "b", projectId: "b", runtimeProjectId: "b" },
-          ],
-          pipelineManager: lifecycle.pipelineManager,
-        }),
-      /Specify projectId/
-    );
-
-    // Invalid CLI args & unavailable server check
-    const badCli = await runQueryCli(queryScript, ["unknown-cmd"], cliEnv);
-    assert.equal(badCli.status, 2);
-    assert.equal(JSON.parse(badCli.stdout).error.code, "UNKNOWN_COMMAND");
-    const unavailCli = await runQueryCli(queryScript, ["status"], {
-      CODETRAXIS_RUNTIME_DIR: path.join(tmp, "missing-runtime"),
+    const nativeJson = async (route, body) => {
+      const res = await native(route, body);
+      assert.equal(res.status, 200, await res.clone().text());
+      assert.ok(Buffer.byteLength(await res.clone().text()) <= LOCAL_API_MAX_RESPONSE_BYTES);
+      return res.json();
+    };
+    const manage = (route, method, body, authenticated = true) => fetch(host + "/api/agent/skills/" + route, {
+      method,
+      headers: { "Content-Type": "application/json", ...(authenticated ? { Authorization: `Bearer ${token}` } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
     });
-    assert.equal(unavailCli.status, 3);
-    assert.equal(JSON.parse(unavailCli.stdout).error.code, "SERVER_UNAVAILABLE");
+    assert.equal(isNativeNavigationRequest({ socket: { remoteAddress: "192.0.2.18" }, headers: { host: `localhost:${port}` } }), false);
+    assert.equal((await native(statusPath)).status, 403);
+    const enable = { clients: ["antigravity"], enableLocalNavigation: true };
+    assert.equal((await manage("install", "POST", enable, false)).status, 401);
+    assert.equal((await native(statusPath)).status, 403);
+    assert.equal((await (await manage("install", "POST", { clients: ["antigravity"] })).json()).localNavigationEnabled, false);
+    const installedLocal = await (await manage("install", "POST", enable)).json();
+    assert.equal(installedLocal.success, true, JSON.stringify(installedLocal));
+    const localSkill = fs.readFileSync(path.join(installedLocal.installed[0].targetDir, "SKILL.md"), "utf8");
+    assert.ok(localSkill.includes(localBase) && localSkill.includes(projectId));
+    assert.doesNotMatch(localSkill, /CODETRAXIS_LOCAL_API_TOKEN|Authorization|Bearer|scripts\//);
+    assert.equal((await nativeJson(statusPath)).project.projectId, projectId);
+    assert.equal((await direct("/status?projectId=" + secondProjectId)).status, 200);
+    assert.equal((await native("/status?projectId=" + secondProjectId)).status, 403);
+    assert.equal((await native("/status?projectId=some-other-project")).status, 403);
+    assert.equal((await native("/status")).status, 400);
+    assert.equal((await native(statusPath + "&projectId=" + projectId)).status, 400);
+    assert.equal((await native(statusPath, undefined, { Origin: "http://localhost:9876" })).status, 403);
+    assert.equal((await native(statusPath, undefined, { "Sec-Fetch-Site": "cross-site" })).status, 403);
+    assert.equal((await native(statusPath, undefined, { "X-Forwarded-For": "127.0.0.1" })).status, 403);
+    const rebind = await new Promise(resolve => http.get(localBase + statusPath, { headers: { Host: "rebound.example" } }, res => {
+      res.resume();
+      resolve(res.statusCode);
+    }));
+    assert.equal(rebind, 403);
+    assert.equal((await native("/credentials", { projectId })).status, 404);
+    assert.equal((await native("/runtime/capture-config", { projectId, mode: "all" })).status, 404);
+    assert.equal((await native("/runtime/network?projectId=" + projectId)).status, 404);
+    assert.equal((await native("/context", { projectId, query: "verifyToken", includeRuntime: true })).status, 400);
+    assert.equal((await native("/context", { projectId, query: "verifyToken", sql: "select 1" })).status, 400);
+    assert.equal((await native("/context", { projectId, query: "x".repeat(300 * 1024) })).status, 413);
+    for (const relativePath of ["../../etc/passwd", "/etc/passwd", ".env", "secrets/key.pem", "src/escape.ts"]) {
+      assert.equal((await native("/files/context", { projectId, relativePath })).status, 403);
+    }
+    const navLocal = await nativeJson("/context", { projectId, query: "verifyToken", view: "navigation" });
+    assert.ok(navLocal.navigation.symbols.some(symbol => symbol.symbolId === hit.symbolId));
+    for (const maxTokens of [1500, 2000, 4000]) {
+      for (const view of ["navigation", "contextPack"]) {
+        const request = {projectId, query: "How does authentication work?", view, maxTokens};
+        const response = await nativeJson("/context", request);
+        assert(Buffer.byteLength(JSON.stringify(response)) <= maxTokens * 4);
+        const cursor = (response.navigation ?? response.contextPack).continuation?.cursor;
+        if (!cursor) continue;
+        const body = {projectId, cursor, maxTokens};
+        const page = await nativeJson("/context/continue", body);
+        assert.deepEqual(page, await nativeJson("/context/continue", body));
+        assert.doesNotMatch(JSON.stringify(page), /sk_live_0123456789abcdef9999/);
+        assert.equal((await direct("/context/continue", post(body))).status, 404);
+        const auth = await json("/context", post(request));
+        const authCursor = (auth.navigation ?? auth.contextPack).continuation?.cursor;
+        assert(authCursor);
+        assert.equal((await native("/context/continue", {...body, cursor: authCursor})).status, 404);
+      }
+    }
+    const symbolLocal = await nativeJson("/symbols/" + hit.symbolId + "?projectId=" + projectId);
+    // Freeze the verification output so this delivery test is independent of retrieval depth.
+    {
+    const knowledge = lifecycle.getKnowledgeService(managed.canonicalRoot);
+    const originalBuild = knowledge.buildProjectContext;
+    const rel = "src/auth/tokenService.ts";
+    const fingerprint = require("node:crypto").createHash("sha256").update(fs.readFileSync(path.join(projectRoot, rel))).digest("hex");
+    const chain = Array.from({length:15}, (_, i) => {
+      const site = n => ({name:"step"+n,relativePath:rel,line:1,sourceFingerprint:fingerprint});
+      return {edgeId:"hop"+i,fromNodeId:"sym:step"+i,toNodeId:"sym:step"+(i+1),edgeType:"calls_symbol",
+        sourceRecordId:"ref"+i,resolutionStatus:"resolved",verifiedSite:{provenance:"static_reference_index",referenceId:"ref"+i,source:site(i),target:site(i+1)}};
+    });
+    const proof = {obligationId:"chain",kind:"relationship_path",priority:"required",status:"satisfied",verification:"verified",
+      enumeration:"exhausted",delivery:"delivered",counts:{verified:15,delivered:15,discovered:15,deferred:0},
+      evidenceIds:chain.map(edge=>"edge:"+edge.edgeId),reasons:[]};
+    knowledge.buildProjectContext = async function(...args) {
+      const pack = await originalBuild.apply(this,args);
+      return {...pack,relationships:chain,evidenceCoverage:{...pack.evidenceCoverage,obligations:[proof]}};
+    };
+    try {
+      for (const budget of [1500,2000,4000]) for (const view of ["contextPack","navigation"]) {
+        const response = await nativeJson("/context",{projectId,query:"verifyToken",view,maxTokens:budget});
+        const page = response[view], initial = page.relationships.length;
+        const delivered = new Set(page.relationships.map(edge=>edge.edgeId));
+        const check = row => {
+          assert.equal(row.counts.delivered,initial);
+          assert.equal(row.counts.deferred,15-initial);
+          assert.equal(row.status,initial===15?"satisfied":"partial");
+        };
+        const coverage = page.evidenceCoverage ?? page.coverage.taskEvidence;
+        if (coverage?.obligations) check(coverage.obligations[0]);
+        assert(Buffer.byteLength(JSON.stringify(response))<=budget*4);
+        let cursor=page.continuation?.cursor, pages=1;
+        while(cursor) {
+          const next=await nativeJson("/context/continue",{projectId,cursor,maxTokens:budget});
+          assert(Buffer.byteLength(JSON.stringify(next))<=budget*4);
+          for(const {kind,item} of next.evidence) {
+            if(item.edgeId && item.verifiedSite) {assert(!delivered.has(item.edgeId)); delivered.add(item.edgeId);}
+            if(kind==="metadata" && ["taskEvidence","evidenceCoverage.obligations"].includes(item.field)) {
+              assert.equal(item.deliveryScope,"initial_page");
+              check((item.value.obligations??item.value)[0]);
+            }
+          }
+          pages++;cursor=next.nextCursor;
+        }
+        assert.deepEqual(delivered,new Set(chain.map(edge=>edge.edgeId)));
+        console.log("HTTP chain",view,budget,initial,delivered.size,pages);
+      }
+    } finally { knowledge.buildProjectContext=originalBuild; }
+    }
+    assert.equal(symbolLocal.symbol.symbolId, hit.symbolId);
+    assert.doesNotMatch(JSON.stringify(symbolLocal), /sk_live_0123456789abcdef9999/);
+    assert.ok((await nativeJson("/context", { projectId, query: "verifyToken" })).contextPack.excerpts.length);
+    assert.ok((await nativeJson("/symbols/" + hit.symbolId + "/references?projectId=" + projectId)).references.some(reference => reference.relativePath.endsWith("loginController.ts")));
+    const callers = await nativeJson("/symbols/" + hit.symbolId + "/references?includeSource=true&limit=3&projectId=" + projectId);
+    const graphId = encodeURIComponent("sym:" + hit.symbolId);
+    const typedReferences = await nativeJson("/symbols/" + graphId + "/references?projectId=" + projectId + "&includeSource=true&limit=3");
+    assert.deepEqual(typedReferences, callers);
+    assert.equal((await nativeJson("/symbols/" + graphId + "?projectId=" + projectId)).symbol.symbolId, hit.symbolId);
+    assert.equal((await native("/symbols/sym%253A" + hit.symbolId + "/references?projectId=" + projectId)).status, 404);
+    const callsite = callers.source.find(sample => sample.relativePath.endsWith("loginController.ts"));
+    assert.ok(callsite?.text.includes("verifyToken") && callsite.sourceFingerprint);
+    const ref = callers.references.find(row => row.referenceId === callsite.referenceId);
+    assert.ok(callsite.startLine <= ref.line && ref.line <= callsite.endLine);
+    assert.equal(callers.referencesWithoutSource, callers.references.length - callers.source.length);
+    assert.doesNotMatch(JSON.stringify(callers), /sk_live_0123456789abcdef9999/);
+    const locations = await nativeJson("/literals/search", { projectId, query: "denied" });
+    assert.ok(locations.matches.some(location => location.relativePath.endsWith("loginController.ts")));
+    assert.doesNotMatch(JSON.stringify(locations), /rawValue|decodedValue/);
+    assert.equal((await native("/literals/search", { projectId, query: "sk_live_0123456789abcdef9999" })).status, 400);
+    assert.equal((await manage("local-navigation", "DELETE", undefined, false)).status, 401);
+    assert.equal((await manage("local-navigation", "DELETE")).status, 200);
+    assert.equal((await native(statusPath)).status, 403);
+    assert.equal((await (await manage("install", "POST", enable)).json()).success, true);
+    assert.equal((await (await manage("uninstall", "DELETE", { clients: ["antigravity"] })).json()).success, true);
+    assert.equal((await native(statusPath)).status, 403);
+    assert.equal((await direct(statusPath)).status, 200);
+    for (let index = 0; index < 150; index++) await native(statusPath);
+    assert.equal((await native(statusPath)).status, 429);
 
-    // Verify ZERO rescans & ZERO workspace file modifications occurred
-    const discAfter = lifecycle.pipelineManager.getProjectPipelineStatus(projectRoot).stages[PROJECT_DISCOVERY_STAGE_ID];
-    assert.equal(discAfter.startedAtMs, discBefore.startedAtMs);
-    assert.equal(discAfter.outputRevision, discBefore.outputRevision);
-    assert.equal(fs.statSync(path.join(projectRoot, "src/auth/tokenService.ts")).mtimeMs, tokenFileMtimeBefore);
+    const expired = await issue(1);
+    await new Promise(resolve => setTimeout(resolve, 1050));
+    assert.equal((await direct("/status?projectId=" + projectId, { credential: expired.token })).status, 401);
+    assert.equal((await json("/credentials/" + grant.credentialId, { method: "DELETE" })).revoked, true);
+    assert.equal((await direct("/status?projectId=" + projectId, read())).status, 401);
 
-    // 4. Stale index detection via Skill CLI
     lifecycle.pipelineManager.pauseProjectIndexing(projectRoot);
     await lifecycle.pipelineManager.invalidateStage(projectRoot, KNOWLEDGE_INDEX_STAGE_ID, "file_change");
-    const staleRes = await runQueryCli(queryScript, ["status"], cliEnv);
-    assert.equal(staleRes.status, 0);
-    assert.equal(JSON.parse(staleRes.stdout).data.activeProject.stale, true);
-    assert.ok(staleRes.stderr.includes("stale"));
+    const stale = await json("/status?projectId=" + projectId);
+    assert.equal(stale.project.stale, true);
     lifecycle.pipelineManager.resumeProjectIndexing(projectRoot);
-
-    // 5. Expired runtime file rejected cleanly by CLI + server expiration enforcement
-    for (const fileName of fs.readdirSync(runtimeDir)) {
-      if (!fileName.endsWith(".json")) continue;
-      const p = path.join(runtimeDir, fileName);
-      const activeData = JSON.parse(fs.readFileSync(p, "utf8"));
-      fs.writeFileSync(p, JSON.stringify({ ...activeData, expiresAtMs: Date.now() - 10_000 }));
-    }
-    const expCli = await runQueryCli(queryScript, ["status"], cliEnv);
-    assert.equal(expCli.status, 4);
-    assert.equal(JSON.parse(expCli.stdout).error.code, "RUNTIME_EXPIRED");
 
     // Rate limiting check (spoofing different X-CodeTraxis-Client header MUST NOT bypass rate limit)
     let hit429 = false;
@@ -827,9 +858,11 @@ async function testLocalApiSecurityCliAndIntegration() {
     );
     assert.ok(approxTokens < 1000, `Expected compact SKILL.md tokens < 1000, got ${approxTokens}`);
     console.log(
-      `[PASS] Local API security, helper CLI, stale/isolation guards & Skill footprint (${skillMdBytes}B / ~${approxTokens} est tok)`
+      `[PASS] Direct REST, scoped credentials, security guards & Skill footprint (${skillMdBytes}B / ~${approxTokens} est tok)`
     );
   } finally {
+    if (previousWorkingDir === undefined) delete process.env.WORKING_DIR;
+    else process.env.WORKING_DIR = previousWorkingDir;
     await skillsHandle.close();
     assert.equal(
       fs.existsSync(securityConfig.runtimeInfoPath),
@@ -944,6 +977,30 @@ async function testFocusAnchorsBehavior() {
     assert.equal(res1.status, 200);
     const body1 = await res1.json();
     const pack1 = body1.contextPack;
+    const serializedPack1 = JSON.stringify(pack1);
+    const payloadCounter = new ApproxCharTokenCounter();
+    assert.equal(
+      pack1.agentVisiblePayloadEstimate.serializedBytes,
+      Buffer.byteLength(serializedPack1, "utf8"),
+      "Final payload byte estimate must cover the complete agent-visible ContextPack"
+    );
+    assert.equal(
+      pack1.agentVisiblePayloadEstimate.estimatedTokens,
+      payloadCounter.countTokens(serializedPack1),
+      "Final payload token estimate must cover JSON structure and metadata"
+    );
+    assert.equal(pack1.agentVisiblePayloadEstimate.isExact, false);
+    assert.ok(pack1.excerpts.every((excerpt) => "sourceFingerprint" in excerpt));
+    assert.ok(
+      pack1.citations.every(
+        (citation) => citation.citationId && "sourceFingerprint" in citation
+      ),
+      "Sanitization must preserve safe citation identity and source provenance"
+    );
+    assert.ok(
+      pack1.relationships.some((relationship) => relationship.edgeId),
+      "Sanitization must preserve relationship edge identity"
+    );
 
     // Pinned focusPath must appear in units and excerpts even when lexical query fails to match
     assert.ok(
@@ -973,7 +1030,7 @@ async function testFocusAnchorsBehavior() {
     assert.ok(pack1.warnings.includes("focus_path_not_found:src/does/not/exist.ts"));
     assert.ok(pack1.warnings.includes("focus_symbol_not_found:MissingSym"));
 
-    // 2. Anchor budget share cap (maxFiles=3 -> floor(3*0.5)=1 file anchor) & strict maxTokens ceiling (400)
+    // 2. A budget below the minimum valid envelope must fail explicitly.
     const res2 = await fetch(`${baseUrl}/context`, {
       method: "POST",
       headers,
@@ -986,9 +1043,27 @@ async function testFocusAnchorsBehavior() {
         maxTokens: 400,
       }),
     });
-    assert.equal(res2.status, 200);
+    assert.equal(res2.status, 429);
     const body2 = await res2.json();
-    const pack2 = body2.contextPack;
+    assert.equal(body2.error.code, "BUDGET_EXCEEDED");
+    assert.equal(body2.error.details.reason, "context_budget_too_small");
+
+    // 3. Anchor budget share cap (maxFiles=3 -> floor(3*0.5)=1 file anchor) under a sufficient envelope.
+    const res3 = await fetch(`${baseUrl}/context`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        projectId,
+        query: "engine",
+        focusPaths: ["src/core/engine.ts", "src/routes/router.ts"],
+        focusSymbols: ["startEngine", "registerRoutes"],
+        maxFiles: 3,
+        maxTokens: 1600,
+      }),
+    });
+    assert.equal(res3.status, 200);
+    const body3 = await res3.json();
+    const pack2 = body3.contextPack;
     assert.ok(pack2.estimatedTokenCount <= pack2.tokenBudget, "Anchors must never exceed tokenBudget");
     assert.ok(
       pack2.warnings.some((w) => w.startsWith("focus_anchor_limit_reached:")),

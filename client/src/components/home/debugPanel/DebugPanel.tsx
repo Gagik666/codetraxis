@@ -20,6 +20,7 @@ import { TypesPanel } from "./components/TypesPanel/TypesPanel";
 import { StreamGapBanners } from "./components/StreamGapBanners/StreamGapBanners";
 import { useVirtualTimeline } from "./hooks/useVirtualTimeline";
 import { useTimelineExpansionState } from "./hooks/useTimelineExpansionState";
+import { useExternalEditor } from "../../../hooks/useExternalEditor";
 import styles from "./DebugPanel.module.css";
 
 export interface DebugPanelProps {
@@ -33,6 +34,7 @@ export const DebugPanel = ({ expansion: externalExpansion }: DebugPanelProps = {
   const filteredEvents = useAppSelector(selectFilteredEvents);
   const filterCounts = useAppSelector(selectFilterCounts);
   const availableMethods = useAppSelector(selectAvailableNetworkMethods);
+  const { openInEditor } = useExternalEditor();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [typesOpen, setTypesOpen] = useState(false);
@@ -224,6 +226,19 @@ export const DebugPanel = ({ expansion: externalExpansion }: DebugPanelProps = {
                 onResponseViewChange={expansion.setItemResponseView}
                 onJsonPathToggle={expansion.toggleJsonPath}
                 onMeasure={handleMeasure}
+                onOpenSource={async (location) => {
+                  const opened = await openInEditor({
+                    projectId: location.projectId,
+                    relativePath: location.relativePath,
+                    line: location.line,
+                    column: location.column,
+                  });
+                  if (!opened && navigator.clipboard) {
+                    await navigator.clipboard.writeText(
+                      `${location.relativePath}:${location.line}:${location.column}`
+                    ).catch(() => {});
+                  }
+                }}
               />
             ))}
             <div style={{ height: bottomSpacerHeight, flexShrink: 0 }} />

@@ -27,7 +27,12 @@
 
 const http = require("node:http");
 const WebSocket = require("ws");
-const { setupDebugHub } = require("../server/dist/utils/agent/debugHub.js");
+const {
+  setupDebugHub,
+  queryRetainedRuntimeNetworkEvents,
+  getProjectCallSiteCaptureMode,
+  setProjectCallSiteCaptureMode,
+} = require("../server/dist/utils/agent/debugHub.js");
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -54,11 +59,11 @@ function assertEqual(actual, expected, message) {
   console.log(`  ✓ ${message}`);
 }
 
-function createServer() {
+function createServer(options) {
   const server = http.createServer((req, res) => {
     res.end("ok");
   });
-  setupDebugHub(server);
+  setupDebugHub(server, options);
   return server;
 }
 
@@ -108,6 +113,12 @@ function resumeSocket(ws) {
 }
 
 async function main() {
+  console.log("\n=== CAPTURE DEFAULT ===");
+  assertEqual(getProjectCallSiteCaptureMode(["new-server-project"]), "all", "fresh server defaults to automatic capture");
+  const deprecatedOff = setProjectCallSiteCaptureMode(["new-server-project"], "off");
+  assertEqual(deprecatedOff.mode, "all", "legacy off request reports truthful effective mode");
+  assertEqual(getProjectCallSiteCaptureMode(["new-server-project"]), "all", "legacy mode cannot disable source capture");
+
   // ═══════════════════════════════════════════════════════════════════════
   // BASIC DELIVERY
   // ═══════════════════════════════════════════════════════════════════════
@@ -134,6 +145,49 @@ async function main() {
     viewer.close();
     agent.close();
     await new Promise((res) => server.close(res));
+  }
+
+  // 1b. Network source enrichment updates the same event and retained record
+  {
+    console.log("1b. Same-ID asynchronous network source enrichment...");
+    const server = createServer({
+      enrichNetworkEvent: async (projectId) => ({
+        sourceLocation: {
+          projectId,
+          relativePath: "src/services/api.ts",
+          line: 12,
+          column: 7,
+          functionName: "loadData",
+          resolution: "source_map",
+        },
+      }),
+    });
+    const port = await listen(server);
+    const viewer = await connect(`ws://127.0.0.1:${port}/debug?projectId=proj-enrich`);
+    const received = [];
+    viewer.on("message", (data) => received.push(JSON.parse(data.toString())));
+    const agent = await connect(`ws://127.0.0.1:${port}/agent?projectId=proj-enrich`);
+    agent.send(JSON.stringify({
+      id: "net-enrich-1",
+      type: "network",
+      transport: "xhr",
+      method: "GET",
+      url: "/api/data",
+      status: 200,
+      state: "success",
+      callSiteStack: "Error\n at loadData (bundle.js:1:1)",
+      timestamp: Date.now(),
+    }));
+    await waitFor(viewer, () => received.some((event) => event.sourceLocation));
+    const updates = received.filter((event) => event.id === "net-enrich-1");
+    assert(updates.length >= 2, "source enrichment emitted an update without a new event identity");
+    assert(updates.every((event) => event.id === "net-enrich-1"), "source enrichment preserved request ID");
+    assertEqual(updates.at(-1).sourceLocation.relativePath, "src/services/api.ts", "enriched source reached viewer");
+    const retained = queryRetainedRuntimeNetworkEvents(["proj-enrich"], { limit: 10 });
+    assertEqual(retained.items[0].sourceLocation.relativePath, "src/services/api.ts", "enriched source persisted in retention");
+    agent.close();
+    viewer.close();
+    server.close();
   }
 
   // 2. One agent, multiple fast viewers

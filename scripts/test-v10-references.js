@@ -74,10 +74,10 @@ async function main() {
   fs.mkdirSync(dataDir, { recursive: true });
 
   try {
-    // 1. Fresh DB migration test (schemaVersion === 10)
-    process.stdout.write("1. Fresh v10 migration & reopen... ");
+    // 1. Fresh DB migration test (schemaVersion === 11)
+    process.stdout.write("1. Fresh current-schema migration & reopen... ");
     const infoA = await core.openProjectStorage(projA, { dataDir });
-    assert.equal(infoA.schemaVersion, 10);
+    assert.equal(infoA.schemaVersion, 12);
     await core.openProjectStorage(projB, { dataDir });
 
     await core.upsertFilesBatch(projA, [makeFileInput("src/caller.tsx"), makeFileInput("src/target.ts")]);
@@ -150,38 +150,39 @@ async function main() {
 
     // 2. Inline callback nullable target, duplicate handling, resolved/ambiguous/unresolved & noise skip
     process.stdout.write("2. Atomic replace, duplicates, inline callbacks & noise filter... ");
+    const initialReferences = [
+      makeRefInput("ref_call_1", "calls_symbol", "resolved", "resolved_import", targetA.fileId, "sym_target", { line: 2 }),
+      // Duplicate ID in same bundle
+      makeRefInput("ref_call_1", "calls_symbol", "resolved", "resolved_import", targetA.fileId, "sym_target", { line: 2 }),
+      makeRefInput("ref_thunk_1", "dispatches_thunk", "resolved", "resolved_import", targetA.fileId, "sym_target", {
+        provenance: "dispatch_call",
+        line: 3,
+      }),
+      makeRefInput("ref_inline_1", "binds_handler", "unresolved", "inline_jsx_callback", null, null, {
+        provenance: "jsx_inline_callback",
+        targetResolutionKind: "inline_callback",
+        sourceName: "onPress",
+        callbackPropName: "onPress",
+        line: 4,
+      }),
+      makeRefInput("ref_amb_1", "references_symbol", "ambiguous", "ambiguous_import_target", null, null, {
+        provenance: "ident_read",
+        candidateCount: 2,
+        candidateTargetsJson: JSON.stringify([{ fileId: 9, sym: "x" }, { fileId: 10, sym: "x" }]),
+        line: 5,
+      }),
+      makeRefInput("ref_diag_1", "calls_symbol", "unresolved", "unresolved_import_member", null, null, { line: 6 }),
+      // Noise skipped:
+      makeRefInput("ref_noise_builtin", "calls_symbol", "unresolved", "js_builtin", null, null, { sourceName: "log", line: 7 }),
+      makeRefInput("ref_noise_ext", "calls_symbol", "unresolved", "external_import", null, null, { sourceName: "useEffect", line: 8 }),
+    ];
     const rep = await core.replaceFileReferences(projA, {
       fileId: callerA.fileId,
       parseFingerprint: "pf_c",
       exportSurfaceFingerprint: "es_c",
       extractorVersion: 1,
       resolverVersion: 2,
-      references: [
-        makeRefInput("ref_call_1", "calls_symbol", "resolved", "resolved_import", targetA.fileId, "sym_target", { line: 2 }),
-        // Duplicate ID in same bundle
-        makeRefInput("ref_call_1", "calls_symbol", "resolved", "resolved_import", targetA.fileId, "sym_target", { line: 2 }),
-        makeRefInput("ref_thunk_1", "dispatches_thunk", "resolved", "resolved_import", targetA.fileId, "sym_target", {
-          provenance: "dispatch_call",
-          line: 3,
-        }),
-        makeRefInput("ref_inline_1", "binds_handler", "unresolved", "inline_jsx_callback", null, null, {
-          provenance: "jsx_inline_callback",
-          targetResolutionKind: "inline_callback",
-          sourceName: "onPress",
-          callbackPropName: "onPress",
-          line: 4,
-        }),
-        makeRefInput("ref_amb_1", "references_symbol", "ambiguous", "ambiguous_import_target", null, null, {
-          provenance: "ident_arg",
-          candidateCount: 2,
-          candidateTargetsJson: JSON.stringify([{ fileId: 9, sym: "x" }, { fileId: 10, sym: "x" }]),
-          line: 5,
-        }),
-        makeRefInput("ref_diag_1", "calls_symbol", "unresolved", "unresolved_import_member", null, null, { line: 6 }),
-        // Noise skipped:
-        makeRefInput("ref_noise_builtin", "calls_symbol", "unresolved", "js_builtin", null, null, { sourceName: "log", line: 7 }),
-        makeRefInput("ref_noise_ext", "calls_symbol", "unresolved", "external_import", null, null, { sourceName: "useEffect", line: 8 }),
-      ],
+      references: initialReferences,
     });
     assert.equal(rep.filesProcessed, 1);
     assert.equal(rep.referencesPersisted, 5);
@@ -222,8 +223,142 @@ async function main() {
     assert.equal((await core.queryOutgoingReferences(projB, callerB.fileId)).length, 0);
     console.log("OK");
 
-    // 4. FK preservation when target symbol is rebuilt & batch replace + delete
-    process.stdout.write("4. Target FK SET NULL preservation, batch replace & delete... ");
+    // 4. Resolved persistent references are projected into bounded graph queries.
+    process.stdout.write("4. Symbol reference graph edges, mixed path, bounds & isolation... ");
+    const callerNodeId = "sym:sym_caller";
+    const targetNodeId = "sym:sym_target";
+    const outgoingGraph = await core.getGraphEdges(projA, callerNodeId, {
+      direction: "outgoing",
+      edgeTypes: ["calls_symbol", "dispatches_thunk", "references_symbol"],
+      limit: 20,
+    });
+    assert.deepEqual(
+      outgoingGraph.map((edge) => edge.edgeType),
+      ["calls_symbol", "dispatches_thunk"]
+    );
+    assert.ok(outgoingGraph.every((edge) => edge.toNodeId === targetNodeId));
+    assert.ok(outgoingGraph.every((edge) => edge.resolutionStatus === "resolved"));
+    assert.ok(outgoingGraph.every((edge) => edge.evidenceProvenance === "static_reference_index"));
+    assert.ok(!outgoingGraph.some((edge) => edge.sourceRecordId === "ref_amb_1"));
+    const graphStats = await core.getGraphStats(projA);
+    assert.equal(graphStats.symbolReferenceEdgeCount, 2);
+
+    const incomingGraph = await core.getGraphEdges(projA, targetNodeId, {
+      direction: "incoming",
+      edgeTypes: ["calls_symbol", "dispatches_thunk"],
+      limit: 20,
+    });
+    assert.equal(incomingGraph.length, 2);
+
+    const neighborhood = await core.getGraphNeighborhood(projA, {
+      rootNodeId: callerNodeId,
+      direction: "outgoing",
+      edgeTypes: ["calls_symbol"],
+      depth: 1,
+      maxNodes: 10,
+      maxEdges: 10,
+    });
+    assert.equal(neighborhood.truncated, false);
+    assert.ok(neighborhood.nodes.some((node) => node.nodeId === targetNodeId));
+    assert.equal(neighborhood.edges.length, 1);
+
+    const mixedPath = await core.findGraphPath(projA, {
+      fromNodeId: `file:${callerA.fileId}`,
+      toNodeId: targetNodeId,
+      direction: "outgoing",
+      edgeTypes: ["declares_symbol", "calls_symbol"],
+      maxDepth: 3,
+      maxVisitedNodes: 20,
+    });
+    assert.equal(mixedPath.found, true);
+    assert.deepEqual(mixedPath.edges.map((edge) => edge.edgeType), ["declares_symbol", "calls_symbol"]);
+
+    const boundedPath = await core.findGraphPath(projA, {
+      fromNodeId: callerNodeId,
+      toNodeId: targetNodeId,
+      edgeTypes: ["calls_symbol"],
+      maxDepth: 2,
+      maxVisitedNodes: 1,
+    });
+    assert.equal(boundedPath.found, false);
+    assert.equal(boundedPath.truncated, true);
+    assert.equal((await core.getGraphEdges(projB, callerNodeId, { direction: "both" })).length, 0);
+
+    const semanticKinds = [
+      "calls_symbol",
+      "references_symbol",
+      "binds_handler",
+      "renders_component",
+      "dispatches_thunk",
+    ];
+    await core.replaceFileReferences(projA, {
+      fileId: callerA.fileId,
+      parseFingerprint: "pf_semantic_graph",
+      exportSurfaceFingerprint: "es_semantic_graph",
+      extractorVersion: 1,
+      resolverVersion: 2,
+      references: semanticKinds.map((kind, index) =>
+        makeRefInput(`ref_semantic_${index}`, kind, "resolved", "resolved_import", targetA.fileId, "sym_target", {
+          line: 20 + index,
+        })
+      ),
+    });
+    const semanticEdges = await core.getGraphEdges(projA, callerNodeId, {
+      direction: "outgoing",
+      edgeTypes: semanticKinds,
+      limit: 20,
+    });
+    assert.deepEqual(semanticEdges.map((edge) => edge.edgeType), semanticKinds);
+
+    const largeReferenceSet = Array.from({ length: 2001 }, (_, index) =>
+      makeRefInput(`ref_large_${index}`, "calls_symbol", "resolved", "resolved_import", targetA.fileId, "sym_target", {
+        line: 100 + index,
+        startOffset: 1000 + index * 2,
+        endOffset: 1001 + index * 2,
+      })
+    );
+    await core.replaceFileReferences(projA, {
+      fileId: callerA.fileId,
+      parseFingerprint: "pf_large_graph",
+      exportSurfaceFingerprint: "es_large_graph",
+      extractorVersion: 1,
+      resolverVersion: 2,
+      references: largeReferenceSet,
+    });
+    const pagedLargeReferences = [];
+    for (let offset = 0;; offset += 1000) {
+      const page = await core.queryOutgoingReferences(projA, callerA.fileId, {
+        resolvedOnly: true,
+        limit: 1000,
+        offset,
+      });
+      pagedLargeReferences.push(...page);
+      if (page.length < 1000) break;
+    }
+    assert.equal(pagedLargeReferences.length, 2001);
+    assert.equal(new Set(pagedLargeReferences.map((reference) => reference.referenceId)).size, 2001);
+    assert.equal(pagedLargeReferences[999].referenceId, "ref_large_999");
+    assert.equal(pagedLargeReferences[1000].referenceId, "ref_large_1000");
+    assert.equal(pagedLargeReferences[2000].referenceId, "ref_large_2000");
+    const boundedLargeEdges = await core.getGraphEdges(projA, callerNodeId, {
+      direction: "outgoing",
+      edgeTypes: ["calls_symbol"],
+      limit: 200,
+    });
+    assert.equal(boundedLargeEdges.length, 200);
+
+    await core.replaceFileReferences(projA, {
+      fileId: callerA.fileId,
+      parseFingerprint: "pf_c",
+      exportSurfaceFingerprint: "es_c",
+      extractorVersion: 1,
+      resolverVersion: 2,
+      references: initialReferences,
+    });
+    console.log("OK");
+
+    // 5. FK preservation when target symbol is rebuilt & batch replace + delete
+    process.stdout.write("5. Target FK SET NULL preservation, batch replace & delete... ");
     await core.replaceFileSymbolsBatch(projA, [
       {
         fileId: targetA.fileId,
@@ -247,8 +382,8 @@ async function main() {
     assert.equal(await core.getReferenceIndexFile(projA, callerA.fileId), null);
     console.log("OK");
 
-    // 5. Reopen / restart verification
-    process.stdout.write("5. Reopen & persistence check... ");
+    // 6. Reopen / restart verification
+    process.stdout.write("6. Reopen & persistence check... ");
     await core.replaceFileReferencesBatch(projA, [
       {
         fileId: callerA.fileId,
@@ -262,11 +397,11 @@ async function main() {
     await core.closeProjectStorage(projA);
     const infoReopen = await core.openProjectStorage(projA, { dataDir });
     assert.equal(infoReopen.reopened, true);
-    assert.equal(infoReopen.schemaVersion, 10);
+    assert.equal(infoReopen.schemaVersion, 12);
     assert.equal((await core.queryOutgoingReferences(projA, callerA.fileId)).length, 1);
     console.log("OK");
 
-    console.log("\nALL v10.1 JS REFERENCE STORAGE TESTS PASSED!");
+    console.log("\nALL REFERENCE STORAGE TESTS PASSED!");
   } finally {
     await core.closeAllProjectStorages().catch(() => {});
     rmSafe(rootTmp);

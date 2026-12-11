@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CodeTraxis Phase 9A session record",
+  "type": "object",
+  "required": ["runId", "taskId", "repetition", "arm", "repositoryRevision", "snapshotSha256", "provider", "modelId", "status", "toolCalls", "providerUsage", "answer", "scores"],
+  "properties": {
+    "runId": {"type":"string"}, "taskId": {"type":"string"}, "repetition": {"type":"integer","minimum":1,"maximum":3},
+    "arm": {"enum":["A","B"]}, "repositoryRevision": {"type":"string"}, "snapshotSha256": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+    "provider": {"type":"string"}, "modelId": {"type":"string"}, "status": {"enum":["completed","failed"]},
+    "wallTimeMs": {"type":["number","null"],"minimum":0},
+    "toolCalls": {"type":"array","items":{"type":"object","required":["tool","success","responseBytes"],"properties":{"tool":{"type":"string"},"success":{"type":"boolean"},"responseBytes":{"type":"integer","minimum":0},"durationMs":{"type":["number","null"],"minimum":0}}}},
+    "providerUsage": {"type":"object","required":["source"],"properties":{"source":{"enum":["provider","unavailable"]},"inputTokens":{"type":["integer","null"],"minimum":0},"outputTokens":{"type":["integer","null"],"minimum":0},"cachedInputTokens":{"type":["integer","null"],"minimum":0},"reasoningTokens":{"type":["integer","null"],"minimum":0},"totalTokens":{"type":["integer","null"],"minimum":0}}},
+    "heuristicContextTokens": {"type":["integer","null"],"minimum":0},
+    "answer": {"type":"object"},
+    "scores": {"type":"object","required":["correctness","evidenceCompleteness","criticalErrors"],"properties":{"correctness":{"type":"number","minimum":0,"maximum":1},"evidenceCompleteness":{"type":"number","minimum":0,"maximum":1},"criticalErrors":{"type":"array","items":{"type":"string"}}}}
+  }
+}

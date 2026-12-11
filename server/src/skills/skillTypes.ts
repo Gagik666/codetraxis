@@ -1,10 +1,11 @@
 import { z } from "zod";
 
 export const SKILL_NAME = "codetraxis";
-export const SKILL_TEMPLATE_VERSION = "2.0.0";
-export const SKILL_SCHEMA_VERSION = 2;
+export const SKILL_TEMPLATE_VERSION = "4.8.0";
+export const SKILL_SCHEMA_VERSION = 3;
 
 export const LOCAL_API_PREFIX = "/api/skills/v1";
+export const LOCAL_NAVIGATION_PREFIX = "/api/navigation/v1";
 export const LOCAL_API_MAX_BODY_BYTES = 256 * 1024;
 export const LOCAL_API_MAX_RESPONSE_BYTES = 256 * 1024;
 export const LOCAL_API_MAX_CONCURRENT_QUERIES = 8;
@@ -30,6 +31,8 @@ export type LocalApiErrorCode =
   | "NO_ACTIVE_PROJECT"
   | "PROJECT_NOT_REGISTERED"
   | "PROJECT_INDEX_NOT_READY"
+  | "RUNTIME_UNAVAILABLE"
+  | "SOURCE_SNAPSHOT_CHANGED"
   | "STALE_INDEX"
   | "INVALID_INPUT"
   | "BUDGET_EXCEEDED"
@@ -84,11 +87,13 @@ export function defaultHttpStatusForCode(code: LocalApiErrorCode): number {
     case "INVALID_INPUT":
       return 400;
     case "STALE_INDEX":
+    case "SOURCE_SNAPSHOT_CHANGED":
       return 409;
     case "BUDGET_EXCEEDED":
       return 429;
     case "SERVER_UNAVAILABLE":
     case "PROJECT_INDEX_NOT_READY":
+    case "RUNTIME_UNAVAILABLE":
       return 503;
     case "QUERY_TIMEOUT":
       return 504;
@@ -138,6 +143,18 @@ export function normalizeLocalApiError(err: unknown): {
           error: {
             code: "PROJECT_INDEX_NOT_READY",
             message: "Project index is still initializing.",
+            retryable: true,
+          },
+        },
+      };
+    }
+    if (rawCode === "SOURCE_SNAPSHOT_CHANGED") {
+      return {
+        status: 409,
+        envelope: {
+          error: {
+            code: "SOURCE_SNAPSHOT_CHANGED",
+            message: "Source files changed while project evidence was being assembled.",
             retryable: true,
           },
         },
@@ -198,10 +215,21 @@ export const GRAPH_EDGE_TYPES = [
   "reexports_module",
   "depends_on_package",
   "imports_symbol",
+  "calls_symbol",
+  "references_symbol",
+  "binds_handler",
+  "renders_component",
+  "dispatches_thunk",
   "unresolved_dependency",
 ] as const;
 
 export const ProjectIdSchema = z.string().min(1).max(128).optional();
+const EvidenceFacetSchema = z.enum(["identity","definition","implementation","usages","direct_callers","upward_call_chain","dependencies","dependents","tests","configuration","errors","static_evidence","runtime_evidence","trigger_conditions"]);
+const StructuredTaskSchema = z.object({
+  targets:z.array(z.object({kind:z.enum(["symbol","file","literal","http_endpoint","free_text"]),value:z.string().min(1).max(512),method:z.string().min(1).max(16).optional()})).max(16).optional(),
+  facets:z.array(EvidenceFacetSchema).max(14).optional(),excludeFacets:z.array(EvidenceFacetSchema).max(14).optional(),
+  includePaths:z.array(z.string().min(1).max(512)).max(16).optional(),excludePaths:z.array(z.string().min(1).max(512)).max(16).optional(),includeRuntime:z.boolean().optional(),
+}).optional();
 
 export const SearchRequestSchema = z.object({
   projectId: ProjectIdSchema,
@@ -217,7 +245,9 @@ export const SearchRequestSchema = z.object({
 
 export const ContextRequestSchema = z.object({
   projectId: ProjectIdSchema,
+  view: z.enum(["navigation", "contextPack"]).optional(),
   query: z.string().min(1).max(500),
+  task: StructuredTaskSchema,
   focusPaths: z.array(z.string().min(1).max(512)).max(12).optional(),
   focusSymbols: z.array(z.string().min(1).max(200)).max(12).optional(),
   maxTokens: z.number().int().min(400).max(24_000).optional(),
@@ -227,6 +257,9 @@ export const ContextRequestSchema = z.object({
   maxDocExcerpts: z.number().int().min(0).max(10).optional(),
   maxGraphDepth: z.number().int().min(0).max(3).optional(),
   unitTypes: z.array(z.enum(KNOWLEDGE_UNIT_TYPES)).max(7).optional(),
+  includeRuntime: z.boolean().optional(),
+  correlateRuntime: z.boolean().optional(),
+  runtimeStreamId: z.string().min(1).max(128).optional(),
 });
 
 export const FindSymbolRequestSchema = z.object({
@@ -239,7 +272,19 @@ export const FindSymbolRequestSchema = z.object({
   limit: z.number().int().min(1).max(1000).optional(),
 });
 
+export const InspectionFocusSchema = z.object({
+  task: z.string().trim().min(1).max(2000),
+  obligation: z.string().trim().min(1).max(300).optional(),
+  symbolId: z.string().regex(/^(?:sym:)?[A-Za-z0-9_-]{1,128}$/).optional(),
+  range: z.object({startLine:z.number().int().positive(), endLine:z.number().int().positive()}).strict()
+    .refine(range => range.startLine <= range.endLine, "Invalid source range").optional(),
+  maxBytes: z.number().int().min(1600).max(64000).optional(),
+}).strict();
+export type InspectionFocus = z.infer<typeof InspectionFocusSchema>;
+
 export const FileContextRequestSchema = z.object({
+  view: z.enum(["inventory","focused"]).optional(),
+  focus: InspectionFocusSchema.optional(),
   projectId: ProjectIdSchema,
   fileId: z.number().int().positive().optional(),
   relativePath: z.string().min(1).max(512).optional(),
@@ -250,6 +295,7 @@ export const FileContextRequestSchema = z.object({
 
 export const GraphPathRequestSchema = z.object({
   projectId: ProjectIdSchema,
+  includeSource: z.boolean().optional(),
   fromPath: z.string().max(512).optional(),
   toPath: z.string().max(512).optional(),
   fromSymbol: z.string().max(200).optional(),
@@ -260,7 +306,7 @@ export const GraphPathRequestSchema = z.object({
   toNodeId: z.string().max(256).optional(),
   maxDepth: z.number().int().min(1).max(5).optional(),
   direction: z.enum(["outgoing", "both"]).optional(),
-  edgeTypes: z.array(z.enum(GRAPH_EDGE_TYPES)).max(9).optional(),
+  edgeTypes: z.array(z.enum(GRAPH_EDGE_TYPES)).max(GRAPH_EDGE_TYPES.length).optional(),
 });
 
 export const GraphNeighborsRequestSchema = z.object({

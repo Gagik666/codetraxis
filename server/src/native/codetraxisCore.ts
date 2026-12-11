@@ -20,6 +20,7 @@ export interface ScanNode {
   type: "file" | "folder";
   size?: number | null;
   modifiedMs?: number | null;
+  contentHash?: string | null;
   children?: ScanNode[];
 }
 
@@ -32,7 +33,14 @@ export interface ScanEntry {
   type: "file" | "folder";
   size?: number | null;
   modifiedMs?: number | null;
+  contentHash?: string | null;
   depth: number;
+}
+
+export interface ScanIssue {
+  path: string;
+  kind: string;
+  message: string;
 }
 
 /**
@@ -45,6 +53,8 @@ export interface ScanOptions {
   followSymlinks?: boolean;
   maxDepth?: number;
   includeEntries?: boolean;
+  includeTree?: boolean;
+  includeContentHashes?: boolean;
 }
 
 /**
@@ -57,6 +67,8 @@ export interface ScanResult {
   durationMs: number;
   tree: ScanNode[];
   entries?: ScanEntry[];
+  complete: boolean;
+  issues: ScanIssue[];
 }
 
 /**
@@ -65,6 +77,7 @@ export interface ScanResult {
 export interface WatchEvent {
   kind: "add" | "addDir" | "unlink" | "unlinkDir" | "change" | "rename" | "rescan" | "error" | string;
   path: string;
+  oldPath?: string | null;
   isDir: boolean;
   message?: string | null;
 }
@@ -85,6 +98,7 @@ export interface WatchOptions {
  */
 export interface NativeWatcher {
   stop(): void;
+  stopAsync?(): Promise<void>;
   isActive(): boolean;
   isRescanNeeded?(): boolean;
   clearRescanFlag?(): void;
@@ -801,6 +815,11 @@ export type GraphEdgeType =
   | "reexports_module"
   | "depends_on_package"
   | "imports_symbol"
+  | "calls_symbol"
+  | "references_symbol"
+  | "binds_handler"
+  | "renders_component"
+  | "dispatches_thunk"
   | "unresolved_dependency";
 
 export interface GraphNode {
@@ -837,6 +856,7 @@ export interface GraphEdge {
   startLine: number | null;
   resolvedPackageName: string | null;
   diagnostic: string | null;
+  evidenceProvenance?: "static_reference_index" | null;
 }
 
 export interface GraphEdgeQueryOptions {
@@ -846,6 +866,13 @@ export interface GraphEdgeQueryOptions {
   includeUnresolved?: boolean;
   limit?: number;
   offset?: number;
+}
+
+export interface GraphEdgePageResult {
+  edges: GraphEdge[];
+  offset: number;
+  limit: number;
+  hasMore: boolean;
 }
 
 export interface GraphNeighborhoodOptions {
@@ -906,6 +933,7 @@ export interface GraphStatsResult {
   reexportsModuleEdgeCount: number;
   dependsOnPackageEdgeCount: number;
   importsSymbolEdgeCount: number;
+  symbolReferenceEdgeCount: number;
   unresolvedDependencyCount: number;
   totalEdgeCount: number;
   trackedFileStateCount: number;
@@ -1016,10 +1044,19 @@ export interface StoredKnowledgeUnitRecord {
   updatedAtMs: number;
 }
 
+export interface KnowledgeSearchLane {
+  laneId: string;
+  ftsQuery?: string;
+  pathTerms?: string[];
+  limit?: number;
+}
+
 export interface KnowledgeSearchHit {
   unit: StoredKnowledgeUnitRecord;
   bm25Rank: number;
-  matchSource: "exact" | "fts5" | "like_fallback";
+  matchSource: "exact" | "fts5" | "path_lane" | "like_fallback";
+  matchedLanes?: string[];
+  distinctLaneCount?: number;
 }
 
 export interface KnowledgeSearchOptions {
@@ -1028,6 +1065,44 @@ export interface KnowledgeSearchOptions {
   likeTerms?: string[];
   unitTypes?: KnowledgeUnitType[];
   limit?: number;
+  offset?: number;
+  lanes?: KnowledgeSearchLane[];
+}
+
+export interface KnowledgeSearchPage {
+  hits: KnowledgeSearchHit[];
+  hasMore: boolean;
+  truncated: boolean;
+}
+
+export type SourceLiteralKind = "string" | "template_static" | "template_fragment_dynamic" | "module_specifier" | "regexp";
+export interface SourceLiteralInput {
+  literalId:string; ownerSymbolId?:string|null; literalKind:SourceLiteralKind;
+  rawValue:string; decodedValue:string; canonicalAlias?:string|null; regexpFlags?:string|null;
+  isDynamicFragment:boolean; startOffset:number; endOffset:number; startLine:number;
+  startColumn:number; endLine:number; endColumn:number;
+}
+export interface FileLiteralBundleInput { fileId:number; parseFingerprint:string; extractorVersion:number; generationRevision:number; indexStatus?:string; literals:SourceLiteralInput[]; }
+export interface LiteralIndexFileRecord { fileId:number; projectId:string; parseFingerprint:string; extractorVersion:number; generationRevision:number; indexStatus:string; literalCount:number; indexedAtMs:number; }
+export interface StoredSourceLiteralRecord extends SourceLiteralInput { projectId:string; fileId:number; relativePath:string; sourceParseFingerprint:string; extractorVersion:number; generationRevision:number; matchType:"exact"|"decoded"|"canonical_alias"|"fragment"; }
+export interface LiteralSearchOptions { query:string; compoundPrefix?:boolean; kinds?:SourceLiteralKind[]; limit?:number; offset?:number; }
+export interface LiteralSearchPage { matches:StoredSourceLiteralRecord[]; hasMore:boolean; truncated:boolean; totalMatched:number; }
+export interface LiteralReplaceResult { filesProcessed:number; literalsPersisted:number; durationMs:number; }
+
+export interface FilePrefixCursorOptions {
+  prefix: string;
+  afterFileId?: number;
+  limit?: number;
+}
+
+export interface DirectoryEntryStats {
+  directFileCount: number;
+  directDirectoryCount: number;
+}
+
+export interface LanguageCount {
+  language: string;
+  count: number;
 }
 
 export interface KnowledgeUnitTypeCount {
@@ -1069,6 +1144,11 @@ interface NativeBinding {
     options: WatchOptions | null | undefined,
     callback: (event: WatchEvent) => void
   ): NativeWatcher;
+  startProjectWatcherAsync?(
+    rootPath: string,
+    options: WatchOptions | null | undefined,
+    callback: (event: WatchEvent) => void
+  ): Promise<NativeWatcher>;
   openProjectStorage(
     projectRoot: string,
     options?: StorageOpenOptions
@@ -1126,6 +1206,17 @@ interface NativeBinding {
     projectRoot: string,
     options?: FileCursorOptions
   ): Promise<StoredFileRecord[]>;
+  listFilesByPrefixCursor(
+    projectRoot: string,
+    options: FilePrefixCursorOptions
+  ): Promise<StoredFileRecord[]>;
+  getDirectoryEntryStats(projectRoot: string, parentDir: string): Promise<DirectoryEntryStats>;
+  getLanguageCounts(projectRoot: string): Promise<LanguageCount[]>;
+  listExternalPackagesCursor(
+    projectRoot: string,
+    afterPackageName?: string,
+    limit?: number
+  ): Promise<string[]>;
   upsertClassificationsBatch(
     projectRoot: string,
     records: FileClassificationInput[]
@@ -1212,6 +1303,10 @@ interface NativeBinding {
     projectRoot: string,
     symbolId: string
   ): Promise<StoredSymbolRecord | null>;
+  replaceFileLiteralsBatch(projectRoot:string,bundles:FileLiteralBundleInput[]):Promise<LiteralReplaceResult>;
+  deleteLiteralsByFileIds(projectRoot:string,fileIds:number[]):Promise<number>;
+  listLiteralIndexFiles(projectRoot:string,offset?:number,limit?:number):Promise<LiteralIndexFileRecord[]>;
+  searchLiteralsPage(projectRoot:string,options:LiteralSearchOptions):Promise<LiteralSearchPage>;
   getImportsByFileId(
     projectRoot: string,
     fileId: number,
@@ -1265,12 +1360,14 @@ interface NativeBinding {
   findImportersByCandidatePaths(
     projectRoot: string,
     paths: string[],
-    limit?: number
+    limit?: number,
+    afterImporterFileId?: number
   ): Promise<number[]>;
   findImportersByTargetFileIds(
     projectRoot: string,
     targetFileIds: number[],
-    limit?: number
+    limit?: number,
+    afterImporterFileId?: number
   ): Promise<number[]>;
   getGraphNode(projectRoot: string, nodeId: string): Promise<GraphNode | null>;
   getGraphNodeByEntity(
@@ -1283,6 +1380,11 @@ interface NativeBinding {
     nodeId: string,
     options?: GraphEdgeQueryOptions
   ): Promise<GraphEdge[]>;
+  getGraphEdgesPage(
+    projectRoot: string,
+    nodeId: string,
+    options?: GraphEdgeQueryOptions
+  ): Promise<GraphEdgePageResult>;
   getGraphNeighborhood(
     projectRoot: string,
     options: GraphNeighborhoodOptions
@@ -1362,6 +1464,10 @@ interface NativeBinding {
     projectRoot: string,
     options: KnowledgeSearchOptions
   ): Promise<KnowledgeSearchHit[]>;
+  searchKnowledgeUnitsPage(
+    projectRoot: string,
+    options: KnowledgeSearchOptions
+  ): Promise<KnowledgeSearchPage>;
   getKnowledgeIndexStats(projectRoot: string): Promise<KnowledgeIndexStats>;
   getStageState(
     projectRoot: string,
@@ -1419,6 +1525,7 @@ interface NativeBinding {
     afterFileId?: number,
     limit?: number
   ): Promise<ReferenceIndexFileRecord[]>;
+  getStorageWriteEpoch?(projectRoot: string): number;
 }
 
 let nativeBinding: NativeBinding | null = null;
@@ -1623,6 +1730,26 @@ export function startProjectWatcher(
   return nativeBinding.startProjectWatcher(rootPath, options, callback);
 }
 
+/**
+ * Starts watching a project directory asynchronously on a libuv worker thread
+ * so ignore-rule discovery and OS watch registration never block the Node.js event loop.
+ */
+export async function startProjectWatcherAsync(
+  rootPath: string,
+  options: WatchOptions | null | undefined,
+  callback: (event: WatchEvent) => void
+): Promise<NativeWatcher> {
+  if (!nativeBinding) {
+    throw new Error(
+      `CodeTraxis Rust Core is not available: ${loadError?.message ?? "unknown load error"}`
+    );
+  }
+  if (typeof nativeBinding.startProjectWatcherAsync === "function") {
+    return nativeBinding.startProjectWatcherAsync(rootPath, options, callback);
+  }
+  return nativeBinding.startProjectWatcher(rootPath, options, callback);
+}
+
 function requireStorageBinding(): NativeBinding {
   if (!nativeBinding) {
     throw new Error(
@@ -1806,6 +1933,32 @@ export async function listFilesCursor(
   return requireStorageBinding().listFilesCursor(projectRoot, options);
 }
 
+export async function listFilesByPrefixCursor(
+  projectRoot: string,
+  options: FilePrefixCursorOptions
+): Promise<StoredFileRecord[]> {
+  return requireStorageBinding().listFilesByPrefixCursor(projectRoot, options);
+}
+
+export async function getDirectoryEntryStats(
+  projectRoot: string,
+  parentDir: string
+): Promise<DirectoryEntryStats> {
+  return requireStorageBinding().getDirectoryEntryStats(projectRoot, parentDir);
+}
+
+export async function getLanguageCounts(projectRoot: string): Promise<LanguageCount[]> {
+  return requireStorageBinding().getLanguageCounts(projectRoot);
+}
+
+export async function listExternalPackagesCursor(
+  projectRoot: string,
+  afterPackageName?: string,
+  limit?: number
+): Promise<string[]> {
+  return requireStorageBinding().listExternalPackagesCursor(projectRoot, afterPackageName, limit);
+}
+
 export async function upsertClassificationsBatch(
   projectRoot: string,
   records: FileClassificationInput[]
@@ -1930,26 +2083,48 @@ export async function deleteSymbolsByFileIds(
   return requireStorageBinding().deleteSymbolsByFileIds(projectRoot, fileIds);
 }
 
+export async function replaceFileLiteralsBatch(projectRoot:string,bundles:FileLiteralBundleInput[]):Promise<LiteralReplaceResult>{
+  return requireStorageBinding().replaceFileLiteralsBatch(projectRoot,bundles.map((bundle)=>({...bundle,indexStatus:bundle.indexStatus ?? undefined,literals:bundle.literals.map((literal)=>({...literal,ownerSymbolId:literal.ownerSymbolId ?? undefined,canonicalAlias:literal.canonicalAlias ?? undefined,regexpFlags:literal.regexpFlags ?? undefined}))})));
+}
+export async function deleteLiteralsByFileIds(projectRoot:string,fileIds:number[]):Promise<number>{return requireStorageBinding().deleteLiteralsByFileIds(projectRoot,fileIds);}
+export async function listLiteralIndexFiles(projectRoot:string,offset=0,limit=200):Promise<LiteralIndexFileRecord[]>{return requireStorageBinding().listLiteralIndexFiles(projectRoot,offset,limit);}
+export async function searchLiteralsPage(projectRoot:string,options:LiteralSearchOptions):Promise<LiteralSearchPage>{return requireStorageBinding().searchLiteralsPage(projectRoot,options);}
+
+function normalizeStoredSymbolRecord(record: StoredSymbolRecord): StoredSymbolRecord {
+  return {
+    ...record,
+    parentSymbolId: record.parentSymbolId ?? null,
+    semanticRole: record.semanticRole ?? null,
+    semanticConfidence: record.semanticConfidence ?? null,
+    semanticEvidence: record.semanticEvidence ?? null,
+    visibility: record.visibility ?? null,
+    matchTier: record.matchTier ?? null,
+  };
+}
+
 export async function getSymbolsByFileId(
   projectRoot: string,
   fileId: number,
   options?: SymbolPageOptions
 ): Promise<StoredSymbolRecord[]> {
-  return requireStorageBinding().getSymbolsByFileId(projectRoot, fileId, options);
+  const records = await requireStorageBinding().getSymbolsByFileId(projectRoot, fileId, options);
+  return records.map(normalizeStoredSymbolRecord);
 }
 
 export async function getSymbolById(
   projectRoot: string,
   symbolId: string
 ): Promise<StoredSymbolRecord | null> {
-  return requireStorageBinding().getSymbolById(projectRoot, symbolId);
+  const record = await requireStorageBinding().getSymbolById(projectRoot, symbolId);
+  return record ? normalizeStoredSymbolRecord(record) : null;
 }
 
 export async function findSymbolsByName(
   projectRoot: string,
   options: SymbolSearchOptions
 ): Promise<StoredSymbolRecord[]> {
-  return requireStorageBinding().findSymbolsByName(projectRoot, options);
+  const records = await requireStorageBinding().findSymbolsByName(projectRoot, options);
+  return records.map(normalizeStoredSymbolRecord);
 }
 
 export async function getSymbolNameFileFrequencies(
@@ -1963,14 +2138,16 @@ export async function listSymbolsByKind(
   projectRoot: string,
   options: SymbolKindQueryOptions
 ): Promise<StoredSymbolRecord[]> {
-  return requireStorageBinding().listSymbolsByKind(projectRoot, options);
+  const records = await requireStorageBinding().listSymbolsByKind(projectRoot, options);
+  return records.map(normalizeStoredSymbolRecord);
 }
 
 export async function listExportedSymbols(
   projectRoot: string,
   options?: ExportedSymbolQueryOptions
 ): Promise<StoredSymbolRecord[]> {
-  return requireStorageBinding().listExportedSymbols(projectRoot, options);
+  const records = await requireStorageBinding().listExportedSymbols(projectRoot, options);
+  return records.map(normalizeStoredSymbolRecord);
 }
 
 export async function getChildSymbols(
@@ -1978,14 +2155,16 @@ export async function getChildSymbols(
   parentSymbolId: string,
   options?: SymbolPageOptions
 ): Promise<StoredSymbolRecord[]> {
-  return requireStorageBinding().getChildSymbols(projectRoot, parentSymbolId, options);
+  const records = await requireStorageBinding().getChildSymbols(projectRoot, parentSymbolId, options);
+  return records.map(normalizeStoredSymbolRecord);
 }
 
 export async function getParentSymbol(
   projectRoot: string,
   symbolId: string
 ): Promise<StoredSymbolRecord | null> {
-  return requireStorageBinding().getParentSymbol(projectRoot, symbolId);
+  const record = await requireStorageBinding().getParentSymbol(projectRoot, symbolId);
+  return record ? normalizeStoredSymbolRecord(record) : null;
 }
 
 export async function getImportsByFileId(
@@ -2095,17 +2274,29 @@ export async function getDependencyCounts(
 export async function findImportersByCandidatePaths(
   projectRoot: string,
   paths: string[],
-  limit?: number
+  limit?: number,
+  afterImporterFileId?: number
 ): Promise<number[]> {
-  return requireStorageBinding().findImportersByCandidatePaths(projectRoot, paths, limit);
+  return requireStorageBinding().findImportersByCandidatePaths(
+    projectRoot,
+    paths,
+    limit,
+    afterImporterFileId
+  );
 }
 
 export async function findImportersByTargetFileIds(
   projectRoot: string,
   targetFileIds: number[],
-  limit?: number
+  limit?: number,
+  afterImporterFileId?: number
 ): Promise<number[]> {
-  return requireStorageBinding().findImportersByTargetFileIds(projectRoot, targetFileIds, limit);
+  return requireStorageBinding().findImportersByTargetFileIds(
+    projectRoot,
+    targetFileIds,
+    limit,
+    afterImporterFileId
+  );
 }
 
 export async function getGraphNode(
@@ -2129,6 +2320,14 @@ export async function getGraphEdges(
   options?: GraphEdgeQueryOptions
 ): Promise<GraphEdge[]> {
   return requireStorageBinding().getGraphEdges(projectRoot, nodeId, options);
+}
+
+export async function getGraphEdgesPage(
+  projectRoot: string,
+  nodeId: string,
+  options?: GraphEdgeQueryOptions
+): Promise<GraphEdgePageResult> {
+  return requireStorageBinding().getGraphEdgesPage(projectRoot, nodeId, options);
 }
 
 export async function getGraphNeighborhood(
@@ -2273,6 +2472,13 @@ export async function searchKnowledgeUnits(
   return requireStorageBinding().searchKnowledgeUnits(projectRoot, options);
 }
 
+export async function searchKnowledgeUnitsPage(
+  projectRoot: string,
+  options: KnowledgeSearchOptions
+): Promise<KnowledgeSearchPage> {
+  return requireStorageBinding().searchKnowledgeUnitsPage(projectRoot, options);
+}
+
 export async function getKnowledgeIndexStats(
   projectRoot: string
 ): Promise<KnowledgeIndexStats> {
@@ -2366,6 +2572,7 @@ export interface ReferenceQueryOptions {
   resolvedOnly?: boolean;
   minConfidenceTier?: "proven" | "likely" | "ambiguous";
   limit?: number;
+  offset?: number;
 }
 
 export interface ReferenceBatchReplaceResult {
@@ -2440,4 +2647,20 @@ export async function listReferenceIndexFiles(
   limit?: number
 ): Promise<ReferenceIndexFileRecord[]> {
   return requireStorageBinding().listReferenceIndexFiles(projectRoot, indexStatus, afterFileId, limit);
+}
+
+/**
+ * Returns the monotonic in-process SQLite write commit epoch for an open project storage
+ * instance (even when idle, odd while a writer transaction commit is in progress),
+ * or null if the native binding is unavailable or the project storage is not open.
+ */
+export function getStorageWriteEpoch(projectRoot: string): number | null {
+  if (!nativeBinding || typeof nativeBinding.getStorageWriteEpoch !== "function") {
+    return null;
+  }
+  try {
+    return nativeBinding.getStorageWriteEpoch(projectRoot);
+  } catch {
+    return null;
+  }
 }

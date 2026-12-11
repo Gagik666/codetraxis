@@ -14,6 +14,8 @@ export type TTreeNode = {
     path: string;
     type: TType;
     gitStatus?: TGitStatus;
+    size?: number;
+    modifiedMs?: number;
     children?: TTreeNode[];
 };
 

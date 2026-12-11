@@ -8,9 +8,9 @@ use crate::storage::errors::StorageError;
 use crate::storage::schema::check_fts5_available;
 use crate::storage::types::{
     BatchDeleteResult, BatchUpsertResult, KnowledgeIndexStats, KnowledgeSearchHit,
-    KnowledgeSearchOptions, KnowledgeUnitInput, KnowledgeUnitTypeCount, StoredKnowledgeUnitRecord,
-    DEFAULT_KNOWLEDGE_SEARCH_LIMIT, MAX_CURSOR_LIMIT, MAX_KNOWLEDGE_BATCH_UNITS,
-    MAX_KNOWLEDGE_SEARCH_LIMIT,
+    KnowledgeSearchOptions, KnowledgeSearchPage, KnowledgeUnitInput, KnowledgeUnitTypeCount,
+    StoredKnowledgeUnitRecord, DEFAULT_KNOWLEDGE_SEARCH_LIMIT, MAX_CURSOR_LIMIT,
+    MAX_KNOWLEDGE_BATCH_UNITS, MAX_KNOWLEDGE_SEARCH_LIMIT,
 };
 
 const SELECT_KU_COLUMNS: &str =
@@ -190,7 +190,7 @@ pub fn upsert_knowledge_units_batch_internal(
                 }
             }
         }
-        tx.commit()?;
+        instance.commit_write_tx(tx)?;
     }
 
     if inserted > 0 || updated > 0 {
@@ -241,7 +241,7 @@ pub fn delete_knowledge_units_by_ids_internal(
                 }
             }
         }
-        tx.commit()?;
+        instance.commit_write_tx(tx)?;
     }
     if deleted > 0 {
         instance.bump_graph_epoch();
@@ -296,7 +296,7 @@ pub fn prune_stale_knowledge_units_internal(
                 }
             }
         }
-        tx.commit()?;
+        instance.commit_write_tx(tx)?;
     }
     if deleted > 0 {
         instance.bump_graph_epoch();
@@ -385,23 +385,101 @@ pub fn search_knowledge_units_internal(
     instance: &ProjectStorageInstance,
     options: KnowledgeSearchOptions,
 ) -> Result<Vec<KnowledgeSearchHit>, StorageError> {
+    Ok(search_knowledge_units_page_internal(instance, options)?.hits)
+}
+
+const MAX_SEARCH_LANES: usize = 12;
+const DEFAULT_PER_LANE_LIMIT: usize = 24;
+const MAX_PER_LANE_LIMIT: usize = 60;
+
+struct MergedSearchHit {
+    unit: StoredKnowledgeUnitRecord,
+    bm25_rank: f64,
+    match_source: String,
+    matched_lanes: Vec<String>,
+    conjunctive_hits: u32,
+    exact_hit: bool,
+}
+
+impl MergedSearchHit {
+    fn record_hit(&mut self, bm25_rank: f64, match_source: &str, lane_id: &str) {
+        if bm25_rank < self.bm25_rank {
+            self.bm25_rank = bm25_rank;
+        }
+        if match_source == "exact" {
+            self.match_source = "exact".to_string();
+            self.exact_hit = true;
+        } else if self.match_source != "exact" && match_source == "fts5" {
+            self.match_source = "fts5".to_string();
+        }
+        if !self.matched_lanes.iter().any(|l| l == lane_id) {
+            self.matched_lanes.push(lane_id.to_string());
+            if lane_id.starts_with("conjunctive") {
+                self.conjunctive_hits = self.conjunctive_hits.saturating_add(1);
+            }
+        }
+    }
+
+    fn effective_sort_rank(&self) -> f64 {
+        let lane_bonus = if self.matched_lanes.len() > 1 {
+            (self.matched_lanes.len() as f64 - 1.0) * 12.0
+        } else {
+            0.0
+        };
+        let conj_bonus = (self.conjunctive_hits as f64) * 28.0;
+        let exact_bonus = if self.exact_hit { 60.0 } else { 0.0 };
+        self.bm25_rank - lane_bonus - conj_bonus - exact_bonus
+    }
+}
+
+fn upsert_merged_hit(
+    results_by_id: &mut HashMap<String, MergedSearchHit>,
+    unit: StoredKnowledgeUnitRecord,
+    bm25_rank: f64,
+    match_source: &str,
+    lane_id: &str,
+) {
+    if let Some(existing) = results_by_id.get_mut(&unit.unit_id) {
+        existing.record_hit(bm25_rank, match_source, lane_id);
+    } else {
+        let mut hit = MergedSearchHit {
+            unit,
+            bm25_rank,
+            match_source: match_source.to_string(),
+            matched_lanes: vec![lane_id.to_string()],
+            conjunctive_hits: if lane_id.starts_with("conjunctive") { 1 } else { 0 },
+            exact_hit: match_source == "exact",
+        };
+        if lane_id.is_empty() {
+            hit.matched_lanes.clear();
+        }
+        results_by_id.insert(hit.unit.unit_id.clone(), hit);
+    }
+}
+
+pub fn search_knowledge_units_page_internal(
+    instance: &ProjectStorageInstance,
+    options: KnowledgeSearchOptions,
+) -> Result<KnowledgeSearchPage, StorageError> {
     let _op = instance.begin_op()?;
     let limit = options
         .limit
         .unwrap_or(DEFAULT_KNOWLEDGE_SEARCH_LIMIT)
         .clamp(1, MAX_KNOWLEDGE_SEARCH_LIMIT) as usize;
-    let lease = instance.readers.acquire()?;
-    let conn = lease.conn();
+    let offset = options.offset.unwrap_or(0) as usize;
+    let requested_fetch = offset.saturating_add(limit).saturating_add(1);
+    let query_limit = requested_fetch.min(MAX_CURSOR_LIMIT as usize);
+    let mut source_truncated = requested_fetch > query_limit;
+    let mut lease = instance.readers.acquire()?;
+    let tx = lease.begin_read_tx()?;
+    let conn: &rusqlite::Connection = &tx;
 
-    let allowed_types: Option<HashSet<String>> = options.unit_types.as_ref().and_then(|v| {
-        if v.is_empty() {
-            None
-        } else {
-            Some(v.iter().cloned().collect())
-        }
-    });
-
-    let mut results_by_id: HashMap<String, KnowledgeSearchHit> = HashMap::new();
+    let mut results_by_id: HashMap<String, MergedSearchHit> = HashMap::new();
+    let has_multi_lanes = options
+        .lanes
+        .as_ref()
+        .map(|l| !l.is_empty())
+        .unwrap_or(false);
 
     // 1. Exact term matching against title and relative_path using COLLATE NOCASE indexes
     if let Some(ref exact_terms) = options.exact_terms {
@@ -410,32 +488,38 @@ pub fn search_knowledge_units_internal(
             if term.is_empty() {
                 continue;
             }
-            let mut stmt = conn.prepare_cached(&format!(
-                "SELECT {SELECT_KU_COLUMNS} FROM knowledge_units WHERE title = ?1 COLLATE NOCASE
-                 UNION ALL
-                 SELECT {SELECT_KU_COLUMNS} FROM knowledge_units WHERE relative_path = ?1 COLLATE NOCASE
-                 LIMIT ?2"
-            ))?;
-            let mut rows = stmt.query(params![term, limit as i64])?;
+            let mut sql = format!(
+                "SELECT {SELECT_KU_COLUMNS} FROM knowledge_units
+                 WHERE (title = ?1 COLLATE NOCASE OR relative_path = ?1 COLLATE NOCASE)"
+            );
+            let mut vals: Vec<rusqlite::types::Value> = vec![term.to_string().into()];
+            if let Some(ref types) = options.unit_types {
+                if !types.is_empty() {
+                    let mut placeholders = Vec::with_capacity(types.len());
+                    for t in types {
+                        vals.push(t.clone().into());
+                        placeholders.push(format!("?{}", vals.len()));
+                    }
+                    let _ = write!(&mut sql, " AND unit_type IN ({})", placeholders.join(","));
+                }
+            }
+            vals.push((query_limit as i64).into());
+            let _ = write!(&mut sql, " ORDER BY unit_id ASC LIMIT ?{}", vals.len());
+            let mut stmt = conn.prepare(&sql)?;
+            let refs: Vec<&dyn rusqlite::ToSql> =
+                vals.iter().map(|v| v as &dyn rusqlite::ToSql).collect();
+            let mut rows = stmt.query(refs.as_slice())?;
+            let mut lane_count = 0usize;
             while let Some(r) = rows.next()? {
                 let unit = map_ku_row(r, 0)?;
-                if let Some(ref set) = allowed_types {
-                    if !set.contains(&unit.unit_type) {
-                        continue;
-                    }
-                }
-                results_by_id
-                    .entry(unit.unit_id.clone())
-                    .or_insert(KnowledgeSearchHit {
-                        unit,
-                        bm25_rank: -100.0,
-                        match_source: "exact".to_string(),
-                    });
+                lane_count += 1;
+                upsert_merged_hit(&mut results_by_id, unit, -100.0, "exact", "exact");
             }
+            source_truncated |= lane_count == query_limit;
         }
     }
 
-    // 2. FTS5 BM25 lexical lane (when FTS5 table exists), with bounded LIKE fallback
+    // 2. FTS5 availability check
     let has_fts = check_fts5_available(conn)?
         && conn
             .query_row(
@@ -446,6 +530,149 @@ pub fn search_knowledge_units_internal(
             .unwrap_or(0)
             > 0;
 
+    // 2a. Bounded multi-lane retrieval (conjunctive FTS, per-concept FTS, and path/title lanes)
+    if let Some(ref lanes) = options.lanes {
+        if lanes.len() > MAX_SEARCH_LANES {
+            source_truncated = true;
+        }
+        for lane in lanes.iter().take(MAX_SEARCH_LANES) {
+            let lane_id = lane.lane_id.trim();
+            if lane_id.is_empty() {
+                continue;
+            }
+            let lane_limit = lane
+                .limit
+                .unwrap_or(DEFAULT_PER_LANE_LIMIT as u32)
+                .clamp(1, MAX_PER_LANE_LIMIT as u32) as usize;
+
+            if has_fts {
+                if let Some(ref fts_q) = lane.fts_query {
+                    let q_trimmed = fts_q.trim();
+                    if !q_trimmed.is_empty() {
+                        let mut sql = String::from(
+                            "SELECT bm25(knowledge_units_fts, 4.0, 2.5, 1.0) AS rank,
+                                    k.unit_id, k.project_id, k.unit_type, k.entity_type, k.entity_id,
+                                    k.file_id, k.title, k.relative_path, k.searchable_text, k.summary_text,
+                                    k.metadata_json, k.source_ref_json, k.knowledge_version,
+                                    k.input_fingerprint, k.updated_at_ms
+                             FROM knowledge_units_fts
+                             JOIN knowledge_units k ON k.ku_rowid = knowledge_units_fts.rowid
+                             WHERE knowledge_units_fts MATCH ?1",
+                        );
+                        let mut vals: Vec<rusqlite::types::Value> =
+                            vec![q_trimmed.to_string().into()];
+                        if let Some(ref types) = options.unit_types {
+                            if !types.is_empty() {
+                                let mut placeholders = Vec::with_capacity(types.len());
+                                for t in types {
+                                    vals.push(t.clone().into());
+                                    placeholders.push(format!("?{}", vals.len()));
+                                }
+                                let _ = write!(
+                                    &mut sql,
+                                    " AND k.unit_type IN ({})",
+                                    placeholders.join(",")
+                                );
+                            }
+                        }
+                        vals.push((lane_limit as i64).into());
+                        let _ = write!(
+                            &mut sql,
+                            " ORDER BY rank ASC, k.unit_id ASC LIMIT ?{}",
+                            vals.len()
+                        );
+                        let mut stmt = conn.prepare(&sql)?;
+                        let refs: Vec<&dyn rusqlite::ToSql> =
+                            vals.iter().map(|v| v as &dyn rusqlite::ToSql).collect();
+                        let rows_res = stmt.query(refs.as_slice());
+                        if let Ok(mut rows) = rows_res {
+                            let mut lane_count = 0usize;
+                            while let Some(r) = rows.next()? {
+                                lane_count += 1;
+                                let bm25_rank: f64 = r.get(0)?;
+                                let unit = map_ku_row(r, 1)?;
+                                upsert_merged_hit(
+                                    &mut results_by_id,
+                                    unit,
+                                    bm25_rank,
+                                    "fts5",
+                                    lane_id,
+                                );
+                            }
+                            source_truncated |= lane_count == lane_limit;
+                        }
+                    }
+                }
+            }
+
+            if let Some(ref path_terms) = lane.path_terms {
+                let clean_terms: Vec<&str> = path_terms
+                    .iter()
+                    .map(|s| s.trim())
+                    .filter(|s| s.len() >= 2)
+                    .take(4)
+                    .collect();
+                if !clean_terms.is_empty() {
+                    let mut sql =
+                        format!("SELECT {SELECT_KU_COLUMNS} FROM knowledge_units WHERE (");
+                    let mut vals: Vec<rusqlite::types::Value> = Vec::new();
+                    let mut clauses: Vec<String> = Vec::new();
+                    for term in clean_terms {
+                        let escaped = term.replace('%', "\\%").replace('_', "\\_");
+                        let pat = format!("%{escaped}%");
+                        vals.push(pat.into());
+                        let idx = vals.len();
+                        clauses.push(format!(
+                            "title LIKE ?{idx} ESCAPE '\\' COLLATE NOCASE OR relative_path LIKE ?{idx} ESCAPE '\\' COLLATE NOCASE"
+                        ));
+                    }
+                    sql.push_str(&clauses.join(" OR "));
+                    sql.push(')');
+                    if let Some(ref types) = options.unit_types {
+                        if !types.is_empty() {
+                            let mut placeholders = Vec::with_capacity(types.len());
+                            for t in types {
+                                vals.push(t.clone().into());
+                                placeholders.push(format!("?{}", vals.len()));
+                            }
+                            let _ = write!(
+                                &mut sql,
+                                " AND unit_type IN ({})",
+                                placeholders.join(",")
+                            );
+                        }
+                    } else {
+                        sql.push_str(" AND unit_type IN ('file', 'symbol')");
+                    }
+                    vals.push((lane_limit as i64).into());
+                    let _ = write!(
+                        &mut sql,
+                        " ORDER BY CASE unit_type WHEN 'file' THEN 0 WHEN 'symbol' THEN 1 ELSE 2 END ASC, unit_id ASC LIMIT ?{}",
+                        vals.len()
+                    );
+                    let mut stmt = conn.prepare(&sql)?;
+                    let refs: Vec<&dyn rusqlite::ToSql> =
+                        vals.iter().map(|v| v as &dyn rusqlite::ToSql).collect();
+                    let mut rows = stmt.query(refs.as_slice())?;
+                    let mut lane_count = 0usize;
+                    while let Some(r) = rows.next()? {
+                        lane_count += 1;
+                        let unit = map_ku_row(r, 0)?;
+                        upsert_merged_hit(
+                            &mut results_by_id,
+                            unit,
+                            -6.0,
+                            "path_lane",
+                            lane_id,
+                        );
+                    }
+                    source_truncated |= lane_count == lane_limit;
+                }
+            }
+        }
+    }
+
+    // 2b. Broad FTS5 BM25 lexical lane
     if has_fts {
         if let Some(ref fts_q) = options.fts_query {
             let q_trimmed = fts_q.trim();
@@ -472,7 +699,12 @@ pub fn search_knowledge_units_internal(
                             write!(&mut sql, " AND k.unit_type IN ({})", placeholders.join(","));
                     }
                 }
-                vals.push((limit as i64).into());
+                let broad_limit = if has_multi_lanes {
+                    query_limit.min(60)
+                } else {
+                    query_limit
+                };
+                vals.push((broad_limit as i64).into());
                 let _ = write!(
                     &mut sql,
                     " ORDER BY rank ASC, k.unit_id ASC LIMIT ?{}",
@@ -483,17 +715,20 @@ pub fn search_knowledge_units_internal(
                     vals.iter().map(|v| v as &dyn rusqlite::ToSql).collect();
                 let rows_res = stmt.query(refs.as_slice());
                 if let Ok(mut rows) = rows_res {
+                    let mut lane_count = 0usize;
                     while let Some(r) = rows.next()? {
+                        lane_count += 1;
                         let bm25_rank: f64 = r.get(0)?;
                         let unit = map_ku_row(r, 1)?;
-                        results_by_id
-                            .entry(unit.unit_id.clone())
-                            .or_insert(KnowledgeSearchHit {
-                                unit,
-                                bm25_rank,
-                                match_source: "fts5".to_string(),
-                            });
+                        upsert_merged_hit(
+                            &mut results_by_id,
+                            unit,
+                            bm25_rank,
+                            "fts5",
+                            "broad_fts",
+                        );
                     }
+                    source_truncated |= lane_count == broad_limit;
                 }
             }
         }
@@ -525,7 +760,7 @@ pub fn search_knowledge_units_internal(
                     let _ = write!(&mut sql, " AND unit_type IN ({})", placeholders.join(","));
                 }
             }
-            vals.push((limit as i64).into());
+            vals.push((query_limit as i64).into());
             let _ = write!(
                 &mut sql,
                 " ORDER BY unit_type ASC, title ASC LIMIT ?{}",
@@ -535,70 +770,108 @@ pub fn search_knowledge_units_internal(
             let refs: Vec<&dyn rusqlite::ToSql> =
                 vals.iter().map(|v| v as &dyn rusqlite::ToSql).collect();
             let mut rows = stmt.query(refs.as_slice())?;
+            let mut lane_count = 0usize;
             while let Some(r) = rows.next()? {
+                lane_count += 1;
                 let unit = map_ku_row(r, 0)?;
-                results_by_id
-                    .entry(unit.unit_id.clone())
-                    .or_insert(KnowledgeSearchHit {
-                        unit,
-                        bm25_rank: 0.0,
-                        match_source: "like_fallback".to_string(),
-                    });
+                upsert_merged_hit(
+                    &mut results_by_id,
+                    unit,
+                    0.0,
+                    "like_fallback",
+                    "like_fallback",
+                );
             }
+            source_truncated |= lane_count == query_limit;
         }
     }
 
-    let mut out: Vec<KnowledgeSearchHit> = results_by_id.into_values().collect();
+    let mut out: Vec<MergedSearchHit> = results_by_id.into_values().collect();
     out.sort_by(|a, b| {
-        a.bm25_rank
-            .partial_cmp(&b.bm25_rank)
+        let rank_a = if has_multi_lanes {
+            a.effective_sort_rank()
+        } else {
+            a.bm25_rank
+        };
+        let rank_b = if has_multi_lanes {
+            b.effective_sort_rank()
+        } else {
+            b.bm25_rank
+        };
+        rank_a
+            .partial_cmp(&rank_b)
             .unwrap_or(std::cmp::Ordering::Equal)
             .then_with(|| a.unit.unit_id.cmp(&b.unit.unit_id))
     });
-    out.truncate(limit);
-    Ok(out)
+    let has_more = out.len() > offset.saturating_add(limit);
+    let truncated = has_more || source_truncated;
+    let hits = out
+        .into_iter()
+        .skip(offset)
+        .take(limit)
+        .map(|m| {
+            let distinct = m.matched_lanes.len() as u32;
+            KnowledgeSearchHit {
+                unit: m.unit,
+                bm25_rank: m.bm25_rank,
+                match_source: m.match_source,
+                matched_lanes: if has_multi_lanes || !m.matched_lanes.is_empty() {
+                    Some(m.matched_lanes)
+                } else {
+                    None
+                },
+                distinct_lane_count: Some(distinct),
+            }
+        })
+        .collect();
+    Ok(KnowledgeSearchPage {
+        hits,
+        has_more,
+        truncated,
+    })
 }
 
 pub fn get_knowledge_index_stats_internal(
     instance: &ProjectStorageInstance,
 ) -> Result<KnowledgeIndexStats, StorageError> {
     let _op = instance.begin_op()?;
-    let lease = instance.readers.acquire()?;
-    let conn = lease.conn();
-    let total_units: i64 =
-        conn.query_row("SELECT COUNT(*) FROM knowledge_units", [], |r| r.get(0))?;
-    let tracked_files: i64 = conn.query_row(
-        "SELECT COUNT(DISTINCT file_id) FROM knowledge_units WHERE file_id IS NOT NULL",
-        [],
-        |r| r.get(0),
-    )?;
-    let fts5_enabled = check_fts5_available(conn)?
-        && conn
-            .query_row(
-                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'knowledge_units_fts'",
-                [],
-                |r| r.get::<_, i64>(0),
-            )
-            .unwrap_or(0)
-            > 0;
+    let mut lease = instance.readers.acquire()?;
+    lease.with_read_tx(|conn| {
+        let total_units: i64 =
+            conn.query_row("SELECT COUNT(*) FROM knowledge_units", [], |r| r.get(0))?;
+        let tracked_files: i64 = conn.query_row(
+            "SELECT COUNT(DISTINCT file_id) FROM knowledge_units WHERE file_id IS NOT NULL",
+            [],
+            |r| r.get(0),
+        )?;
+        let fts5_enabled = check_fts5_available(conn)?
+            && conn
+                .query_row(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'knowledge_units_fts'",
+                    [],
+                    |r| r.get::<_, i64>(0),
+                )
+                .unwrap_or(0)
+                > 0;
 
-    let mut stmt = conn.prepare_cached(
-        "SELECT unit_type, COUNT(*) FROM knowledge_units GROUP BY unit_type ORDER BY unit_type ASC",
-    )?;
-    let mut rows = stmt.query([])?;
-    let mut by_type = Vec::new();
-    while let Some(r) = rows.next()? {
-        by_type.push(KnowledgeUnitTypeCount {
-            unit_type: r.get(0)?,
-            count: r.get(1)?,
-        });
-    }
+        let mut stmt = conn.prepare_cached(
+            "SELECT unit_type, COUNT(*) FROM knowledge_units GROUP BY unit_type ORDER BY unit_type ASC",
+        )?;
+        let mut rows = stmt.query([])?;
+        let mut by_type = Vec::new();
+        while let Some(r) = rows.next()? {
+            by_type.push(KnowledgeUnitTypeCount {
+                unit_type: r.get(0)?,
+                count: r.get(1)?,
+            });
+        }
 
-    Ok(KnowledgeIndexStats {
-        project_id: instance.project_id.clone(),
-        total_units,
-        tracked_files,
-        fts5_enabled,
-        by_type,
+        Ok(KnowledgeIndexStats {
+            project_id: instance.project_id.clone(),
+            total_units,
+            tracked_files,
+            fts5_enabled,
+            by_type,
+        })
     })
 }

@@ -288,6 +288,11 @@ pub fn replace_file_dependencies_batch_internal(
                     unresolved_count = excluded.unresolved_count,
                     indexed_at_ms = excluded.indexed_at_ms",
             )?;
+            let mut stale_references = tx.prepare_cached(
+                "UPDATE reference_index_files
+                 SET index_status = 'stale'
+                 WHERE file_id = ?1 AND index_status <> 'stale'",
+            )?;
 
             for b in &bundles {
                 let existing: Option<(String, u32)> = select_existing
@@ -304,6 +309,11 @@ pub fn replace_file_dependencies_batch_internal(
                     Some(_) => updated += 1,
                     None => inserted += 1,
                 }
+
+                // Reference resolution depends on the persisted dependency bundle, not only on
+                // the importer's parse fingerprint. Keep both changes in this transaction so a
+                // newly resolved dependency target is never visible with references marked current.
+                stale_references.execute(params![b.file_id])?;
 
                 del_cands.execute(params![b.file_id])?;
                 del_deps.execute(params![b.file_id])?;
@@ -358,7 +368,7 @@ pub fn replace_file_dependencies_batch_internal(
                 ])?;
             }
         }
-        tx.commit()?;
+        instance.commit_write_tx(tx)?;
     }
     instance.bump_graph_epoch();
 
@@ -421,8 +431,14 @@ pub fn delete_dependencies_by_file_ids_internal(
                 tx.prepare_cached("DELETE FROM module_dependencies WHERE importer_file_id = ?1")?;
             let mut del_state =
                 tx.prepare_cached("DELETE FROM dependency_index_files WHERE file_id = ?1")?;
+            let mut stale_references = tx.prepare_cached(
+                "UPDATE reference_index_files
+                 SET index_status = 'stale'
+                 WHERE file_id = ?1 AND index_status <> 'stale'",
+            )?;
 
             for id in file_ids {
+                stale_references.execute(params![id])?;
                 let c = del_cands.execute(params![id])?;
                 let d = del_deps.execute(params![id])?;
                 let s = del_state.execute(params![id])?;
@@ -433,7 +449,7 @@ pub fn delete_dependencies_by_file_ids_internal(
                 }
             }
         }
-        tx.commit()?;
+        instance.commit_write_tx(tx)?;
     }
     if deleted > 0 {
         instance.bump_graph_epoch();
@@ -515,7 +531,7 @@ pub fn save_dependency_config_state_internal(
                 now_ms
             ])?;
         }
-        tx.commit()?;
+        instance.commit_write_tx(tx)?;
     }
 
     Ok(DependencyConfigStateRecord {
@@ -713,10 +729,38 @@ pub fn get_dependency_counts_internal(
     .map_err(Into::into)
 }
 
+pub fn list_external_packages_cursor_internal(
+    instance: &ProjectStorageInstance,
+    after_package_name: Option<String>,
+    limit: Option<u32>,
+) -> Result<Vec<String>, StorageError> {
+    let _op = instance.begin_op()?;
+    let after = after_package_name.unwrap_or_default();
+    let lim = limit
+        .unwrap_or(DEFAULT_LIST_LIMIT)
+        .clamp(1, MAX_CURSOR_LIMIT);
+    let lease = instance.readers.acquire()?;
+    let conn = lease.conn();
+    let mut stmt = conn.prepare_cached(
+        "SELECT DISTINCT resolved_package_name FROM module_dependencies
+         WHERE resolution_status = 'resolved_external'
+           AND resolved_package_name IS NOT NULL
+           AND resolved_package_name > ?1
+         ORDER BY resolved_package_name ASC LIMIT ?2",
+    )?;
+    let rows = stmt.query_map(params![after, lim], |row| row.get(0))?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
 pub fn find_importers_by_candidate_paths_internal(
     instance: &ProjectStorageInstance,
     paths: Vec<String>,
     limit: Option<u32>,
+    after_importer_file_id: Option<i64>,
 ) -> Result<Vec<i64>, StorageError> {
     let _op = instance.begin_op()?;
     if paths.len() > MAX_BATCH_LOOKUP_PATHS {
@@ -730,17 +774,19 @@ pub fn find_importers_by_candidate_paths_internal(
         return Ok(Vec::new());
     }
     let cap = limit.unwrap_or(MAX_CURSOR_LIMIT).clamp(1, MAX_CURSOR_LIMIT) as usize;
+    let after_id = after_importer_file_id.unwrap_or(0).max(0);
     let lease = instance.readers.acquire()?;
     let conn = lease.conn();
     let mut stmt = conn.prepare_cached(
         "SELECT DISTINCT importer_file_id
          FROM dependency_candidate_paths
-         WHERE candidate_path = ?1
-         LIMIT ?2",
+         WHERE candidate_path = ?1 AND importer_file_id > ?2
+         ORDER BY importer_file_id ASC
+         LIMIT ?3",
     )?;
     let mut seen = BTreeSet::new();
     for p in paths {
-        let rows = stmt.query_map(params![p, cap as i64], |r| r.get::<_, i64>(0))?;
+        let rows = stmt.query_map(params![p, after_id, cap as i64], |r| r.get::<_, i64>(0))?;
         for row in rows {
             seen.insert(row?);
             if seen.len() >= cap {
@@ -755,6 +801,7 @@ pub fn find_importers_by_target_file_ids_internal(
     instance: &ProjectStorageInstance,
     target_file_ids: Vec<i64>,
     limit: Option<u32>,
+    after_importer_file_id: Option<i64>,
 ) -> Result<Vec<i64>, StorageError> {
     let _op = instance.begin_op()?;
     if target_file_ids.len() > MAX_BATCH_LOOKUP_PATHS {
@@ -768,20 +815,22 @@ pub fn find_importers_by_target_file_ids_internal(
         return Ok(Vec::new());
     }
     let cap = limit.unwrap_or(MAX_CURSOR_LIMIT).clamp(1, MAX_CURSOR_LIMIT) as usize;
+    let after_id = after_importer_file_id.unwrap_or(0).max(0);
     let lease = instance.readers.acquire()?;
     let conn = lease.conn();
     let mut stmt = conn.prepare_cached(
         "SELECT DISTINCT importer_file_id
          FROM module_dependencies
-         WHERE target_file_id = ?1
-         LIMIT ?2",
+         WHERE target_file_id = ?1 AND importer_file_id > ?2
+         ORDER BY importer_file_id ASC
+         LIMIT ?3",
     )?;
     let mut seen = BTreeSet::new();
     for id in target_file_ids {
         if id <= 0 {
             continue;
         }
-        let rows = stmt.query_map(params![id, cap as i64], |r| r.get::<_, i64>(0))?;
+        let rows = stmt.query_map(params![id, after_id, cap as i64], |r| r.get::<_, i64>(0))?;
         for row in rows {
             seen.insert(row?);
             if seen.len() >= cap {

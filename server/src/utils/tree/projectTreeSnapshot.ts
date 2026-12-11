@@ -1,4 +1,5 @@
 import type { SnapshotNode, TreeNode } from "./treeTypes";
+import type { ScanIssue } from "../../native/codetraxisCore";
 
 /**
  * In-memory canonical snapshot of a project filesystem tree.
@@ -9,6 +10,8 @@ export class ProjectTreeSnapshot {
   public readonly rootPath: string;
   public readonly appName: string;
   private revision: number;
+  private readonly scanComplete: boolean;
+  private readonly scanIssues: ScanIssue[];
 
   private nodesByPath = new Map<string, SnapshotNode>();
   private childrenByParent = new Map<string, Set<string>>();
@@ -17,16 +20,28 @@ export class ProjectTreeSnapshot {
     projectId: string,
     rootPath: string,
     appName: string,
-    initialRevision = 1
+    initialRevision = 1,
+    scanComplete = true,
+    scanIssues: ScanIssue[] = []
   ) {
     this.projectId = projectId;
     this.rootPath = rootPath;
     this.appName = appName;
     this.revision = initialRevision;
+    this.scanComplete = scanComplete;
+    this.scanIssues = [...scanIssues];
   }
 
   public getRevision(): number {
     return this.revision;
+  }
+
+  public isScanComplete(): boolean {
+    return this.scanComplete;
+  }
+
+  public getScanIssues(): readonly ScanIssue[] {
+    return this.scanIssues;
   }
 
   public advanceRevision(): number {
@@ -171,6 +186,7 @@ export class ProjectTreeSnapshot {
       ...(node.gitStatus ? { gitStatus: node.gitStatus } : {}),
       ...(typeof node.size === "number" ? { size: node.size } : {}),
       ...(typeof node.modifiedMs === "number" ? { modifiedMs: node.modifiedMs } : {}),
+      ...(typeof node.contentHash === "string" ? { contentHash: node.contentHash } : {}),
     };
   }
 
@@ -191,9 +207,18 @@ export class ProjectTreeSnapshot {
     rootPath: string,
     appName: string,
     treeNodes: TreeNode[],
-    revision = 1
+    revision = 1,
+    scanComplete = true,
+    scanIssues: ScanIssue[] = []
   ): ProjectTreeSnapshot {
-    const snapshot = new ProjectTreeSnapshot(projectId, rootPath, appName, revision);
+    const snapshot = new ProjectTreeSnapshot(
+      projectId,
+      rootPath,
+      appName,
+      revision,
+      scanComplete,
+      scanIssues
+    );
 
     function walk(nodes: TreeNode[], parentPath: string) {
       for (const node of nodes) {
@@ -204,6 +229,7 @@ export class ProjectTreeSnapshot {
           parentPath,
           size: node.size,
           modifiedMs: node.modifiedMs,
+          contentHash: node.contentHash,
           gitStatus: node.gitStatus,
         });
 

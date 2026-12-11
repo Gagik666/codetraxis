@@ -78,6 +78,7 @@ export async function readBoundedSourceFile(
   }
 
   let lstatInfo: Awaited<ReturnType<typeof fs.lstat>>;
+  let verifiedRealTarget: string;
   try {
     lstatInfo = await fs.lstat(candidatePath);
   } catch (err) {
@@ -95,6 +96,7 @@ export async function readBoundedSourceFile(
 
   try {
     const realTarget = await fs.realpath(candidatePath);
+    verifiedRealTarget = realTarget;
     const realRoot = await fs.realpath(resolvedRoot);
     if (!isWithinRoot(realRoot, realTarget)) {
       return {
@@ -162,6 +164,34 @@ export async function readBoundedSourceFile(
       sizeBytes: rawBuffer.byteLength,
       modifiedMs,
       reason: `exceeds_max_file_bytes:${maxFileBytes}`,
+    };
+  }
+
+  try {
+    const realTargetAfter = await fs.realpath(candidatePath);
+    const after = await fs.stat(realTargetAfter);
+    if (
+      realTargetAfter !== verifiedRealTarget ||
+      !after.isFile() ||
+      after.size !== sizeBytes ||
+      Math.trunc(after.mtimeMs) !== modifiedMs ||
+      rawBuffer.byteLength !== sizeBytes
+    ) {
+      return {
+        kind: "unreadable",
+        sizeBytes: rawBuffer.byteLength,
+        modifiedMs: Math.trunc(after.mtimeMs),
+        reason: "file_changed_during_read",
+      };
+    }
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException)?.code;
+    if (code === "ENOENT" || code === "ENOTDIR") return { kind: "missing" };
+    return {
+      kind: "unreadable",
+      sizeBytes: rawBuffer.byteLength,
+      modifiedMs,
+      reason: `post_read_stat_failed:${code ?? "unknown"}`,
     };
   }
 

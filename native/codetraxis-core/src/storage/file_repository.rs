@@ -8,9 +8,10 @@ use crate::storage::connection_manager::{now_unix_ms, ProjectStorageInstance};
 use crate::storage::errors::StorageError;
 use crate::storage::paths::{normalize_extension, validate_entry_type, validate_relative_path};
 use crate::storage::types::{
-    BatchDeleteResult, BatchUpsertResult, FileCursorOptions, FileQueryOptions, FileUpsertInput,
-    FilesBatchLookupResult, StoredFileRecord, DEFAULT_LIST_LIMIT, MAX_BATCH_LOOKUP_PATHS,
-    MAX_BATCH_WRITE_RECORDS, MAX_CURSOR_LIMIT, MAX_LIST_LIMIT,
+    BatchDeleteResult, BatchUpsertResult, DirectoryEntryStats, FileCursorOptions,
+    FilePrefixCursorOptions, FileQueryOptions, FileUpsertInput, FilesBatchLookupResult,
+    StoredFileRecord, DEFAULT_LIST_LIMIT, MAX_BATCH_LOOKUP_PATHS, MAX_BATCH_WRITE_RECORDS,
+    MAX_CURSOR_LIMIT, MAX_LIST_LIMIT,
 };
 
 const SELECT_FILE_COLUMNS: &str =
@@ -194,7 +195,7 @@ pub fn upsert_files_batch_internal(
                 }
             }
         }
-        tx.commit()?;
+        instance.commit_write_tx(tx)?;
     }
 
     if inserted > 0 || updated > 0 {
@@ -268,8 +269,28 @@ pub fn delete_files_batch_internal(
                     )",
             )?;
             let mut stmt_del = tx.prepare_cached("DELETE FROM files WHERE relative_path = ?1")?;
+            let mut invalidate_dependencies = tx.prepare_cached(
+                "UPDATE module_dependencies
+                 SET target_file_id = NULL,
+                     resolution_status = 'unresolved',
+                     diagnostic = 'target_deleted'
+                 WHERE target_file_id IN (
+                     SELECT file_id FROM files WHERE relative_path = ?1
+                 )",
+            )?;
+            let mut invalidate_dependency_state = tx.prepare_cached(
+                "DELETE FROM dependency_index_files
+                 WHERE file_id IN (
+                     SELECT DISTINCT md.importer_file_id
+                     FROM module_dependencies md
+                     JOIN files f ON f.file_id = md.target_file_id
+                     WHERE f.relative_path = ?1
+                 )",
+            )?;
             for p in &relative_paths {
                 mark_refs_stale.execute(params![p])?;
+                invalidate_dependency_state.execute(params![p])?;
+                invalidate_dependencies.execute(params![p])?;
                 let changed = stmt_del.execute(params![p])?;
                 if changed > 0 {
                     deleted += changed as u32;
@@ -278,7 +299,7 @@ pub fn delete_files_batch_internal(
                 }
             }
         }
-        tx.commit()?;
+        instance.commit_write_tx(tx)?;
     }
 
     if deleted > 0 {
@@ -375,7 +396,7 @@ pub fn rename_stored_file_internal(
                     .optional()?
             }
         };
-        tx.commit()?;
+        instance.commit_write_tx(tx)?;
         out
     };
 
@@ -656,10 +677,33 @@ pub fn delete_files_by_prefix_internal(
                  WHERE relative_path = ?1
                     OR (relative_path >= ?2 AND relative_path < ?3)",
             )?;
+            let mut invalidate_dependencies = tx.prepare_cached(
+                "UPDATE module_dependencies
+                 SET target_file_id = NULL,
+                     resolution_status = 'unresolved',
+                     diagnostic = 'target_deleted'
+                 WHERE target_file_id IN (
+                     SELECT file_id FROM files
+                     WHERE relative_path = ?1
+                        OR (relative_path >= ?2 AND relative_path < ?3)
+                 )",
+            )?;
+            let mut invalidate_dependency_state = tx.prepare_cached(
+                "DELETE FROM dependency_index_files
+                 WHERE file_id IN (
+                     SELECT DISTINCT md.importer_file_id
+                     FROM module_dependencies md
+                     JOIN files f ON f.file_id = md.target_file_id
+                     WHERE f.relative_path = ?1
+                        OR (f.relative_path >= ?2 AND f.relative_path < ?3)
+                 )",
+            )?;
             for pref in &clean_prefixes {
                 let lower = format!("{pref}/");
                 let upper = format!("{pref}0"); // ASCII '0' == '/' + 1
                 mark_refs_stale_prefix.execute(params![pref, lower, upper])?;
+                invalidate_dependency_state.execute(params![pref, lower, upper])?;
+                invalidate_dependencies.execute(params![pref, lower, upper])?;
                 let changed = stmt_del.execute(params![pref, lower, upper])?;
                 if changed > 0 {
                     deleted = deleted.saturating_add(changed as u32);
@@ -668,7 +712,7 @@ pub fn delete_files_by_prefix_internal(
                 }
             }
         }
-        tx.commit()?;
+        instance.commit_write_tx(tx)?;
     }
 
     if deleted > 0 {
@@ -718,11 +762,31 @@ pub fn prune_files_before_revision_internal(
                     )",
             )?;
             mark_refs_stale_rev.execute(params![min_revision])?;
+            tx.execute(
+                "DELETE FROM dependency_index_files
+                 WHERE file_id IN (
+                     SELECT DISTINCT md.importer_file_id
+                     FROM module_dependencies md
+                     JOIN files f ON f.file_id = md.target_file_id
+                     WHERE f.last_observed_revision < ?1
+                 )",
+                params![min_revision],
+            )?;
+            tx.execute(
+                "UPDATE module_dependencies
+                 SET target_file_id = NULL,
+                     resolution_status = 'unresolved',
+                     diagnostic = 'target_deleted'
+                 WHERE target_file_id IN (
+                     SELECT file_id FROM files WHERE last_observed_revision < ?1
+                 )",
+                params![min_revision],
+            )?;
             let mut stmt =
                 tx.prepare_cached("DELETE FROM files WHERE last_observed_revision < ?1")?;
             stmt.execute(params![min_revision])? as u32
         };
-        tx.commit()?;
+        instance.commit_write_tx(tx)?;
         count
     };
 
@@ -776,4 +840,63 @@ pub fn list_files_cursor_internal(
         out.push(row?);
     }
     Ok(out)
+}
+
+/// Keyset-paginated subtree reader. Prefix matching is path-segment aware.
+pub fn list_files_by_prefix_cursor_internal(
+    instance: &ProjectStorageInstance,
+    options: FilePrefixCursorOptions,
+) -> Result<Vec<StoredFileRecord>, StorageError> {
+    let _op = instance.begin_op()?;
+    let prefix = options.prefix.trim_end_matches('/');
+    if prefix.contains('\0') || prefix.contains('\\') || prefix == "." {
+        return Err(StorageError::InvalidRelativePath(options.prefix));
+    }
+    let after_file_id = options.after_file_id.unwrap_or(0);
+    let limit = options
+        .limit
+        .unwrap_or(DEFAULT_LIST_LIMIT)
+        .clamp(1, MAX_CURSOR_LIMIT);
+    let lease = instance.readers.acquire()?;
+    let conn = lease.conn();
+    let mut stmt = conn.prepare_cached(&format!(
+        "SELECT {SELECT_FILE_COLUMNS} FROM files
+         WHERE file_id > ?1
+           AND (?2 = '' OR relative_path = ?2 OR substr(relative_path, 1, length(?2) + 1) = ?2 || '/')
+         ORDER BY file_id ASC LIMIT ?3"
+    ))?;
+    let rows = stmt.query_map(params![after_file_id, prefix, limit], map_file_row)?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
+pub fn get_directory_entry_stats_internal(
+    instance: &ProjectStorageInstance,
+    parent_dir: &str,
+) -> Result<DirectoryEntryStats, StorageError> {
+    let _op = instance.begin_op()?;
+    if parent_dir.contains('\0') || parent_dir.contains('\\') {
+        return Err(StorageError::InvalidRelativePath(parent_dir.to_string()));
+    }
+    let lease = instance.readers.acquire()?;
+    let conn = lease.conn();
+    let (files, directories) = conn.query_row(
+        "SELECT SUM(CASE WHEN entry_type = 'file' THEN 1 ELSE 0 END),
+                SUM(CASE WHEN entry_type = 'folder' THEN 1 ELSE 0 END)
+         FROM files WHERE parent_dir = ?1",
+        params![parent_dir],
+        |row| {
+            Ok((
+                row.get::<_, Option<i64>>(0)?.unwrap_or(0),
+                row.get::<_, Option<i64>>(1)?.unwrap_or(0),
+            ))
+        },
+    )?;
+    Ok(DirectoryEntryStats {
+        direct_file_count: files,
+        direct_directory_count: directories,
+    })
 }

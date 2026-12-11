@@ -32,8 +32,10 @@ import {
 } from "../resolver/moduleResolver";
 
 export const DEPENDENCY_INDEX_STAGE_ID = "dependency-index";
-export const DEPENDENCY_INDEX_STAGE_VERSION = 1;
+export const DEPENDENCY_INDEX_STAGE_VERSION = 2;
 const DEFAULT_DEPENDENCY_BATCH_SIZE = 200;
+const DECLARATION_PAGE_SIZE = 1_000;
+const REVERSE_IMPORTER_PAGE_SIZE = 1_000;
 
 const RELEVANT_EXTENSIONS = new Set([
   "js",
@@ -88,6 +90,22 @@ function isAbortSignalActive(signal: AbortSignal): void {
   }
 }
 
+async function loadAllPages<T>(
+  signal: AbortSignal,
+  loadPage: (offset: number, limit: number) => Promise<T[]>
+): Promise<T[]> {
+  const records: T[] = [];
+  let offset = 0;
+  for (;;) {
+    isAbortSignalActive(signal);
+    const page = await loadPage(offset, DECLARATION_PAGE_SIZE);
+    records.push(...page);
+    if (page.length < DECLARATION_PAGE_SIZE) return records;
+    offset += page.length;
+    await yieldToEventLoop();
+  }
+}
+
 async function yieldToEventLoop(): Promise<void> {
   await new Promise<void>((resolve) => setImmediate(resolve));
 }
@@ -123,6 +141,13 @@ export class DependencyIndexStage implements IndexStage {
         };
       }
       if (change.kind === "rename" && change.oldPath) {
+        if (change.isDir) {
+          return {
+            invalidate: true,
+            fullReset: true,
+            reason: `dependency-index:directory-rename:${change.oldPath}->${change.path}`,
+          };
+        }
         return {
           invalidate: true,
           affectedPaths: [change.oldPath, change.path],
@@ -138,6 +163,13 @@ export class DependencyIndexStage implements IndexStage {
         change.kind === "unlink" ||
         change.kind === "unlinkDir"
       ) {
+        if (change.isDir || change.kind === "unlinkDir") {
+          return {
+            invalidate: true,
+            fullReset: true,
+            reason: `dependency-index:directory-reconcile:${change.kind}:${change.path}`,
+          };
+        }
         return {
           invalidate: true,
           affectedPaths: [change.path],
@@ -250,7 +282,7 @@ export class DependencyIndexStage implements IndexStage {
           context,
           config,
           resolver,
-          configChanged,
+          configChanged || scope.fullReset,
           metrics
         );
       }
@@ -305,20 +337,43 @@ export class DependencyIndexStage implements IndexStage {
     // 2. Existing importers that already pointed to these target fileIds
     const directIds = Array.from(affectedIdsSet);
     if (directIds.length > 0) {
-      const reverseImporters = await context.storage.findImportersByTargetFileIds(
-        directIds,
-        2_000
-      );
-      for (const impId of reverseImporters) affectedIdsSet.add(impId);
+      for (const targetId of directIds) {
+        let offset = 0;
+        for (;;) {
+          isAbortSignalActive(context.signal);
+          const dependents = await context.storage.getFileDependents(targetId, {
+            limit: REVERSE_IMPORTER_PAGE_SIZE,
+            offset,
+          });
+          for (const dep of dependents) affectedIdsSet.add(dep.importerFileId);
+          if (dependents.length < REVERSE_IMPORTER_PAGE_SIZE) break;
+          offset += dependents.length;
+          await yieldToEventLoop();
+        }
+      }
     }
 
     // 3. Previously unresolved / renamed / newly created target candidates matching affectedPaths
     if (affectedPaths.length > 0) {
       for (let i = 0; i < affectedPaths.length; i += 1000) {
         const slice = affectedPaths.slice(i, i + 1000);
-        const candImporters =
-          await context.storage.findImportersByCandidatePaths(slice, 2_000);
-        for (const impId of candImporters) affectedIdsSet.add(impId);
+        let afterImporterFileId = 0;
+        for (;;) {
+          isAbortSignalActive(context.signal);
+          const candImporters = await context.storage.findImportersByCandidatePaths(
+            slice,
+            REVERSE_IMPORTER_PAGE_SIZE,
+            afterImporterFileId
+          );
+          for (const impId of candImporters) affectedIdsSet.add(impId);
+          if (candImporters.length < REVERSE_IMPORTER_PAGE_SIZE) break;
+          const nextCursor = candImporters[candImporters.length - 1]!;
+          if (nextCursor <= afterImporterFileId) {
+            throw new Error("candidate importer pagination did not advance");
+          }
+          afterImporterFileId = nextCursor;
+          await yieldToEventLoop();
+        }
       }
     }
 
@@ -429,8 +484,12 @@ export class DependencyIndexStage implements IndexStage {
       }
 
       const [imports, exportsList] = await Promise.all([
-        context.storage.getImportsByFileId(cand.fileId, { limit: 1000 }),
-        context.storage.getExportsByFileId(cand.fileId, { limit: 1000 }),
+        loadAllPages(context.signal, (offset, limit) =>
+          context.storage.getImportsByFileId(cand.fileId, { limit, offset })
+        ),
+        loadAllPages(context.signal, (offset, limit) =>
+          context.storage.getExportsByFileId(cand.fileId, { limit, offset })
+        ),
       ]);
 
       const deps = resolveFileDeclarations(

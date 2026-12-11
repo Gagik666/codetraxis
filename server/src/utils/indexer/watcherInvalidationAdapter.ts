@@ -23,6 +23,8 @@ interface PendingProjectBatch {
   timer: ReturnType<typeof setTimeout> | null;
 }
 
+const MAX_PENDING_CHANGES_PER_PROJECT = 10_000;
+
 /**
  * Thin, non-blocking bridge connecting existing File Watcher / IncrementalTreeEngine events
  * into the Index Pipeline Engine without spawning extra FS watchers or flooding runtime debug logs.
@@ -70,6 +72,7 @@ export class WatcherInvalidationAdapter {
         out.push({
           kind: ev.kind,
           path: ev.path,
+          ...(ev.oldPath ? { oldPath: ev.oldPath } : {}),
           isDir: ev.isDir,
           revision,
         });
@@ -117,10 +120,24 @@ export class WatcherInvalidationAdapter {
     }
 
     if (revision !== undefined) {
-      entry.revision = revision;
+      entry.revision =
+        entry.revision === undefined ? revision : Math.max(entry.revision, revision);
     }
 
     for (const ch of changes) {
+      if (
+        entry.changesByKey.has("__RESCAN__") ||
+        entry.changesByKey.size >= MAX_PENDING_CHANGES_PER_PROJECT
+      ) {
+        entry.changesByKey.clear();
+        entry.changesByKey.set("__RESCAN__", {
+          kind: "rescan",
+          path: "",
+          isDir: false,
+          revision: entry.revision,
+        });
+        break;
+      }
       const dedupKey = ch.kind === "rescan" ? "__RESCAN__" : `${ch.kind}::${ch.path}`;
       entry.changesByKey.set(dedupKey, ch);
     }

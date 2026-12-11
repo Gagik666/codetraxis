@@ -17,7 +17,7 @@ import type {
   TsPathMapping,
 } from "./configLoader";
 
-export const MODULE_RESOLVER_VERSION = 2;
+export const MODULE_RESOLVER_VERSION = 3;
 const MAX_CACHE_ENTRIES = 50_000;
 const MAX_PKG_MANIFEST_CACHE = 2_000;
 
@@ -168,6 +168,9 @@ export function mapImportKindToDependencyKind(
     return "dynamic_import";
   }
   if (imp.importKind === "require" || imp.importKind === "require_nonliteral") {
+      return "require";
+  }
+  if (imp.importKind === "equals") {
     return "require";
   }
   if (imp.sourceSpecifier.startsWith("#")) {
@@ -574,7 +577,7 @@ export class ProjectModuleResolver {
         const relTarget = baseDir
           ? path.posix.join(baseDir, mapped)
           : mapped;
-        return this.resolveInternalPath(normalizePosix(relTarget), mode);
+        return this.resolveInternalPath(normalizePosix(relTarget), mode, isTypeOnly);
       }
       return this.resolveExternalOrWorkspaceSpecifier(
         mapped,
@@ -594,7 +597,7 @@ export class ProjectModuleResolver {
       if (specifier.startsWith("/")) {
         const absResolved = path.posix.normalize(specifier);
         const relTarget = normalizePosix(absResolved);
-        return this.resolveInternalPath(relTarget, mode);
+        return this.resolveInternalPath(relTarget, mode, isTypeOnly);
       }
 
       const rawJoined = importerDir
@@ -631,7 +634,11 @@ export class ProjectModuleResolver {
                 path.posix.join(candBase + relInsideRoot, specifier)
               );
               if (!probeRaw.startsWith("..")) {
-                const probeRes = this.resolveInternalPath(normalizePosix(probeRaw), mode);
+                const probeRes = this.resolveInternalPath(
+                  normalizePosix(probeRaw),
+                  mode,
+                  isTypeOnly
+                );
                 allCands.push(...probeRes.candidatePaths);
                 if (
                   probeRes.resolutionStatus === "resolved_internal" &&
@@ -671,7 +678,7 @@ export class ProjectModuleResolver {
         }
       }
 
-      return this.resolveInternalPath(normalizePosix(normalized), mode);
+      return this.resolveInternalPath(normalizePosix(normalized), mode, isTypeOnly);
     }
 
     // Bare specifier: try tsconfig `paths` -> `baseUrl` -> workspace package -> external package
@@ -681,6 +688,7 @@ export class ProjectModuleResolver {
         specifier,
         tsCfg.paths,
         mode,
+        isTypeOnly,
         triedCandidates
       );
       if (pathRes) return pathRes;
@@ -690,7 +698,7 @@ export class ProjectModuleResolver {
       const baseCandidate = tsCfg.baseUrl
         ? normalizePosix(`${tsCfg.baseUrl}/${specifier}`)
         : normalizePosix(specifier);
-      const internal = this.resolveInternalPath(baseCandidate, mode);
+      const internal = this.resolveInternalPath(baseCandidate, mode, isTypeOnly);
       triedCandidates.push(...internal.candidatePaths);
       if (
         internal.resolutionStatus === "resolved_internal" ||
@@ -716,6 +724,7 @@ export class ProjectModuleResolver {
     specifier: string,
     mappings: TsPathMapping[],
     mode: ResolutionMode,
+    isTypeOnly: boolean,
     triedCandidates: string[]
   ): ModuleResolveOutput | null {
     for (const m of mappings) {
@@ -741,7 +750,7 @@ export class ProjectModuleResolver {
           ? rawTarget.replace("*", captured)
           : rawTarget;
         const normalized = normalizePosix(substituted);
-        const res = this.resolveInternalPath(normalized, mode);
+        const res = this.resolveInternalPath(normalized, mode, isTypeOnly);
         triedCandidates.push(...res.candidatePaths);
         if (
           res.resolutionStatus === "resolved_internal" ||
@@ -760,9 +769,10 @@ export class ProjectModuleResolver {
 
   private resolveInternalPath(
     baseRelPath: string,
-    mode: ResolutionMode
+    mode: ResolutionMode,
+    isTypeOnly: boolean
   ): ModuleResolveOutput {
-    const candidates = this.buildInternalCandidatePaths(baseRelPath, mode);
+    const candidates = this.buildInternalCandidatePaths(baseRelPath, mode, isTypeOnly);
     const exactMatch = this.findFirstMatch(candidates);
     if (exactMatch) {
       // Check case ambiguity if multiple inventory entries match case-insensitively at same stem
@@ -832,11 +842,17 @@ export class ProjectModuleResolver {
 
   private buildInternalCandidatePaths(
     baseRelPath: string,
-    mode: ResolutionMode
+    mode: ResolutionMode,
+    isTypeOnly: boolean
   ): string[] {
     const candidates: string[] = [];
     const ext = path.posix.extname(baseRelPath).toLowerCase();
-    const exts = mode === "js_esm" || mode === "js_cjs" ? JS_EXTENSIONS : TS_EXTENSIONS;
+    const configuredExts = mode === "js_esm" || mode === "js_cjs"
+      ? JS_EXTENSIONS
+      : TS_EXTENSIONS;
+    const exts = isTypeOnly
+      ? configuredExts
+      : configuredExts.filter((candidateExt) => !candidateExt.startsWith(".d."));
 
     if (ext && RECOGNIZED_SPECIFIER_EXTENSIONS.has(ext)) {
       candidates.push(baseRelPath);
@@ -844,13 +860,16 @@ export class ProjectModuleResolver {
       if (mode === "ts_nodenext" || mode === "ts_bundler") {
         const stem = baseRelPath.slice(0, -ext.length);
         if (ext === ".js") {
-          candidates.push(`${stem}.ts`, `${stem}.tsx`, `${stem}.d.ts`);
+          candidates.push(`${stem}.ts`, `${stem}.tsx`);
+          if (isTypeOnly) candidates.push(`${stem}.d.ts`);
         } else if (ext === ".jsx") {
           candidates.push(`${stem}.tsx`, `${stem}.ts`);
         } else if (ext === ".mjs") {
-          candidates.push(`${stem}.mts`, `${stem}.d.mts`);
+          candidates.push(`${stem}.mts`);
+          if (isTypeOnly) candidates.push(`${stem}.d.mts`);
         } else if (ext === ".cjs") {
-          candidates.push(`${stem}.cts`, `${stem}.d.cts`);
+          candidates.push(`${stem}.cts`);
+          if (isTypeOnly) candidates.push(`${stem}.d.cts`);
         }
       }
       return candidates;
@@ -871,7 +890,10 @@ export class ProjectModuleResolver {
     if (this.inventory.byRelPath.has(dirPkgPath)) {
       const m = this.config.manifests.find((x) => x.manifestPath === dirPkgPath);
       if (m) {
-        for (const entryField of [m.types, m.module, m.main]) {
+        const entryFields = isTypeOnly
+          ? [m.types, m.module, m.main]
+          : [m.module, m.main];
+        for (const entryField of entryFields) {
           if (entryField && typeof entryField === "string") {
             const norm = normalizePosix(
               baseRelPath ? path.posix.join(baseRelPath, entryField) : entryField
@@ -964,11 +986,13 @@ export class ProjectModuleResolver {
         ? expRes.targetRel
         : subpath
           ? subpath
-          : m.source ?? m.module ?? m.main ?? m.types ?? "index";
+          : isTypeOnly
+            ? m.types ?? m.source ?? m.module ?? m.main ?? "index"
+            : m.source ?? m.module ?? m.main ?? "index";
       const joined = normalizePosix(
         path.posix.join(m.packageDir, targetRelInPkg)
       );
-      const internal = this.resolveInternalPath(joined, mode);
+      const internal = this.resolveInternalPath(joined, mode, isTypeOnly);
       return {
         ...internal,
         resolvedPackageName: packageName,

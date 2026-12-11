@@ -1,0 +1,5573 @@
+[
+  {
+    "task": "exact",
+    "split": "synthetic-stress",
+    "budget": 1500,
+    "view": "contextPack",
+    "search60": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "ms": 15.516415999999992,
+    "cpuMs": 16.764,
+    "bytes": 5787,
+    "estimatedTokens": 1447,
+    "candidate": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "raw": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "rankedFiles": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 1,
+      "recall": 1,
+      "precision": 1,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "rawSelectedSymbols": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 2,
+      "recall": 1,
+      "precision": 0.5,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "rawRankedFiles": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 1,
+      "recall": 1,
+      "precision": 1,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "counts": {
+      "selectedCount": 7,
+      "omittedCount": 2,
+      "discoveredCount": 9,
+      "verifiedCount": 2,
+      "deliveredCount": 7,
+      "deliveredVerifiedCount": 2,
+      "deferredCount": 2
+    },
+    "verifiedRelationships": 0,
+    "remainingDeclared": 2,
+    "continuationBytes": 836,
+    "oversize": 0,
+    "pages": 1,
+    "cumulative": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "expectedRanges": {
+      "first": [],
+      "cumulative": []
+    },
+    "pathProxy": {
+      "first": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      },
+      "cumulative": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "indexedDependencyHits": [],
+    "expectedDependencyCount": 0,
+    "itemStages": {
+      "files": {
+        "index": [
+          0
+        ],
+        "assembled": [
+          0
+        ],
+        "first": [
+          0
+        ],
+        "cumulative": [
+          0
+        ],
+        "search60GraphOff": [
+          0
+        ],
+        "search60GraphOn": [
+          0
+        ],
+        "nativeLexical": [
+          0
+        ],
+        "rankedCandidates": [
+          0
+        ]
+      },
+      "symbols": {
+        "index": [
+          0
+        ],
+        "assembled": [
+          0
+        ],
+        "first": [
+          0
+        ],
+        "cumulative": [
+          0
+        ],
+        "search60GraphOff": [
+          0
+        ],
+        "search60GraphOn": [
+          0
+        ],
+        "nativeLexical": [
+          0
+        ],
+        "rankedCandidates": [
+          0
+        ]
+      },
+      "edges": {
+        "index": [],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "explored": [],
+        "indexedEdgeInPack": []
+      }
+    },
+    "loss": {
+      "files": [],
+      "symbols": [],
+      "edges": []
+    },
+    "processPeakKiB": 88384
+  },
+  {
+    "task": "exact",
+    "split": "synthetic-stress",
+    "budget": 1500,
+    "view": "navigation",
+    "search60": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "ms": 5.033083000000005,
+    "cpuMs": 5.817,
+    "bytes": 4292,
+    "estimatedTokens": 1073,
+    "candidate": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "raw": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "rankedFiles": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 1,
+      "recall": 1,
+      "precision": 1,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "rawSelectedSymbols": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 2,
+      "recall": 1,
+      "precision": 0.5,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "rawRankedFiles": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 1,
+      "recall": 1,
+      "precision": 1,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "counts": {},
+    "verifiedRelationships": 0,
+    "remainingDeclared": 1,
+    "continuationBytes": 426,
+    "oversize": 0,
+    "pages": 1,
+    "cumulative": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "expectedRanges": {
+      "first": [],
+      "cumulative": []
+    },
+    "pathProxy": {
+      "first": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      },
+      "cumulative": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "indexedDependencyHits": [],
+    "expectedDependencyCount": 0,
+    "itemStages": {
+      "files": {
+        "index": [
+          0
+        ],
+        "assembled": [
+          0
+        ],
+        "first": [
+          0
+        ],
+        "cumulative": [
+          0
+        ],
+        "search60GraphOff": [
+          0
+        ],
+        "search60GraphOn": [
+          0
+        ],
+        "nativeLexical": [
+          0
+        ],
+        "rankedCandidates": [
+          0
+        ]
+      },
+      "symbols": {
+        "index": [
+          0
+        ],
+        "assembled": [
+          0
+        ],
+        "first": [
+          0
+        ],
+        "cumulative": [
+          0
+        ],
+        "search60GraphOff": [
+          0
+        ],
+        "search60GraphOn": [
+          0
+        ],
+        "nativeLexical": [
+          0
+        ],
+        "rankedCandidates": [
+          0
+        ]
+      },
+      "edges": {
+        "index": [],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "explored": [],
+        "indexedEdgeInPack": []
+      }
+    },
+    "loss": {
+      "files": [],
+      "symbols": [],
+      "edges": []
+    },
+    "processPeakKiB": 89792
+  },
+  {
+    "task": "exact",
+    "split": "synthetic-stress",
+    "budget": 2000,
+    "view": "contextPack",
+    "search60": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "ms": 5.3537919999999986,
+    "cpuMs": 6.353,
+    "bytes": 6025,
+    "estimatedTokens": 1507,
+    "candidate": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "raw": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "rankedFiles": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 1,
+      "recall": 1,
+      "precision": 1,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "rawSelectedSymbols": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 2,
+      "recall": 1,
+      "precision": 0.5,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "rawRankedFiles": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 1,
+      "recall": 1,
+      "precision": 1,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "counts": {
+      "selectedCount": 9,
+      "omittedCount": 0,
+      "discoveredCount": 9,
+      "verifiedCount": 2,
+      "deliveredCount": 9,
+      "deliveredVerifiedCount": 2,
+      "deferredCount": 0
+    },
+    "verifiedRelationships": 0,
+    "remainingDeclared": 0,
+    "continuationBytes": 0,
+    "oversize": 0,
+    "pages": 0,
+    "cumulative": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "expectedRanges": {
+      "first": [],
+      "cumulative": []
+    },
+    "pathProxy": {
+      "first": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      },
+      "cumulative": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "indexedDependencyHits": [],
+    "expectedDependencyCount": 0,
+    "itemStages": {
+      "files": {
+        "index": [
+          0
+        ],
+        "assembled": [
+          0
+        ],
+        "first": [
+          0
+        ],
+        "cumulative": [
+          0
+        ],
+        "search60GraphOff": [
+          0
+        ],
+        "search60GraphOn": [
+          0
+        ],
+        "nativeLexical": [
+          0
+        ],
+        "rankedCandidates": [
+          0
+        ]
+      },
+      "symbols": {
+        "index": [
+          0
+        ],
+        "assembled": [
+          0
+        ],
+        "first": [
+          0
+        ],
+        "cumulative": [
+          0
+        ],
+        "search60GraphOff": [
+          0
+        ],
+        "search60GraphOn": [
+          0
+        ],
+        "nativeLexical": [
+          0
+        ],
+        "rankedCandidates": [
+          0
+        ]
+      },
+      "edges": {
+        "index": [],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "explored": [],
+        "indexedEdgeInPack": []
+      }
+    },
+    "loss": {
+      "files": [],
+      "symbols": [],
+      "edges": []
+    },
+    "processPeakKiB": 90464
+  },
+  {
+    "task": "exact",
+    "split": "synthetic-stress",
+    "budget": 2000,
+    "view": "navigation",
+    "search60": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "ms": 3.666708999999983,
+    "cpuMs": 4.72,
+    "bytes": 4292,
+    "estimatedTokens": 1073,
+    "candidate": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "raw": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "rankedFiles": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 1,
+      "recall": 1,
+      "precision": 1,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "rawSelectedSymbols": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 2,
+      "recall": 1,
+      "precision": 0.5,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "rawRankedFiles": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 1,
+      "recall": 1,
+      "precision": 1,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "counts": {},
+    "verifiedRelationships": 0,
+    "remainingDeclared": 1,
+    "continuationBytes": 426,
+    "oversize": 0,
+    "pages": 1,
+    "cumulative": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "expectedRanges": {
+      "first": [],
+      "cumulative": []
+    },
+    "pathProxy": {
+      "first": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      },
+      "cumulative": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "indexedDependencyHits": [],
+    "expectedDependencyCount": 0,
+    "itemStages": {
+      "files": {
+        "index": [
+          0
+        ],
+        "assembled": [
+          0
+        ],
+        "first": [
+          0
+        ],
+        "cumulative": [
+          0
+        ],
+        "search60GraphOff": [
+          0
+        ],
+        "search60GraphOn": [
+          0
+        ],
+        "nativeLexical": [
+          0
+        ],
+        "rankedCandidates": [
+          0
+        ]
+      },
+      "symbols": {
+        "index": [
+          0
+        ],
+        "assembled": [
+          0
+        ],
+        "first": [
+          0
+        ],
+        "cumulative": [
+          0
+        ],
+        "search60GraphOff": [
+          0
+        ],
+        "search60GraphOn": [
+          0
+        ],
+        "nativeLexical": [
+          0
+        ],
+        "rankedCandidates": [
+          0
+        ]
+      },
+      "edges": {
+        "index": [],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "explored": [],
+        "indexedEdgeInPack": []
+      }
+    },
+    "loss": {
+      "files": [],
+      "symbols": [],
+      "edges": []
+    },
+    "processPeakKiB": 90720
+  },
+  {
+    "task": "exact",
+    "split": "synthetic-stress",
+    "budget": 4000,
+    "view": "contextPack",
+    "search60": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "ms": 4.623083000000008,
+    "cpuMs": 6.84,
+    "bytes": 6238,
+    "estimatedTokens": 1560,
+    "candidate": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "raw": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "rankedFiles": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 1,
+      "recall": 1,
+      "precision": 1,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "rawSelectedSymbols": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 2,
+      "recall": 1,
+      "precision": 0.5,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "rawRankedFiles": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 1,
+      "recall": 1,
+      "precision": 1,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "counts": {
+      "selectedCount": 9,
+      "omittedCount": 0,
+      "discoveredCount": 9,
+      "verifiedCount": 2,
+      "deliveredCount": 9,
+      "deliveredVerifiedCount": 2,
+      "deferredCount": 0
+    },
+    "verifiedRelationships": 0,
+    "remainingDeclared": 0,
+    "continuationBytes": 0,
+    "oversize": 0,
+    "pages": 0,
+    "cumulative": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "expectedRanges": {
+      "first": [],
+      "cumulative": []
+    },
+    "pathProxy": {
+      "first": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      },
+      "cumulative": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "indexedDependencyHits": [],
+    "expectedDependencyCount": 0,
+    "itemStages": {
+      "files": {
+        "index": [
+          0
+        ],
+        "assembled": [
+          0
+        ],
+        "first": [
+          0
+        ],
+        "cumulative": [
+          0
+        ],
+        "search60GraphOff": [
+          0
+        ],
+        "search60GraphOn": [
+          0
+        ],
+        "nativeLexical": [
+          0
+        ],
+        "rankedCandidates": [
+          0
+        ]
+      },
+      "symbols": {
+        "index": [
+          0
+        ],
+        "assembled": [
+          0
+        ],
+        "first": [
+          0
+        ],
+        "cumulative": [
+          0
+        ],
+        "search60GraphOff": [
+          0
+        ],
+        "search60GraphOn": [
+          0
+        ],
+        "nativeLexical": [
+          0
+        ],
+        "rankedCandidates": [
+          0
+        ]
+      },
+      "edges": {
+        "index": [],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "explored": [],
+        "indexedEdgeInPack": []
+      }
+    },
+    "loss": {
+      "files": [],
+      "symbols": [],
+      "edges": []
+    },
+    "processPeakKiB": 91648
+  },
+  {
+    "task": "exact",
+    "split": "synthetic-stress",
+    "budget": 4000,
+    "view": "navigation",
+    "search60": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "ms": 3.227125000000001,
+    "cpuMs": 4.063,
+    "bytes": 4292,
+    "estimatedTokens": 1073,
+    "candidate": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "raw": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "rankedFiles": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 1,
+      "recall": 1,
+      "precision": 1,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "rawSelectedSymbols": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 2,
+      "recall": 1,
+      "precision": 0.5,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "rawRankedFiles": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 1,
+      "recall": 1,
+      "precision": 1,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "counts": {},
+    "verifiedRelationships": 0,
+    "remainingDeclared": 1,
+    "continuationBytes": 426,
+    "oversize": 0,
+    "pages": 1,
+    "cumulative": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 1,
+        "precision": 1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "expectedRanges": {
+      "first": [],
+      "cumulative": []
+    },
+    "pathProxy": {
+      "first": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      },
+      "cumulative": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "indexedDependencyHits": [],
+    "expectedDependencyCount": 0,
+    "itemStages": {
+      "files": {
+        "index": [
+          0
+        ],
+        "assembled": [
+          0
+        ],
+        "first": [
+          0
+        ],
+        "cumulative": [
+          0
+        ],
+        "search60GraphOff": [
+          0
+        ],
+        "search60GraphOn": [
+          0
+        ],
+        "nativeLexical": [
+          0
+        ],
+        "rankedCandidates": [
+          0
+        ]
+      },
+      "symbols": {
+        "index": [
+          0
+        ],
+        "assembled": [
+          0
+        ],
+        "first": [
+          0
+        ],
+        "cumulative": [
+          0
+        ],
+        "search60GraphOff": [
+          0
+        ],
+        "search60GraphOn": [
+          0
+        ],
+        "nativeLexical": [
+          0
+        ],
+        "rankedCandidates": [
+          0
+        ]
+      },
+      "edges": {
+        "index": [],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "explored": [],
+        "indexedEdgeInPack": []
+      }
+    },
+    "loss": {
+      "files": [],
+      "symbols": [],
+      "edges": []
+    },
+    "processPeakKiB": 91872
+  },
+  {
+    "task": "divergent",
+    "split": "synthetic-stress",
+    "budget": 1500,
+    "view": "contextPack",
+    "search60": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "ms": 2.666624999999982,
+    "cpuMs": 3.202,
+    "bytes": 2397,
+    "estimatedTokens": 600,
+    "candidate": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "raw": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "rankedFiles": {
+      "matched": 0,
+      "expected": 1,
+      "retrieved": 0,
+      "recall": 0,
+      "precision": 0,
+      "mrr": 0,
+      "ndcg8": 0
+    },
+    "rawSelectedSymbols": {
+      "matched": 0,
+      "expected": 1,
+      "retrieved": 0,
+      "recall": 0,
+      "precision": 0,
+      "mrr": 0,
+      "ndcg8": 0
+    },
+    "rawRankedFiles": {
+      "matched": 0,
+      "expected": 1,
+      "retrieved": 0,
+      "recall": 0,
+      "precision": 0,
+      "mrr": 0,
+      "ndcg8": 0
+    },
+    "counts": {
+      "selectedCount": 0,
+      "omittedCount": 0,
+      "discoveredCount": 0,
+      "verifiedCount": 0,
+      "deliveredCount": 0,
+      "deliveredVerifiedCount": 0,
+      "deferredCount": 0
+    },
+    "verifiedRelationships": 0,
+    "remainingDeclared": 0,
+    "continuationBytes": 1000,
+    "oversize": 0,
+    "pages": 1,
+    "cumulative": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "expectedRanges": {
+      "first": [],
+      "cumulative": []
+    },
+    "pathProxy": {
+      "first": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      },
+      "cumulative": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "indexedDependencyHits": [],
+    "expectedDependencyCount": 0,
+    "itemStages": {
+      "files": {
+        "index": [
+          0
+        ],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "search60GraphOff": [],
+        "search60GraphOn": [],
+        "nativeLexical": [],
+        "rankedCandidates": []
+      },
+      "symbols": {
+        "index": [
+          0
+        ],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "search60GraphOff": [],
+        "search60GraphOn": [],
+        "nativeLexical": [],
+        "rankedCandidates": []
+      },
+      "edges": {
+        "index": [],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "explored": [],
+        "indexedEdgeInPack": []
+      }
+    },
+    "loss": {
+      "files": [
+        {
+          "i": 0,
+          "stage": "absent_at_candidate_boundary"
+        }
+      ],
+      "symbols": [
+        {
+          "i": 0,
+          "stage": "absent_at_candidate_boundary"
+        }
+      ],
+      "edges": []
+    },
+    "processPeakKiB": 92352
+  },
+  {
+    "task": "divergent",
+    "split": "synthetic-stress",
+    "budget": 1500,
+    "view": "navigation",
+    "search60": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "ms": 1.9981249999999875,
+    "cpuMs": 2.934,
+    "bytes": 2274,
+    "estimatedTokens": 569,
+    "candidate": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "raw": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "rankedFiles": {
+      "matched": 0,
+      "expected": 1,
+      "retrieved": 0,
+      "recall": 0,
+      "precision": 0,
+      "mrr": 0,
+      "ndcg8": 0
+    },
+    "rawSelectedSymbols": {
+      "matched": 0,
+      "expected": 1,
+      "retrieved": 0,
+      "recall": 0,
+      "precision": 0,
+      "mrr": 0,
+      "ndcg8": 0
+    },
+    "rawRankedFiles": {
+      "matched": 0,
+      "expected": 1,
+      "retrieved": 0,
+      "recall": 0,
+      "precision": 0,
+      "mrr": 0,
+      "ndcg8": 0
+    },
+    "counts": {},
+    "verifiedRelationships": 0,
+    "remainingDeclared": null,
+    "continuationBytes": 0,
+    "oversize": 0,
+    "pages": 0,
+    "cumulative": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "expectedRanges": {
+      "first": [],
+      "cumulative": []
+    },
+    "pathProxy": {
+      "first": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      },
+      "cumulative": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "indexedDependencyHits": [],
+    "expectedDependencyCount": 0,
+    "itemStages": {
+      "files": {
+        "index": [
+          0
+        ],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "search60GraphOff": [],
+        "search60GraphOn": [],
+        "nativeLexical": [],
+        "rankedCandidates": []
+      },
+      "symbols": {
+        "index": [
+          0
+        ],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "search60GraphOff": [],
+        "search60GraphOn": [],
+        "nativeLexical": [],
+        "rankedCandidates": []
+      },
+      "edges": {
+        "index": [],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "explored": [],
+        "indexedEdgeInPack": []
+      }
+    },
+    "loss": {
+      "files": [
+        {
+          "i": 0,
+          "stage": "absent_at_candidate_boundary"
+        }
+      ],
+      "symbols": [
+        {
+          "i": 0,
+          "stage": "absent_at_candidate_boundary"
+        }
+      ],
+      "edges": []
+    },
+    "processPeakKiB": 93744
+  },
+  {
+    "task": "divergent",
+    "split": "synthetic-stress",
+    "budget": 2000,
+    "view": "contextPack",
+    "search60": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "ms": 2.290957999999989,
+    "cpuMs": 3.307,
+    "bytes": 2764,
+    "estimatedTokens": 691,
+    "candidate": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "raw": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "rankedFiles": {
+      "matched": 0,
+      "expected": 1,
+      "retrieved": 0,
+      "recall": 0,
+      "precision": 0,
+      "mrr": 0,
+      "ndcg8": 0
+    },
+    "rawSelectedSymbols": {
+      "matched": 0,
+      "expected": 1,
+      "retrieved": 0,
+      "recall": 0,
+      "precision": 0,
+      "mrr": 0,
+      "ndcg8": 0
+    },
+    "rawRankedFiles": {
+      "matched": 0,
+      "expected": 1,
+      "retrieved": 0,
+      "recall": 0,
+      "precision": 0,
+      "mrr": 0,
+      "ndcg8": 0
+    },
+    "counts": {
+      "selectedCount": 0,
+      "omittedCount": 0,
+      "discoveredCount": 0,
+      "verifiedCount": 0,
+      "deliveredCount": 0,
+      "deliveredVerifiedCount": 0,
+      "deferredCount": 0
+    },
+    "verifiedRelationships": 0,
+    "remainingDeclared": 0,
+    "continuationBytes": 0,
+    "oversize": 0,
+    "pages": 0,
+    "cumulative": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "expectedRanges": {
+      "first": [],
+      "cumulative": []
+    },
+    "pathProxy": {
+      "first": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      },
+      "cumulative": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "indexedDependencyHits": [],
+    "expectedDependencyCount": 0,
+    "itemStages": {
+      "files": {
+        "index": [
+          0
+        ],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "search60GraphOff": [],
+        "search60GraphOn": [],
+        "nativeLexical": [],
+        "rankedCandidates": []
+      },
+      "symbols": {
+        "index": [
+          0
+        ],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "search60GraphOff": [],
+        "search60GraphOn": [],
+        "nativeLexical": [],
+        "rankedCandidates": []
+      },
+      "edges": {
+        "index": [],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "explored": [],
+        "indexedEdgeInPack": []
+      }
+    },
+    "loss": {
+      "files": [
+        {
+          "i": 0,
+          "stage": "absent_at_candidate_boundary"
+        }
+      ],
+      "symbols": [
+        {
+          "i": 0,
+          "stage": "absent_at_candidate_boundary"
+        }
+      ],
+      "edges": []
+    },
+    "processPeakKiB": 93936
+  },
+  {
+    "task": "divergent",
+    "split": "synthetic-stress",
+    "budget": 2000,
+    "view": "navigation",
+    "search60": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "ms": 1.6927909999999997,
+    "cpuMs": 2.187,
+    "bytes": 2274,
+    "estimatedTokens": 569,
+    "candidate": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "raw": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "rankedFiles": {
+      "matched": 0,
+      "expected": 1,
+      "retrieved": 0,
+      "recall": 0,
+      "precision": 0,
+      "mrr": 0,
+      "ndcg8": 0
+    },
+    "rawSelectedSymbols": {
+      "matched": 0,
+      "expected": 1,
+      "retrieved": 0,
+      "recall": 0,
+      "precision": 0,
+      "mrr": 0,
+      "ndcg8": 0
+    },
+    "rawRankedFiles": {
+      "matched": 0,
+      "expected": 1,
+      "retrieved": 0,
+      "recall": 0,
+      "precision": 0,
+      "mrr": 0,
+      "ndcg8": 0
+    },
+    "counts": {},
+    "verifiedRelationships": 0,
+    "remainingDeclared": null,
+    "continuationBytes": 0,
+    "oversize": 0,
+    "pages": 0,
+    "cumulative": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "expectedRanges": {
+      "first": [],
+      "cumulative": []
+    },
+    "pathProxy": {
+      "first": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      },
+      "cumulative": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "indexedDependencyHits": [],
+    "expectedDependencyCount": 0,
+    "itemStages": {
+      "files": {
+        "index": [
+          0
+        ],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "search60GraphOff": [],
+        "search60GraphOn": [],
+        "nativeLexical": [],
+        "rankedCandidates": []
+      },
+      "symbols": {
+        "index": [
+          0
+        ],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "search60GraphOff": [],
+        "search60GraphOn": [],
+        "nativeLexical": [],
+        "rankedCandidates": []
+      },
+      "edges": {
+        "index": [],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "explored": [],
+        "indexedEdgeInPack": []
+      }
+    },
+    "loss": {
+      "files": [
+        {
+          "i": 0,
+          "stage": "absent_at_candidate_boundary"
+        }
+      ],
+      "symbols": [
+        {
+          "i": 0,
+          "stage": "absent_at_candidate_boundary"
+        }
+      ],
+      "edges": []
+    },
+    "processPeakKiB": 93936
+  },
+  {
+    "task": "divergent",
+    "split": "synthetic-stress",
+    "budget": 4000,
+    "view": "contextPack",
+    "search60": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "ms": 2.0134999999999934,
+    "cpuMs": 2.54,
+    "bytes": 2733,
+    "estimatedTokens": 684,
+    "candidate": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "raw": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "rankedFiles": {
+      "matched": 0,
+      "expected": 1,
+      "retrieved": 0,
+      "recall": 0,
+      "precision": 0,
+      "mrr": 0,
+      "ndcg8": 0
+    },
+    "rawSelectedSymbols": {
+      "matched": 0,
+      "expected": 1,
+      "retrieved": 0,
+      "recall": 0,
+      "precision": 0,
+      "mrr": 0,
+      "ndcg8": 0
+    },
+    "rawRankedFiles": {
+      "matched": 0,
+      "expected": 1,
+      "retrieved": 0,
+      "recall": 0,
+      "precision": 0,
+      "mrr": 0,
+      "ndcg8": 0
+    },
+    "counts": {
+      "selectedCount": 0,
+      "omittedCount": 0,
+      "discoveredCount": 0,
+      "verifiedCount": 0,
+      "deliveredCount": 0,
+      "deliveredVerifiedCount": 0,
+      "deferredCount": 0
+    },
+    "verifiedRelationships": 0,
+    "remainingDeclared": 0,
+    "continuationBytes": 0,
+    "oversize": 0,
+    "pages": 0,
+    "cumulative": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "expectedRanges": {
+      "first": [],
+      "cumulative": []
+    },
+    "pathProxy": {
+      "first": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      },
+      "cumulative": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "indexedDependencyHits": [],
+    "expectedDependencyCount": 0,
+    "itemStages": {
+      "files": {
+        "index": [
+          0
+        ],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "search60GraphOff": [],
+        "search60GraphOn": [],
+        "nativeLexical": [],
+        "rankedCandidates": []
+      },
+      "symbols": {
+        "index": [
+          0
+        ],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "search60GraphOff": [],
+        "search60GraphOn": [],
+        "nativeLexical": [],
+        "rankedCandidates": []
+      },
+      "edges": {
+        "index": [],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "explored": [],
+        "indexedEdgeInPack": []
+      }
+    },
+    "loss": {
+      "files": [
+        {
+          "i": 0,
+          "stage": "absent_at_candidate_boundary"
+        }
+      ],
+      "symbols": [
+        {
+          "i": 0,
+          "stage": "absent_at_candidate_boundary"
+        }
+      ],
+      "edges": []
+    },
+    "processPeakKiB": 93936
+  },
+  {
+    "task": "divergent",
+    "split": "synthetic-stress",
+    "budget": 4000,
+    "view": "navigation",
+    "search60": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "ms": 1.7233750000000043,
+    "cpuMs": 2.974,
+    "bytes": 2274,
+    "estimatedTokens": 569,
+    "candidate": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "raw": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "rankedFiles": {
+      "matched": 0,
+      "expected": 1,
+      "retrieved": 0,
+      "recall": 0,
+      "precision": 0,
+      "mrr": 0,
+      "ndcg8": 0
+    },
+    "rawSelectedSymbols": {
+      "matched": 0,
+      "expected": 1,
+      "retrieved": 0,
+      "recall": 0,
+      "precision": 0,
+      "mrr": 0,
+      "ndcg8": 0
+    },
+    "rawRankedFiles": {
+      "matched": 0,
+      "expected": 1,
+      "retrieved": 0,
+      "recall": 0,
+      "precision": 0,
+      "mrr": 0,
+      "ndcg8": 0
+    },
+    "counts": {},
+    "verifiedRelationships": 0,
+    "remainingDeclared": null,
+    "continuationBytes": 0,
+    "oversize": 0,
+    "pages": 0,
+    "cumulative": {
+      "files": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 0,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "expectedRanges": {
+      "first": [],
+      "cumulative": []
+    },
+    "pathProxy": {
+      "first": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      },
+      "cumulative": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "indexedDependencyHits": [],
+    "expectedDependencyCount": 0,
+    "itemStages": {
+      "files": {
+        "index": [
+          0
+        ],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "search60GraphOff": [],
+        "search60GraphOn": [],
+        "nativeLexical": [],
+        "rankedCandidates": []
+      },
+      "symbols": {
+        "index": [
+          0
+        ],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "search60GraphOff": [],
+        "search60GraphOn": [],
+        "nativeLexical": [],
+        "rankedCandidates": []
+      },
+      "edges": {
+        "index": [],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "explored": [],
+        "indexedEdgeInPack": []
+      }
+    },
+    "loss": {
+      "files": [
+        {
+          "i": 0,
+          "stage": "absent_at_candidate_boundary"
+        }
+      ],
+      "symbols": [
+        {
+          "i": 0,
+          "stage": "absent_at_candidate_boundary"
+        }
+      ],
+      "edges": []
+    },
+    "processPeakKiB": 93968
+  },
+  {
+    "task": "ambiguous",
+    "split": "synthetic-stress",
+    "budget": 1500,
+    "view": "contextPack",
+    "search60": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 58,
+        "recall": 1,
+        "precision": 0.017241379310344827,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 58,
+        "recall": 1,
+        "precision": 0.017241379310344827,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "ms": 26.19604099999998,
+    "cpuMs": 31.167,
+    "bytes": 5938,
+    "estimatedTokens": 1485,
+    "candidate": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 78,
+        "recall": 1,
+        "precision": 0.01282051282051282,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "raw": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 23,
+        "recall": 1,
+        "precision": 0.043478260869565216,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 10,
+        "recall": 1,
+        "precision": 0.1,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "rankedFiles": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 8,
+      "recall": 1,
+      "precision": 0.125,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "rawSelectedSymbols": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 2,
+      "recall": 1,
+      "precision": 0.5,
+      "mrr": 0.5,
+      "ndcg8": 0.6309297535714575
+    },
+    "rawRankedFiles": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 8,
+      "recall": 1,
+      "precision": 0.125,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "counts": {
+      "selectedCount": 6,
+      "omittedCount": 61,
+      "discoveredCount": 130,
+      "verifiedCount": 16,
+      "deliveredCount": 6,
+      "deliveredVerifiedCount": 3,
+      "deferredCount": 61,
+      "upstreamOmittedCount": 63
+    },
+    "verifiedRelationships": 0,
+    "remainingDeclared": 61,
+    "continuationBytes": 40913,
+    "oversize": 0,
+    "pages": 8,
+    "cumulative": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 23,
+        "recall": 1,
+        "precision": 0.043478260869565216,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "expectedRanges": {
+      "first": [],
+      "cumulative": []
+    },
+    "pathProxy": {
+      "first": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      },
+      "cumulative": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "indexedDependencyHits": [],
+    "expectedDependencyCount": 0,
+    "itemStages": {
+      "files": {
+        "index": [
+          0
+        ],
+        "assembled": [
+          0
+        ],
+        "first": [
+          0
+        ],
+        "cumulative": [
+          0
+        ],
+        "search60GraphOff": [
+          0
+        ],
+        "search60GraphOn": [
+          0
+        ],
+        "nativeLexical": [
+          0
+        ],
+        "rankedCandidates": [
+          0
+        ]
+      },
+      "symbols": {
+        "index": [
+          0
+        ],
+        "assembled": [
+          0
+        ],
+        "first": [],
+        "cumulative": [
+          0
+        ],
+        "search60GraphOff": [
+          0
+        ],
+        "search60GraphOn": [
+          0
+        ],
+        "nativeLexical": [
+          0
+        ],
+        "rankedCandidates": [
+          0
+        ]
+      },
+      "edges": {
+        "index": [],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "explored": [],
+        "indexedEdgeInPack": []
+      }
+    },
+    "loss": {
+      "files": [],
+      "symbols": [
+        {
+          "i": 0,
+          "stage": "response_budget_or_projection"
+        }
+      ],
+      "edges": []
+    },
+    "processPeakKiB": 104528
+  },
+  {
+    "task": "ambiguous",
+    "split": "synthetic-stress",
+    "budget": 1500,
+    "view": "navigation",
+    "search60": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 58,
+        "recall": 1,
+        "precision": 0.017241379310344827,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 58,
+        "recall": 1,
+        "precision": 0.017241379310344827,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "ms": 11.561624999999992,
+    "cpuMs": 15.848,
+    "bytes": 4948,
+    "estimatedTokens": 1237,
+    "candidate": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 78,
+        "recall": 1,
+        "precision": 0.01282051282051282,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "raw": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 13,
+        "recall": 1,
+        "precision": 0.07692307692307693,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 13,
+        "recall": 1,
+        "precision": 0.07692307692307693,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "rankedFiles": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 8,
+      "recall": 1,
+      "precision": 0.125,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "rawSelectedSymbols": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 2,
+      "recall": 1,
+      "precision": 0.5,
+      "mrr": 0.5,
+      "ndcg8": 0.6309297535714575
+    },
+    "rawRankedFiles": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 8,
+      "recall": 1,
+      "precision": 0.125,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "counts": {},
+    "verifiedRelationships": 0,
+    "remainingDeclared": 78,
+    "continuationBytes": 13845,
+    "oversize": 0,
+    "pages": 3,
+    "cumulative": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 13,
+        "recall": 1,
+        "precision": 0.07692307692307693,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "expectedRanges": {
+      "first": [],
+      "cumulative": []
+    },
+    "pathProxy": {
+      "first": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      },
+      "cumulative": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "indexedDependencyHits": [],
+    "expectedDependencyCount": 0,
+    "itemStages": {
+      "files": {
+        "index": [
+          0
+        ],
+        "assembled": [
+          0
+        ],
+        "first": [
+          0
+        ],
+        "cumulative": [
+          0
+        ],
+        "search60GraphOff": [
+          0
+        ],
+        "search60GraphOn": [
+          0
+        ],
+        "nativeLexical": [
+          0
+        ],
+        "rankedCandidates": [
+          0
+        ]
+      },
+      "symbols": {
+        "index": [
+          0
+        ],
+        "assembled": [
+          0
+        ],
+        "first": [
+          0
+        ],
+        "cumulative": [
+          0
+        ],
+        "search60GraphOff": [
+          0
+        ],
+        "search60GraphOn": [
+          0
+        ],
+        "nativeLexical": [
+          0
+        ],
+        "rankedCandidates": [
+          0
+        ]
+      },
+      "edges": {
+        "index": [],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "explored": [],
+        "indexedEdgeInPack": []
+      }
+    },
+    "loss": {
+      "files": [],
+      "symbols": [],
+      "edges": []
+    },
+    "processPeakKiB": 106000
+  },
+  {
+    "task": "ambiguous",
+    "split": "synthetic-stress",
+    "budget": 2000,
+    "view": "contextPack",
+    "search60": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 58,
+        "recall": 1,
+        "precision": 0.017241379310344827,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 58,
+        "recall": 1,
+        "precision": 0.017241379310344827,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "ms": 26.548000000000002,
+    "cpuMs": 30.779,
+    "bytes": 7591,
+    "estimatedTokens": 1898,
+    "candidate": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 78,
+        "recall": 1,
+        "precision": 0.01282051282051282,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "raw": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 23,
+        "recall": 1,
+        "precision": 0.043478260869565216,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 14,
+        "recall": 1,
+        "precision": 0.07142857142857142,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 0,
+        "expected": 1,
+        "retrieved": 1,
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "rankedFiles": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 8,
+      "recall": 1,
+      "precision": 0.125,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "rawSelectedSymbols": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 2,
+      "recall": 1,
+      "precision": 0.5,
+      "mrr": 0.5,
+      "ndcg8": 0.6309297535714575
+    },
+    "rawRankedFiles": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 8,
+      "recall": 1,
+      "precision": 0.125,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "counts": {
+      "selectedCount": 10,
+      "omittedCount": 57,
+      "discoveredCount": 130,
+      "verifiedCount": 16,
+      "deliveredCount": 10,
+      "deliveredVerifiedCount": 7,
+      "deferredCount": 57,
+      "upstreamOmittedCount": 63
+    },
+    "verifiedRelationships": 0,
+    "remainingDeclared": 57,
+    "continuationBytes": 38187,
+    "oversize": 0,
+    "pages": 5,
+    "cumulative": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 23,
+        "recall": 1,
+        "precision": 0.043478260869565216,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "expectedRanges": {
+      "first": [],
+      "cumulative": []
+    },
+    "pathProxy": {
+      "first": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      },
+      "cumulative": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "indexedDependencyHits": [],
+    "expectedDependencyCount": 0,
+    "itemStages": {
+      "files": {
+        "index": [
+          0
+        ],
+        "assembled": [
+          0
+        ],
+        "first": [
+          0
+        ],
+        "cumulative": [
+          0
+        ],
+        "search60GraphOff": [
+          0
+        ],
+        "search60GraphOn": [
+          0
+        ],
+        "nativeLexical": [
+          0
+        ],
+        "rankedCandidates": [
+          0
+        ]
+      },
+      "symbols": {
+        "index": [
+          0
+        ],
+        "assembled": [
+          0
+        ],
+        "first": [],
+        "cumulative": [
+          0
+        ],
+        "search60GraphOff": [
+          0
+        ],
+        "search60GraphOn": [
+          0
+        ],
+        "nativeLexical": [
+          0
+        ],
+        "rankedCandidates": [
+          0
+        ]
+      },
+      "edges": {
+        "index": [],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "explored": [],
+        "indexedEdgeInPack": []
+      }
+    },
+    "loss": {
+      "files": [],
+      "symbols": [
+        {
+          "i": 0,
+          "stage": "response_budget_or_projection"
+        }
+      ],
+      "edges": []
+    },
+    "processPeakKiB": 108640
+  },
+  {
+    "task": "ambiguous",
+    "split": "synthetic-stress",
+    "budget": 2000,
+    "view": "navigation",
+    "search60": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 58,
+        "recall": 1,
+        "precision": 0.017241379310344827,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 58,
+        "recall": 1,
+        "precision": 0.017241379310344827,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "ms": 9.954374999999999,
+    "cpuMs": 10.541,
+    "bytes": 7155,
+    "estimatedTokens": 1789,
+    "candidate": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 78,
+        "recall": 1,
+        "precision": 0.01282051282051282,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "raw": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 13,
+        "recall": 1,
+        "precision": 0.07692307692307693,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 13,
+        "recall": 1,
+        "precision": 0.07692307692307693,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "rankedFiles": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 8,
+      "recall": 1,
+      "precision": 0.125,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "rawSelectedSymbols": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 2,
+      "recall": 1,
+      "precision": 0.5,
+      "mrr": 0.5,
+      "ndcg8": 0.6309297535714575
+    },
+    "rawRankedFiles": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 8,
+      "recall": 1,
+      "precision": 0.125,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "counts": {},
+    "verifiedRelationships": 0,
+    "remainingDeclared": 77,
+    "continuationBytes": 11257,
+    "oversize": 0,
+    "pages": 2,
+    "cumulative": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 13,
+        "recall": 1,
+        "precision": 0.07692307692307693,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "expectedRanges": {
+      "first": [],
+      "cumulative": []
+    },
+    "pathProxy": {
+      "first": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      },
+      "cumulative": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "indexedDependencyHits": [],
+    "expectedDependencyCount": 0,
+    "itemStages": {
+      "files": {
+        "index": [
+          0
+        ],
+        "assembled": [
+          0
+        ],
+        "first": [
+          0
+        ],
+        "cumulative": [
+          0
+        ],
+        "search60GraphOff": [
+          0
+        ],
+        "search60GraphOn": [
+          0
+        ],
+        "nativeLexical": [
+          0
+        ],
+        "rankedCandidates": [
+          0
+        ]
+      },
+      "symbols": {
+        "index": [
+          0
+        ],
+        "assembled": [
+          0
+        ],
+        "first": [
+          0
+        ],
+        "cumulative": [
+          0
+        ],
+        "search60GraphOff": [
+          0
+        ],
+        "search60GraphOn": [
+          0
+        ],
+        "nativeLexical": [
+          0
+        ],
+        "rankedCandidates": [
+          0
+        ]
+      },
+      "edges": {
+        "index": [],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "explored": [],
+        "indexedEdgeInPack": []
+      }
+    },
+    "loss": {
+      "files": [],
+      "symbols": [],
+      "edges": []
+    },
+    "processPeakKiB": 108832
+  },
+  {
+    "task": "ambiguous",
+    "split": "synthetic-stress",
+    "budget": 4000,
+    "view": "contextPack",
+    "search60": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 58,
+        "recall": 1,
+        "precision": 0.017241379310344827,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 58,
+        "recall": 1,
+        "precision": 0.017241379310344827,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "ms": 31.046249999999986,
+    "cpuMs": 37.539,
+    "bytes": 15788,
+    "estimatedTokens": 3947,
+    "candidate": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 78,
+        "recall": 1,
+        "precision": 0.01282051282051282,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "raw": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 23,
+        "recall": 1,
+        "precision": 0.043478260869565216,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 23,
+        "recall": 1,
+        "precision": 0.043478260869565216,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "rankedFiles": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 8,
+      "recall": 1,
+      "precision": 0.125,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "rawSelectedSymbols": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 2,
+      "recall": 1,
+      "precision": 0.5,
+      "mrr": 0.5,
+      "ndcg8": 0.6309297535714575
+    },
+    "rawRankedFiles": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 8,
+      "recall": 1,
+      "precision": 0.125,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "counts": {
+      "selectedCount": 28,
+      "omittedCount": 39,
+      "discoveredCount": 130,
+      "verifiedCount": 16,
+      "deliveredCount": 28,
+      "deliveredVerifiedCount": 16,
+      "deferredCount": 39,
+      "upstreamOmittedCount": 63
+    },
+    "verifiedRelationships": 0,
+    "remainingDeclared": 39,
+    "continuationBytes": 28313,
+    "oversize": 0,
+    "pages": 2,
+    "cumulative": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 23,
+        "recall": 1,
+        "precision": 0.043478260869565216,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "expectedRanges": {
+      "first": [],
+      "cumulative": []
+    },
+    "pathProxy": {
+      "first": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      },
+      "cumulative": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "indexedDependencyHits": [],
+    "expectedDependencyCount": 0,
+    "itemStages": {
+      "files": {
+        "index": [
+          0
+        ],
+        "assembled": [
+          0
+        ],
+        "first": [
+          0
+        ],
+        "cumulative": [
+          0
+        ],
+        "search60GraphOff": [
+          0
+        ],
+        "search60GraphOn": [
+          0
+        ],
+        "nativeLexical": [
+          0
+        ],
+        "rankedCandidates": [
+          0
+        ]
+      },
+      "symbols": {
+        "index": [
+          0
+        ],
+        "assembled": [
+          0
+        ],
+        "first": [
+          0
+        ],
+        "cumulative": [
+          0
+        ],
+        "search60GraphOff": [
+          0
+        ],
+        "search60GraphOn": [
+          0
+        ],
+        "nativeLexical": [
+          0
+        ],
+        "rankedCandidates": [
+          0
+        ]
+      },
+      "edges": {
+        "index": [],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "explored": [],
+        "indexedEdgeInPack": []
+      }
+    },
+    "loss": {
+      "files": [],
+      "symbols": [],
+      "edges": []
+    },
+    "processPeakKiB": 109776
+  },
+  {
+    "task": "ambiguous",
+    "split": "synthetic-stress",
+    "budget": 4000,
+    "view": "navigation",
+    "search60": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 58,
+        "recall": 1,
+        "precision": 0.017241379310344827,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 58,
+        "recall": 1,
+        "precision": 0.017241379310344827,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "ms": 9.670458999999994,
+    "cpuMs": 10.135,
+    "bytes": 11207,
+    "estimatedTokens": 2802,
+    "candidate": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 78,
+        "recall": 1,
+        "precision": 0.01282051282051282,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "raw": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 13,
+        "recall": 1,
+        "precision": 0.07692307692307693,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 13,
+        "recall": 1,
+        "precision": 0.07692307692307693,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "rankedFiles": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 8,
+      "recall": 1,
+      "precision": 0.125,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "rawSelectedSymbols": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 2,
+      "recall": 1,
+      "precision": 0.5,
+      "mrr": 0.5,
+      "ndcg8": 0.6309297535714575
+    },
+    "rawRankedFiles": {
+      "matched": 1,
+      "expected": 1,
+      "retrieved": 8,
+      "recall": 1,
+      "precision": 0.125,
+      "mrr": 1,
+      "ndcg8": 1
+    },
+    "counts": {},
+    "verifiedRelationships": 0,
+    "remainingDeclared": 77,
+    "continuationBytes": 10934,
+    "oversize": 0,
+    "pages": 1,
+    "cumulative": {
+      "files": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 13,
+        "recall": 1,
+        "precision": 0.07692307692307693,
+        "mrr": 1,
+        "ndcg8": 1
+      },
+      "symbols": {
+        "matched": 1,
+        "expected": 1,
+        "retrieved": 2,
+        "recall": 1,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.6309297535714575
+      },
+      "verifiedEdges": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "expectedRanges": {
+      "first": [],
+      "cumulative": []
+    },
+    "pathProxy": {
+      "first": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      },
+      "cumulative": {
+        "matched": 0,
+        "expected": 0,
+        "retrieved": 0,
+        "recall": null,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": null
+      }
+    },
+    "indexedDependencyHits": [],
+    "expectedDependencyCount": 0,
+    "itemStages": {
+      "files": {
+        "index": [
+          0
+        ],
+        "assembled": [
+          0
+        ],
+        "first": [
+          0
+        ],
+        "cumulative": [
+          0
+        ],
+        "search60GraphOff": [
+          0
+        ],
+        "search60GraphOn": [
+          0
+        ],
+        "nativeLexical": [
+          0
+        ],
+        "rankedCandidates": [
+          0
+        ]
+      },
+      "symbols": {
+        "index": [
+          0
+        ],
+        "assembled": [
+          0
+        ],
+        "first": [
+          0
+        ],
+        "cumulative": [
+          0
+        ],
+        "search60GraphOff": [
+          0
+        ],
+        "search60GraphOn": [
+          0
+        ],
+        "nativeLexical": [
+          0
+        ],
+        "rankedCandidates": [
+          0
+        ]
+      },
+      "edges": {
+        "index": [],
+        "assembled": [],
+        "first": [],
+        "cumulative": [],
+        "explored": [],
+        "indexedEdgeInPack": []
+      }
+    },
+    "loss": {
+      "files": [],
+      "symbols": [],
+      "edges": []
+    },
+    "processPeakKiB": 109888
+  }
+]

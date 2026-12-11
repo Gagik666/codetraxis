@@ -1,0 +1,34 @@
+{
+  "runId": "replace-from-schedule",
+  "taskId": "replace-from-schedule",
+  "repetition": 1,
+  "arm": "A",
+  "repositoryRevision": "ff42d955d97df7ce20b22290d857fd47f279124d",
+  "snapshotSha256": "replace-with-64-character-tree-digest",
+  "provider": "replace",
+  "modelId": "replace",
+  "status": "completed",
+  "wallTimeMs": null,
+  "toolCalls": [],
+  "providerUsage": {
+    "source": "unavailable",
+    "inputTokens": null,
+    "outputTokens": null,
+    "cachedInputTokens": null,
+    "reasoningTokens": null,
+    "totalTokens": null
+  },
+  "heuristicContextTokens": null,
+  "answer": {
+    "text": "",
+    "citedFiles": [],
+    "citedSymbols": [],
+    "citedEdges": [],
+    "citedLineRanges": {}
+  },
+  "scores": {
+    "correctness": 0,
+    "evidenceCompleteness": 0,
+    "criticalErrors": []
+  }
+}

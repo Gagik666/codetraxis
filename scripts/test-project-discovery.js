@@ -44,8 +44,10 @@ async function runTests() {
   const projLarge = path.join(tempRoot, "proj_large");
   const projIsoB = path.join(tempRoot, "proj_iso_b");
   const projLive = path.join(tempRoot, "proj_live_lifecycle");
+  const projRestart = path.join(tempRoot, "proj_restart_reconcile");
+  const projPartial = path.join(tempRoot, "proj_partial_scan");
 
-  for (const d of [dataDir, projEmpty, projReal, projOutside, projLarge, projIsoB, projLive]) {
+  for (const d of [dataDir, projEmpty, projReal, projOutside, projLarge, projIsoB, projLive, projRestart, projPartial]) {
     fs.mkdirSync(d, { recursive: true });
   }
 
@@ -381,6 +383,148 @@ async function runTests() {
       await lifecycle.shutdown();
     }
     console.log("PASSED");
+
+    // ── 7. Offline restart reconciliation and unchanged reuse ─────────────────
+    process.stdout.write("• Testing: Offline same-metadata modify/add/delete reconciliation and no-change reuse... ");
+    {
+      writeProjectFile(projRestart, "src/modified.ts", "export const alpha = 1;\n");
+      writeProjectFile(projRestart, "src/deleted.ts", "export const removed = true;\n");
+
+      const first = new ProjectLifecycleController({ dataDir });
+      const firstHandle = await first.openProject(projRestart, undefined, { dataDir });
+      await firstHandle.startupPromise;
+      await first.pipelineManager.waitForProjectIdle(firstHandle.canonicalRoot);
+      const beforeModified = await core.getFileByPath(
+        firstHandle.canonicalRoot,
+        "src/modified.ts"
+      );
+      assert.ok(beforeModified?.contentHash, "Initial discovery must persist a content hash");
+      assert.equal(
+        (await core.findSymbolsByName(firstHandle.canonicalRoot, { name: "alpha", exact: true }))
+          .length,
+        1
+      );
+      await firstHandle.close();
+      await first.shutdown();
+
+      const modifiedPath = path.join(projRestart, "src/modified.ts");
+      const originalStat = fs.statSync(modifiedPath);
+      writeProjectFile(projRestart, "src/modified.ts", "export const bravo = 2;\n");
+      fs.utimesSync(modifiedPath, originalStat.atime, originalStat.mtime);
+      const restoredStat = fs.statSync(modifiedPath);
+      assert.equal(restoredStat.size, originalStat.size, "Fixture must preserve file size");
+      assert.equal(
+        Math.round(restoredStat.mtimeMs),
+        Math.round(originalStat.mtimeMs),
+        "Fixture must restore file mtime"
+      );
+      writeProjectFile(projRestart, "src/added.ts", "export const added = true;\n");
+      fs.unlinkSync(path.join(projRestart, "src/deleted.ts"));
+
+      const second = new ProjectLifecycleController({ dataDir });
+      const secondHandle = await second.openProject(projRestart, undefined, { dataDir });
+      await secondHandle.startupPromise;
+      await second.pipelineManager.waitForProjectIdle(secondHandle.canonicalRoot);
+
+      const modified = await core.getFileByPath(secondHandle.canonicalRoot, "src/modified.ts");
+      const added = await core.getFileByPath(secondHandle.canonicalRoot, "src/added.ts");
+      const deleted = await core.getFileByPath(secondHandle.canonicalRoot, "src/deleted.ts");
+      assert.ok(modified);
+      assert.notEqual(
+        modified.contentHash,
+        beforeModified.contentHash,
+        "Same-size/same-mtime offline edit must update the persisted content hash"
+      );
+      assert.ok(added);
+      assert.equal(deleted, null);
+      assert.equal(
+        (await core.findSymbolsByName(secondHandle.canonicalRoot, { name: "alpha", exact: true }))
+          .length,
+        0,
+        "Stale symbols from offline content must be removed"
+      );
+      assert.equal(
+        (await core.findSymbolsByName(secondHandle.canonicalRoot, { name: "bravo", exact: true }))
+          .length,
+        1,
+        "Current symbols from offline content must be indexed"
+      );
+      const reconciledState = await core.getStageState(
+        secondHandle.canonicalRoot,
+        PROJECT_DISCOVERY_STAGE_ID
+      );
+      await secondHandle.close();
+      await second.shutdown();
+
+      const third = new ProjectLifecycleController({ dataDir });
+      const thirdHandle = await third.openProject(projRestart, undefined, { dataDir });
+      await thirdHandle.startupPromise;
+      await third.pipelineManager.waitForProjectIdle(thirdHandle.canonicalRoot);
+      const reusedState = await core.getStageState(
+        thirdHandle.canonicalRoot,
+        PROJECT_DISCOVERY_STAGE_ID
+      );
+      assert.equal(reusedState.completedAtMs, reconciledState.completedAtMs);
+      await thirdHandle.close();
+      await third.shutdown();
+    }
+    console.log("PASSED");
+
+    if (process.platform !== "win32") {
+      process.stdout.write("• Testing: Partial scan preserves evidence and recovers after access restoration... ");
+      writeProjectFile(projPartial, "visible.ts", "export const visible = true;\n");
+      writeProjectFile(projPartial, "private/hidden.ts", "export const hidden = true;\n");
+
+      const initial = new ProjectLifecycleController({ dataDir });
+      const initialHandle = await initial.openProject(projPartial, undefined, { dataDir });
+      await initialHandle.startupPromise;
+      await initial.pipelineManager.waitForProjectIdle(initialHandle.canonicalRoot);
+      await initialHandle.close();
+      await initial.shutdown();
+
+      const privateDir = path.join(projPartial, "private");
+      fs.chmodSync(privateDir, 0o000);
+      const partial = new ProjectLifecycleController({ dataDir });
+      try {
+        const partialHandle = await partial.openProject(projPartial, undefined, { dataDir });
+        await partialHandle.startupPromise;
+        await partial.pipelineManager.waitForProjectIdle(partialHandle.canonicalRoot);
+        assert.ok(
+          await core.getFileByPath(partialHandle.canonicalRoot, "private/hidden.ts"),
+          "Incomplete scan must preserve previously indexed evidence"
+        );
+        assert.equal(
+          partial.pipelineManager.getStageStatus(
+            partialHandle.canonicalRoot,
+            PROJECT_DISCOVERY_STAGE_ID
+          ).status,
+          "stale"
+        );
+
+        fs.chmodSync(privateDir, 0o700);
+        const resync = await partialHandle.watcherHandle.getEngine().performFullResync(
+          "permission restored"
+        );
+        await partial.pipelineManager.invalidateFromChange(
+          partialHandle.canonicalRoot,
+          [{ kind: "rescan", path: "", isDir: false, revision: resync.revision }],
+          { revision: resync.revision, autoSchedule: true }
+        );
+        await partial.pipelineManager.waitForProjectIdle(partialHandle.canonicalRoot);
+        assert.equal(
+          partial.pipelineManager.getStageStatus(
+            partialHandle.canonicalRoot,
+            PROJECT_DISCOVERY_STAGE_ID
+          ).status,
+          "completed"
+        );
+        await partialHandle.close();
+      } finally {
+        fs.chmodSync(privateDir, 0o700);
+        await partial.shutdown();
+      }
+      console.log("PASSED");
+    }
 
     console.log("\nALL PHASE 5.3 PROJECT DISCOVERY TESTS PASSED!");
   } finally {

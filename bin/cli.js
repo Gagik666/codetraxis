@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 const { spawn, execSync } = require('child_process');
+const http = require('http');
 const path = require('path');
 const fs   = require('fs');
 
@@ -73,31 +74,6 @@ const spinner = {
 // ── Args ──────────────────────────────────────────────────────────────────────
 const args      = process.argv.slice(2);
 
-const UNIFIED_CLI_COMMANDS = new Set([
-  'status',
-  'project',
-  'indexing',
-  'context',
-  'knowledge',
-  'symbols',
-  'graph',
-  'runtime',
-  'file',
-]);
-
-if (UNIFIED_CLI_COMMANDS.has(args[0])) {
-  const { pathToFileURL } = require('node:url');
-  const cliEntry = path.join(__dirname, '../codetraxisAgent/ai/cli/codetraxis.mjs');
-  import(pathToFileURL(cliEntry).href)
-    .then(({ executeUnifiedCli }) => executeUnifiedCli(args, { skillRoot: null }))
-    .then(({ exitCode }) => process.exit(exitCode))
-    .catch((err) => {
-      process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
-      process.exit(1);
-    });
-  return;
-}
-
 if (args[0] === 'skill') {
   const skillCliDist = path.join(__dirname, '../server/dist/skills/skillCli.js');
   if (!fs.existsSync(skillCliDist)) {
@@ -135,7 +111,6 @@ if (showHelp) {
     `    codetraxis .               start for the current directory`,
     `    codetraxis --dev           start in development mode`,
     `    codetraxis skill <cmd>     generate, install, update, status, uninstall Skills`,
-    `    codetraxis <ai-cmd>        AI CLI (status, project, indexing, context, knowledge, symbols, graph, runtime)`,
     `    codetraxis --help          show this help`,
     '',
     `  ${c.bold}Env vars${c.reset}`,
@@ -234,6 +209,31 @@ async function getFreePort(preferred) {
   return free;
 }
 
+// ── HTTP readiness probe ──────────────────────────────────────────────────────
+function probeHttpOnce(url, timeoutMs = 1500) {
+  return new Promise((resolve) => {
+    const req = http.get(url, { timeout: timeoutMs }, (res) => {
+      res.resume();
+      resolve(res.statusCode !== undefined && res.statusCode >= 200 && res.statusCode < 500);
+    });
+    req.on('error', () => resolve(false));
+    req.on('timeout', () => {
+      req.destroy();
+      resolve(false);
+    });
+  });
+}
+
+async function waitForHttpReady(url, { isCancelled, timeoutMs = 30000, pollIntervalMs = 40 } = {}) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (isCancelled?.()) return false;
+    if (await probeHttpOnce(url)) return true;
+    await new Promise((r) => setTimeout(r, pollIntervalMs));
+  }
+  return false;
+}
+
 // ── Production ────────────────────────────────────────────────────────────────
 async function startProd() {
   const distEntry = path.join(__dirname, '../server/dist/index.js');
@@ -324,23 +324,34 @@ async function startProd() {
     }
   });
 
+  let browserCancelled = false;
+  let browserOpened = false;
+  const openWhenReady = async () => {
+    const ready = await waitForHttpReady(`http://127.0.0.1:${port}/api/project-id`, {
+      isCancelled: () => browserCancelled,
+    });
+    if (!ready || browserCancelled || browserOpened) return;
+    browserOpened = true;
+    const { default: open } = await import('open');
+    open(`http://localhost:${port}`);
+  };
+  void openWhenReady();
+
   server.on('error', (err) => {
+    browserCancelled = true;
     stopSpinner();
     process.stderr.write(`\n  ${c.red}✗${c.reset}  ${err.message}\n\n`);
     process.exit(1);
   });
 
   server.on('exit', (code) => {
+    browserCancelled = true;
     stopSpinner();
     if (code !== 0) process.exit(code ?? 1);
   });
 
-  setTimeout(async () => {
-    const { default: open } = await import('open');
-    open(`http://localhost:${port}`);
-  }, 1200);
-
   process.on('SIGINT', () => {
+    browserCancelled = true;
     stopSpinner();
     process.stdout.write(`\n  ${c.dim}${box.dot} Shutting down gracefully...${c.reset}\n\n`);
     server.kill();
@@ -396,12 +407,18 @@ async function startDev() {
   server.on('error', (err) => { process.stderr.write(`\n  ${c.red}✗  server: ${err.message}${c.reset}\n`); process.exit(1); });
   client.on('error', (err) => { process.stderr.write(`\n  ${c.red}✗  client: ${err.message}${c.reset}\n`); process.exit(1); });
 
-  setTimeout(async () => {
+  let devBrowserCancelled = false;
+  void waitForHttpReady('http://127.0.0.1:5173/', {
+    isCancelled: () => devBrowserCancelled,
+    pollIntervalMs: 100,
+  }).then(async (ready) => {
+    if (!ready || devBrowserCancelled) return;
     const { default: open } = await import('open');
     open('http://localhost:5173');
-  }, 3500);
+  });
 
   process.on('SIGINT', () => {
+    devBrowserCancelled = true;
     process.stdout.write(`\n  ${c.dim}${box.dot} Shutting down gracefully...${c.reset}\n\n`);
     server.kill(); client.kill();
     process.exit(0);

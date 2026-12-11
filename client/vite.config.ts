@@ -12,8 +12,8 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          // Babel standalone — тяжёлый (~1.5MB), нужен только для component preview
-          if (id.includes('@babel/standalone') || id.includes('@babel')) {
+          // Babel standalone — тяжёлый (~3MB), нужен только для component preview (lazy-loaded)
+          if (id.includes('@babel/standalone')) {
             return 'babel-vendor';
           }
           if (id.includes('monaco-editor') || id.includes('@monaco-editor')) {

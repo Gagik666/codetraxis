@@ -1,0 +1,81 @@
+Sending a text message in an existing client conversation (Instagram, WhatsApp, or Telegram) is handled by the `ChatMessages` screen using optimistic Redux updates and `smartAxios`.
+
+---
+
+### 1. Conversation Context & Initial State
+* From the conversation list in [ChatScreen.tsx](file:///Users/garik/Documents/MyFiles/Halper/updatedSdk/src/screens/bottomTabScreens/chatScreen/ChatScreen.tsx#L79-L168), tapping a conversation dispatches the platform-specific fetch thunk (`getMessagingMessagesThunk`, `getMessagingMessagesWhatsappThunk`, or `getMessagingMessagesTelegramThunk`) and navigates to `"chatMessages"` with `platform`, `image`, `name`, `id`, and `client_id` in `route.params`.
+* In [ChatMessages.tsx](file:///Users/garik/Documents/MyFiles/Halper/updatedSdk/src/screens/chat/chatMessages/ChatMessages.tsx#L48-L70), the screen reads `messagingMessages` from Redux via `useAppSelector(selectMessagingMessages)` (line 55), extracts `platform` (line 58) and `id` (line 60) from `route.params`, and initializes local state:
+  * `isMessage` (`true` by default, line 65)
+  * `message` (`""`, line 69)
+  * `errorMessage` (`""`, line 70)
+
+---
+
+### 2. User Interaction (`SmartChatSend` → `ChatMessages`)
+1. **Rendering the input bar**: `ChatMessages` renders `<SmartChatSend>` at [ChatMessages.tsx](file:///Users/garik/Documents/MyFiles/Halper/updatedSdk/src/screens/chat/chatMessages/ChatMessages.tsx#L386-L398), passing `value={message}`, `onChangeText={onChangeText}`, `onSend={onSendTextMessage}`, and `isMessage={isMessage}`.
+2. **Typing / Emoji input**:
+   * Inside [SmartChatSend.tsx](file:///Users/garik/Documents/MyFiles/Halper/updatedSdk/src/components/chat/smartChatSend/SmartChatSend.tsx#L297-L347), when `isMessage` is `true` and no recorded `audio` is staged, a `<TextInput>` (lines 321–344) invokes `handleChangeText` (lines 279–283) on text change, forwarding to `onChangeText` in [ChatMessages.tsx](file:///Users/garik/Documents/MyFiles/Halper/updatedSdk/src/screens/chat/chatMessages/ChatMessages.tsx#L232-L235).
+   * `onChangeText` updates `setMessage(text)` and clears any previous error via `setErrorMessage("")`.
+   * Selecting an emoji from `MemoizedEmojiPicker` triggers `handleEmojiSelect` ([SmartChatSend.tsx](file:///Users/garik/Documents/MyFiles/Halper/updatedSdk/src/components/chat/smartChatSend/SmartChatSend.tsx#L270-L277)), which calls `onChangeText((value || "") + emoji)`.
+3. **Tapping Send**:
+   * When `value` is truthy, `SmartChatSend` renders a send `<TouchableOpacity>` with `<SendIcon />` ([SmartChatSend.tsx](file:///Users/garik/Documents/MyFiles/Halper/updatedSdk/src/components/chat/smartChatSend/SmartChatSend.tsx#L363-L370)). Pressing it calls `onSend` (`onSendTextMessage`).
+
+---
+
+### 3. Optimistic State Update & Validation
+In `onSendTextMessage` ([ChatMessages.tsx](file:///Users/garik/Documents/MyFiles/Halper/updatedSdk/src/screens/chat/chatMessages/ChatMessages.tsx#L237-L275)):
+1. Clears `errorMessage` (`setErrorMessage("")`, line 238) and aborts if `message.trim() === ""` (lines 239–241).
+2. Creates a temporary ID `tempId = \`temp_${Date.now()}\`` (line 242), saves `optimisticText = message` (line 243), and clears the input (`setMessage("")`, line 244).
+3. Dispatches `setAddChatMessage` (lines 245–260) with an optimistic message object:
+   * `tempId`, `id: -Date.now()`, `smb: null`, `fc_user: id ?? null`, `sender: "SMB"`, `text: optimisticText`, `image_url: null`, `audio_url: null`, `timestamp: new Date().toISOString()`, `is_read: false`, `reaction: "neutral"`, and `isUploading: true`.
+4. The `setAddChatMessage` reducer in [reducers.ts](file:///Users/garik/Documents/MyFiles/Halper/updatedSdk/src/redux/slices/chatSlice/reducers.ts#L208-L210) prepends the message via `state.messagingMessages.results.unshift(action.payload)` (matching the inverted `FlatList`).
+
+---
+
+### 4. Server Request & HTTP Transport
+1. `onSendTextMessage` calls `postSendChatMessage` ([ChatMessages.tsx](file:///Users/garik/Documents/MyFiles/Halper/updatedSdk/src/screens/chat/chatMessages/ChatMessages.tsx#L261-L266)) with `{ text: optimisticText, type: "text", platform, fc_user_id: id as number }` (typed by `ISendChatMessage` in [chatModel.tsx](file:///Users/garik/Documents/MyFiles/Halper/updatedSdk/src/axios/models/chatModel.tsx#L19-L24)).
+2. `postSendChatMessage` ([chatService.ts](file:///Users/garik/Documents/MyFiles/Halper/updatedSdk/src/axios/services/chatService.ts#L130-L132)) executes `smartAxios.post(chatEndpoints.postSendChatMessage, data)`, targeting `'/api/messaging/inapp-text-message/'` ([chatEndpoints.ts](file:///Users/garik/Documents/MyFiles/Halper/updatedSdk/src/axios/endpints/chatEndpoints.ts#L26)).
+3. `smartAxios` ([axios.ts](file:///Users/garik/Documents/MyFiles/Halper/updatedSdk/src/axios/axios.ts#L41)) runs its interceptors:
+   * **Request interceptor** ([axios.ts](file:///Users/garik/Documents/MyFiles/Halper/updatedSdk/src/axios/axios.ts#L43-L73)):
+     * Sets `request.baseURL = getActiveBaseUrl()` if not already set (configured in [ConfigService.ts](file:///Users/garik/Documents/MyFiles/Halper/updatedSdk/src/axios/ConfigService.ts#L21-L30)).
+     * Attaches `Authorization: Bearer ${token}` from `getAccessToken()` if present.
+     * Sets `User-Timezone` (from `getTokenAsync("time_zone")` or `Intl.DateTimeFormat().resolvedOptions().timeZone`) and `Accept-Language` (`i18n.language`).
+   * **Response interceptor** ([axios.ts](file:///Users/garik/Documents/MyFiles/Halper/updatedSdk/src/axios/axios.ts#L75-L130)):
+     * Returns `response` directly on success.
+     * On `401` (if not in `SKIP_REFRESH_URLS` and `!originalRequest._retry`), it queues concurrent 401s in `failedQueue` while `isRefreshing` is true, or calls `postRefreshToken()`, updates `Authorization` with `getAccessToken()`, flushes `failedQueue` via `processQueue`, and retries `smartAxios(originalRequest)` (lines 97–121).
+
+---
+
+### 5. Response Handling & UI Rendering
+1. **Success response**:
+   * In `onSendTextMessage`'s `.then((res) => ...)` ([ChatMessages.tsx](file:///Users/garik/Documents/MyFiles/Halper/updatedSdk/src/screens/chat/chatMessages/ChatMessages.tsx#L267-L270)), `msgData` is extracted as `res?.data?.data ?? res?.data` and dispatched to `setReplaceOptimisticMessage({ tempId, data: msgData })`.
+   * `setReplaceOptimisticMessage` ([reducers.ts](file:///Users/garik/Documents/MyFiles/Halper/updatedSdk/src/redux/slices/chatSlice/reducers.ts#L211-L219)) maps `state.messagingMessages.results` and replaces the item where `item.tempId === tempId` with `data`.
+2. **UI rendering**:
+   * `ChatMessages` renders `messagingMessages?.results` in an `inverted` `<FlatList>` ([ChatMessages.tsx](file:///Users/garik/Documents/MyFiles/Halper/updatedSdk/src/screens/chat/chatMessages/ChatMessages.tsx#L313-L358)).
+   * Messages with `item?.sender === "SMB"` render `<ChatSendItem>` (lines 330–346):
+     * **While uploading (optimistic)**: `isUploading` is `true`, so `time` is `undefined` (line 334) and `like` is `false` (line 336). Inside [ChatSendItem.tsx](file:///Users/garik/Documents/MyFiles/Halper/updatedSdk/src/components/chat/chatSendItem/ChatSendItem.tsx#L95-L146), the text is shown, reaction buttons are hidden (`like && !isUploading`, line 108), and an `<ActivityIndicator>` is displayed instead of a timestamp (lines 138–143).
+     * **After replacement**: Once `msgData` replaces the optimistic item, `ChatSendItem` hides the spinner, renders the formatted timestamp via `formatTime(item?.timestamp)` (line 334, 145), and displays the like/dislike controls (lines 108–137).
+
+---
+
+### 6. Error Handling
+* **Axios request interceptor** ([axios.ts](file:///Users/garik/Documents/MyFiles/Halper/updatedSdk/src/axios/axios.ts#L64-L72)): Logs errors with `safeLogError` and rejects on request setup errors.
+* **Axios response interceptor** ([axios.ts](file:///Users/garik/Documents/MyFiles/Halper/updatedSdk/src/axios/axios.ts#L80-L128)):
+  * Non-401 errors, 401s on `SKIP_REFRESH_URLS`, or already-retried requests (`originalRequest._retry`) reject immediately.
+  * If token refresh fails (`postRefreshToken()` throws or `getAccessToken()` is falsy), `processQueue(refreshError, null)` rejects all queued requests, `safeLogError` logs `"Token refresh failed:"`, and `Promise.reject(refreshError)` propagates the error.
+* **Component `.catch` handler** ([ChatMessages.tsx](file:///Users/garik/Documents/MyFiles/Halper/updatedSdk/src/screens/chat/chatMessages/ChatMessages.tsx#L271-L274)):
+  * Dispatches `setRemoveOptimisticMessage(tempId)` (line 272), which filters out the failed optimistic message from `state.messagingMessages.results` ([reducers.ts](file:///Users/garik/Documents/MyFiles/Halper/updatedSdk/src/redux/slices/chatSlice/reducers.ts#L220-L227)). Note that `message` is **not** restored to the input field.
+  * Calls `setErrorMessage(err.response?.data?.error)` (line 273).
+* **Error UI** ([ChatMessages.tsx](file:///Users/garik/Documents/MyFiles/Halper/updatedSdk/src/screens/chat/chatMessages/ChatMessages.tsx#L379-L381)):
+  * Renders `<Text style={styles.txtError}>{errorMessage}</Text>` when `errorMessage !== ""`.
+  * **Edge case**: If `err.response?.data?.error` is `undefined` (for example, a network error without `err.response`, a token-refresh failure, or a different error JSON key), `errorMessage` becomes `undefined`; `undefined !== ""` is `true`, so an empty `<Text>` element is rendered.
+
+---
+
+### Verified Facts vs. Assumptions
+* **Verified facts (directly observed in source)**: All file paths, function/component/reducer names, line ranges, Redux state mutations, Axios interceptor logic, endpoint path, and error-handling branches cited above.
+* **Assumptions (not observable statically)**:
+  * Runtime execution was not observed; all behavior is derived from static source inspection.
+  * `initApiConfiguration()` is assumed to have run before sending a message so `getActiveBaseUrl()` returns a valid base URL.
+  * `state.messagingMessages` and `state.messagingMessages.results` are assumed to be initialized as an object with an array `results` (populated by the navigation thunk in `ChatScreen`) before `setAddChatMessage`, `setReplaceOptimisticMessage`, or `setRemoveOptimisticMessage` are dispatched.
+  * The server response `res.data.data ?? res.data` is assumed to return a message object containing `sender: "SMB"`, `text`, `timestamp`, `id`, and without `isUploading: true`.

@@ -428,7 +428,7 @@ CREATE TABLE IF NOT EXISTS symbol_references (
     )),
     provenance TEXT NOT NULL CHECK (provenance IN (
         'call_expr', 'dispatch_call', 'jsx_element', 'jsx_callback', 'jsx_inline_callback',
-        'member_ref', 'ident_arg'
+        'member_ref', 'ident_arg', 'ident_read'
     )),
     confidence REAL NOT NULL CHECK (confidence >= 0.0 AND confidence <= 1.0),
     resolution_reason TEXT NOT NULL,
@@ -880,7 +880,7 @@ CREATE TABLE IF NOT EXISTS symbol_references (
     )),
     provenance TEXT NOT NULL CHECK (provenance IN (
         'call_expr', 'dispatch_call', 'jsx_element', 'jsx_callback', 'jsx_inline_callback',
-        'member_ref', 'ident_arg'
+        'member_ref', 'ident_arg', 'ident_read'
     )),
     confidence REAL NOT NULL CHECK (confidence >= 0.0 AND confidence <= 1.0),
     resolution_reason TEXT NOT NULL,
@@ -999,7 +999,7 @@ CREATE TABLE IF NOT EXISTS symbol_references (
     )),
     provenance TEXT NOT NULL CHECK (provenance IN (
         'call_expr', 'dispatch_call', 'jsx_element', 'jsx_callback', 'jsx_inline_callback',
-        'member_ref', 'ident_arg'
+        'member_ref', 'ident_arg', 'ident_read'
     )),
     confidence REAL NOT NULL CHECK (confidence >= 0.0 AND confidence <= 1.0),
     resolution_reason TEXT NOT NULL,
@@ -1062,6 +1062,115 @@ SELECT
     0
 FROM parse_results pr
 WHERE pr.status = 'completed';
+"#;
+
+pub const MIGRATE_V10_TO_V11_SQL: &str = r#"
+CREATE TABLE symbol_references_v11 (
+    project_id TEXT NOT NULL,
+    reference_id TEXT PRIMARY KEY,
+    file_id INTEGER NOT NULL REFERENCES files(file_id) ON DELETE CASCADE,
+    from_symbol_id TEXT REFERENCES symbols(symbol_id) ON DELETE SET NULL,
+    from_symbol_name TEXT,
+    from_symbol_line INTEGER,
+    target_file_id INTEGER REFERENCES files(file_id) ON DELETE SET NULL,
+    target_symbol_id TEXT REFERENCES symbols(symbol_id) ON DELETE SET NULL,
+    target_symbol_name TEXT,
+    ref_kind TEXT NOT NULL CHECK (ref_kind IN (
+        'calls_symbol', 'references_symbol', 'binds_handler', 'renders_component', 'dispatches_thunk'
+    )),
+    resolution_status TEXT NOT NULL CHECK (resolution_status IN ('resolved', 'ambiguous', 'unresolved')),
+    target_resolution_kind TEXT CHECK (target_resolution_kind IS NULL OR target_resolution_kind IN (
+        'function_implementation', 'local_variable', 'type_signature', 'inline_callback',
+        'value_or_component', 'unresolved_or_ambiguous'
+    )),
+    provenance TEXT NOT NULL CHECK (provenance IN (
+        'call_expr', 'dispatch_call', 'jsx_element', 'jsx_callback', 'jsx_inline_callback',
+        'member_ref', 'ident_arg', 'ident_read'
+    )),
+    confidence REAL NOT NULL CHECK (confidence >= 0.0 AND confidence <= 1.0),
+    resolution_reason TEXT NOT NULL,
+    source_name TEXT NOT NULL,
+    qualifier_name TEXT,
+    callback_prop_name TEXT,
+    is_shadowed_root INTEGER NOT NULL DEFAULT 0 CHECK (is_shadowed_root IN (0, 1)),
+    candidate_count INTEGER NOT NULL DEFAULT 0,
+    candidate_targets_json TEXT,
+    start_offset INTEGER NOT NULL,
+    end_offset INTEGER NOT NULL,
+    line INTEGER NOT NULL,
+    source_parse_fingerprint TEXT NOT NULL,
+    created_at_ms INTEGER NOT NULL
+);
+
+INSERT INTO symbol_references_v11 (
+    project_id, reference_id, file_id, from_symbol_id, from_symbol_name, from_symbol_line,
+    target_file_id, target_symbol_id, target_symbol_name, ref_kind, resolution_status,
+    target_resolution_kind, provenance, confidence, resolution_reason, source_name,
+    qualifier_name, callback_prop_name, is_shadowed_root, candidate_count,
+    candidate_targets_json, start_offset, end_offset, line, source_parse_fingerprint, created_at_ms
+)
+SELECT
+    project_id, reference_id, file_id, from_symbol_id, from_symbol_name, from_symbol_line,
+    target_file_id, target_symbol_id, target_symbol_name, ref_kind, resolution_status,
+    target_resolution_kind, provenance, confidence, resolution_reason, source_name,
+    qualifier_name, callback_prop_name, is_shadowed_root, candidate_count,
+    candidate_targets_json, start_offset, end_offset, line, source_parse_fingerprint, created_at_ms
+FROM symbol_references;
+
+DROP TABLE symbol_references;
+ALTER TABLE symbol_references_v11 RENAME TO symbol_references;
+
+CREATE INDEX idx_symref_source_file ON symbol_references(file_id, line, start_offset);
+CREATE INDEX idx_symref_from_symbol ON symbol_references(from_symbol_id) WHERE from_symbol_id IS NOT NULL;
+CREATE INDEX idx_symref_target_file ON symbol_references(target_file_id, ref_kind) WHERE target_file_id IS NOT NULL;
+CREATE INDEX idx_symref_target_symbol ON symbol_references(target_symbol_id, ref_kind) WHERE target_symbol_id IS NOT NULL;
+CREATE INDEX idx_symref_resolved_target_symbol ON symbol_references(target_symbol_id, ref_kind, file_id)
+    WHERE resolution_status = 'resolved' AND target_symbol_id IS NOT NULL;
+CREATE INDEX idx_symref_resolved_target_file ON symbol_references(target_file_id, ref_kind, file_id)
+    WHERE resolution_status = 'resolved' AND target_file_id IS NOT NULL;
+CREATE INDEX idx_symref_status_kind ON symbol_references(resolution_status, ref_kind);
+"#;
+
+pub const LITERAL_INDEX_DDL: &str = r#"
+CREATE TABLE IF NOT EXISTS literal_index_files (
+    file_id INTEGER PRIMARY KEY REFERENCES files(file_id) ON DELETE CASCADE,
+    project_id TEXT NOT NULL,
+    parse_fingerprint TEXT NOT NULL,
+    extractor_version INTEGER NOT NULL,
+    generation_revision INTEGER NOT NULL,
+    index_status TEXT NOT NULL CHECK (index_status IN ('needs_indexing', 'indexed', 'stale', 'failed')),
+    literal_count INTEGER NOT NULL DEFAULT 0,
+    indexed_at_ms INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_literal_files_status ON literal_index_files(index_status, file_id);
+
+CREATE TABLE IF NOT EXISTS source_literals (
+    literal_id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL,
+    file_id INTEGER NOT NULL REFERENCES files(file_id) ON DELETE CASCADE,
+    owner_symbol_id TEXT REFERENCES symbols(symbol_id) ON DELETE SET NULL,
+    literal_kind TEXT NOT NULL CHECK (literal_kind IN ('string', 'template_static', 'template_fragment_dynamic', 'module_specifier', 'regexp')),
+    raw_value TEXT NOT NULL,
+    decoded_value TEXT NOT NULL,
+    canonical_alias TEXT,
+    regexp_flags TEXT,
+    is_dynamic_fragment INTEGER NOT NULL CHECK (is_dynamic_fragment IN (0, 1)),
+    start_offset INTEGER NOT NULL,
+    end_offset INTEGER NOT NULL,
+    start_line INTEGER NOT NULL,
+    start_column INTEGER NOT NULL,
+    end_line INTEGER NOT NULL,
+    end_column INTEGER NOT NULL,
+    source_parse_fingerprint TEXT NOT NULL,
+    extractor_version INTEGER NOT NULL,
+    generation_revision INTEGER NOT NULL,
+    created_at_ms INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_literals_file_order ON source_literals(file_id, start_offset, literal_id);
+CREATE INDEX IF NOT EXISTS idx_literals_raw ON source_literals(raw_value, literal_id);
+CREATE INDEX IF NOT EXISTS idx_literals_decoded ON source_literals(decoded_value, literal_id);
+CREATE INDEX IF NOT EXISTS idx_literals_alias ON source_literals(canonical_alias, literal_id) WHERE canonical_alias IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_literals_owner ON source_literals(owner_symbol_id) WHERE owner_symbol_id IS NOT NULL;
 "#;
 
 pub const SYMBOLS_FTS5_DDL: &str = r#"
@@ -1155,6 +1264,23 @@ pub fn configure_writer_connection(
     Ok(())
 }
 
+/// Query-specific partial indexes for projecting resolved symbol references into
+/// graph edges. Kept separate from the versioned table migration so existing v10
+/// databases receive the additive indexes safely when opened.
+pub const REFERENCE_GRAPH_INDEX_DDL: &str = r#"
+CREATE INDEX IF NOT EXISTS idx_symref_graph_outgoing
+    ON symbol_references(project_id, from_symbol_id, line, start_offset, reference_id)
+    WHERE resolution_status = 'resolved'
+      AND from_symbol_id IS NOT NULL
+      AND target_symbol_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_symref_graph_incoming
+    ON symbol_references(project_id, target_symbol_id, line, start_offset, reference_id)
+    WHERE resolution_status = 'resolved'
+      AND target_symbol_id IS NOT NULL
+      AND from_symbol_id IS NOT NULL;
+"#;
+
 pub fn configure_reader_connection(
     conn: &Connection,
     busy_timeout_ms: u32,
@@ -1195,11 +1321,10 @@ pub fn ensure_symbols_fts5(
     }
     conn.execute_batch(SYMBOLS_FTS5_DDL)?;
     if rebuild_if_populated {
-        let has_rows: i64 = conn.query_row(
-            "SELECT EXISTS(SELECT 1 FROM symbols LIMIT 1)",
-            [],
-            |row| row.get(0),
-        )?;
+        let has_rows: i64 =
+            conn.query_row("SELECT EXISTS(SELECT 1 FROM symbols LIMIT 1)", [], |row| {
+                row.get(0)
+            })?;
         if has_rows == 1 {
             conn.execute_batch("INSERT INTO symbols_fts(symbols_fts) VALUES('rebuild');")?;
         }

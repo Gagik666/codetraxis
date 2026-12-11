@@ -125,71 +125,73 @@ pub fn get_storage_stats_internal(
     }
 
     let counts = {
-        let lease = instance.readers.acquire()?;
-        let conn = lease.conn();
-        let file_count: i64 = conn.query_row("SELECT COUNT(*) FROM files", [], |r| r.get(0))?;
-        let classification_count: i64 =
-            conn.query_row("SELECT COUNT(*) FROM file_classifications", [], |r| {
-                r.get(0)
-            })?;
-        let parse_result_count: i64 =
-            conn.query_row("SELECT COUNT(*) FROM parse_results", [], |r| r.get(0))?;
-        let (ast_artifact_count, ast_total_bytes): (i64, i64) = conn.query_row(
-            "SELECT COUNT(*), COALESCE(SUM(stored_bytes), 0) FROM ast_artifacts",
-            [],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )?;
-        let symbol_count: i64 = conn.query_row("SELECT COUNT(*) FROM symbols", [], |r| r.get(0))?;
-        let import_count: i64 =
-            conn.query_row("SELECT COUNT(*) FROM module_imports", [], |r| r.get(0))?;
-        let export_count: i64 =
-            conn.query_row("SELECT COUNT(*) FROM module_exports", [], |r| r.get(0))?;
-        let symbol_indexed_file_count: i64 =
-            conn.query_row("SELECT COUNT(*) FROM symbol_index_files", [], |r| r.get(0))?;
-        let dependency_count: i64 =
-            conn.query_row("SELECT COUNT(*) FROM module_dependencies", [], |r| r.get(0))?;
-        let external_dependency_count: i64 = conn.query_row(
-            "SELECT COUNT(*) FROM module_dependencies WHERE resolution_status = 'resolved_external'",
-            [],
-            |r| r.get(0),
-        )?;
-        let unresolved_dependency_count: i64 = conn.query_row(
-            "SELECT COUNT(*) FROM module_dependencies WHERE resolution_status = 'unresolved'",
-            [],
-            |r| r.get(0),
-        )?;
-        let dependency_indexed_file_count: i64 =
-            conn.query_row("SELECT COUNT(*) FROM dependency_index_files", [], |r| {
-                r.get(0)
-            })?;
-        let graph_tracked_file_count: i64 =
-            conn.query_row("SELECT COUNT(*) FROM project_graph_file_state", [], |r| {
-                r.get(0)
-            })?;
-        let knowledge_unit_count: i64 =
-            conn.query_row("SELECT COUNT(*) FROM knowledge_units", [], |r| r.get(0))?;
-        let stage_count: i64 =
-            conn.query_row("SELECT COUNT(*) FROM index_stage_state", [], |r| r.get(0))?;
-        let schema_version: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-        DbCountStats {
-            file_count,
-            classification_count,
-            parse_result_count,
-            ast_artifact_count,
-            ast_total_bytes,
-            symbol_count,
-            import_count,
-            export_count,
-            symbol_indexed_file_count,
-            dependency_count,
-            external_dependency_count,
-            unresolved_dependency_count,
-            dependency_indexed_file_count,
-            graph_tracked_file_count,
-            knowledge_unit_count,
-            stage_count,
-            schema_version,
-        }
+        let mut lease = instance.readers.acquire()?;
+        lease.with_read_tx(|conn| {
+            let file_count: i64 = conn.query_row("SELECT COUNT(*) FROM files", [], |r| r.get(0))?;
+            let classification_count: i64 =
+                conn.query_row("SELECT COUNT(*) FROM file_classifications", [], |r| {
+                    r.get(0)
+                })?;
+            let parse_result_count: i64 =
+                conn.query_row("SELECT COUNT(*) FROM parse_results", [], |r| r.get(0))?;
+            let (ast_artifact_count, ast_total_bytes): (i64, i64) = conn.query_row(
+                "SELECT COUNT(*), COALESCE(SUM(stored_bytes), 0) FROM ast_artifacts",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )?;
+            let symbol_count: i64 =
+                conn.query_row("SELECT COUNT(*) FROM symbols", [], |r| r.get(0))?;
+            let import_count: i64 =
+                conn.query_row("SELECT COUNT(*) FROM module_imports", [], |r| r.get(0))?;
+            let export_count: i64 =
+                conn.query_row("SELECT COUNT(*) FROM module_exports", [], |r| r.get(0))?;
+            let symbol_indexed_file_count: i64 =
+                conn.query_row("SELECT COUNT(*) FROM symbol_index_files", [], |r| r.get(0))?;
+            let dependency_count: i64 =
+                conn.query_row("SELECT COUNT(*) FROM module_dependencies", [], |r| r.get(0))?;
+            let external_dependency_count: i64 = conn.query_row(
+                "SELECT COUNT(*) FROM module_dependencies WHERE resolution_status = 'resolved_external'",
+                [],
+                |r| r.get(0),
+            )?;
+            let unresolved_dependency_count: i64 = conn.query_row(
+                "SELECT COUNT(*) FROM module_dependencies WHERE resolution_status = 'unresolved'",
+                [],
+                |r| r.get(0),
+            )?;
+            let dependency_indexed_file_count: i64 =
+                conn.query_row("SELECT COUNT(*) FROM dependency_index_files", [], |r| {
+                    r.get(0)
+                })?;
+            let graph_tracked_file_count: i64 =
+                conn.query_row("SELECT COUNT(*) FROM project_graph_file_state", [], |r| {
+                    r.get(0)
+                })?;
+            let knowledge_unit_count: i64 =
+                conn.query_row("SELECT COUNT(*) FROM knowledge_units", [], |r| r.get(0))?;
+            let stage_count: i64 =
+                conn.query_row("SELECT COUNT(*) FROM index_stage_state", [], |r| r.get(0))?;
+            let schema_version: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+            Ok(DbCountStats {
+                file_count,
+                classification_count,
+                parse_result_count,
+                ast_artifact_count,
+                ast_total_bytes,
+                symbol_count,
+                import_count,
+                export_count,
+                symbol_indexed_file_count,
+                dependency_count,
+                external_dependency_count,
+                unresolved_dependency_count,
+                dependency_indexed_file_count,
+                graph_tracked_file_count,
+                knowledge_unit_count,
+                stage_count,
+                schema_version,
+            })
+        })?
     };
 
     let cache_stats = instance

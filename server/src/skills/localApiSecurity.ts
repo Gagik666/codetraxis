@@ -66,8 +66,13 @@ function sha256Digest(value: string): Buffer {
   return crypto.createHash("sha256").update(value, "utf8").digest();
 }
 
+// Capture the operator's setting before the dashboard loads a project's .env.
+// Each manual test arm can keep its descriptor, credentials and traces private.
+const operatorRuntimeDir = process.env.CODETRAXIS_RUNTIME_DIR;
 export function getDefaultLocalRuntimeDir(): string {
-  return path.join(os.homedir(), ".codetraxis");
+  if (!operatorRuntimeDir) return path.join(os.homedir(), ".codetraxis");
+  if (!path.isAbsolute(operatorRuntimeDir)) throw Error("CODETRAXIS_RUNTIME_DIR must be an absolute path.");
+  return operatorRuntimeDir;
 }
 
 function writeOwnerOnlyJson(filePath: string, data: LocalRuntimeDescriptorFile): void {
@@ -281,7 +286,8 @@ export function verifyBearerToken(authHeader: string | undefined, expectedToken:
 export function enforceLocalApiHttpSecurity(
   req: Request,
   res: Response,
-  config: LocalApiSecurityConfig
+  config: LocalApiSecurityConfig,
+  verifyAdditionalBearer?: (authHeader: string | undefined) => boolean
 ): boolean {
   if (!isAllowedLoopbackHost(req.headers.host)) {
     res.status(403).json({
@@ -321,7 +327,7 @@ export function enforceLocalApiHttpSecurity(
 
   const authHeader =
     typeof req.headers.authorization === "string" ? req.headers.authorization : undefined;
-  if (!verifyBearerToken(authHeader, config.token)) {
+  if (!verifyBearerToken(authHeader, config.token) && !verifyAdditionalBearer?.(authHeader)) {
     res.setHeader("WWW-Authenticate", 'Bearer realm="codetraxis-local-api"');
     res.status(401).json({
       error: {

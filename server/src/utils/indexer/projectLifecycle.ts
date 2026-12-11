@@ -19,6 +19,7 @@ import { createProjectDiscoveryStage } from "./stages/projectDiscoveryStage";
 import { createFileClassificationStage } from "./stages/fileClassificationStage";
 import { createSourceParsingStage } from "./stages/sourceParsingStage";
 import { createSymbolIndexStage } from "./stages/symbolIndexStage";
+import { createLiteralIndexStage } from "./stages/literalIndexStage";
 import { createDependencyIndexStage } from "./stages/dependencyIndexStage";
 import { createProjectGraphStage } from "./stages/projectGraphStage";
 import { createReferenceIndexStage } from "./stages/referenceIndexStage";
@@ -108,6 +109,7 @@ export class ProjectLifecycleController {
       createFileClassificationStage(),
       createSourceParsingStage(),
       createSymbolIndexStage(),
+      createLiteralIndexStage(),
       createDependencyIndexStage(),
       createReferenceIndexStage(),
       createProjectGraphStage(),
@@ -192,8 +194,16 @@ export class ProjectLifecycleController {
         return null;
       }
 
+      await watcherHandle.ready();
+
+      if (watcherHandle.isCoverageUncertain?.()) {
+        throw new Error(
+          `Watcher coverage is incomplete or uncertain for ${canonicalRoot}; refusing to publish index as ready.`
+        );
+      }
+
       if (engine) {
-        await engine.initialize().catch(() => null);
+        await engine.initialize();
       }
 
       if (closed) return null;

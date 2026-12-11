@@ -11,6 +11,8 @@ const {
   ProjectLifecycleController,
   KNOWLEDGE_INDEX_STAGE_ID,
   ApproxCharTokenCounter,
+  inferHttpRequestSymbolHint,
+  inferHttpRequestTargets,
   normalizeSearchQuery,
   isSensitivePath,
   redactSensitiveText,
@@ -45,7 +47,95 @@ async function waitFor(predicate, timeoutMs = 20000, intervalMs = 60) {
   throw new Error(`waitFor timeout after ${timeoutMs}ms`);
 }
 
+async function dispatchChangeAndWait(controller, canonicalRoot, changes, stageId) {
+  const before = controller.pipelineManager.getProjectPipelineStatus(canonicalRoot);
+  const revision = before.currentRevision + 1;
+  const revisioned = changes.map((change) => ({ ...change, revision }));
+  await controller.watcherAdapter.recordChanges(canonicalRoot, revisioned, revision);
+  await controller.watcherAdapter.flushProject(canonicalRoot);
+  await waitFor(() => {
+    const stage = controller.pipelineManager.getStageStatus(canonicalRoot, stageId);
+    return stage?.status === "completed" && stage.outputRevision >= revision;
+  });
+  await controller.pipelineManager.waitForProjectIdle(canonicalRoot);
+  return revision;
+}
+
 async function testUnitsSearchAndContextAssembly() {
+  assert.equal(
+    inferHttpRequestSymbolHint("Find the source of GET /api/auth/version/"),
+    "getVersion"
+  );
+  assert.equal(
+    inferHttpRequestSymbolHint("GET /api/auth/version/, identify callers"),
+    "getVersion"
+  );
+  assert.equal(
+    inferHttpRequestSymbolHint("GET /api/auth/version/. Explain"),
+    "getVersion"
+  );
+  assert.equal(
+    inferHttpRequestSymbolHint("GET /api/auth/version/?platform=ios, identify callers"),
+    "getVersion"
+  );
+  assert.equal(
+    inferHttpRequestSymbolHint("Inspect (GET /api/auth/version/) now"),
+    "getVersion"
+  );
+  assert.equal(
+    inferHttpRequestSymbolHint("Inspect [GET /api/auth/version/] now"),
+    "getVersion"
+  );
+  assert.equal(
+    inferHttpRequestSymbolHint("Inspect {GET /api/auth/version/} now"),
+    "getVersion"
+  );
+  assert.equal(
+    inferHttpRequestSymbolHint("Inspect GET /api/items(foo)/ now"),
+    "getItemsFoo"
+  );
+  assert.equal(
+    inferHttpRequestSymbolHint("Inspect (GET /api/items(foo)/) now"),
+    "getItemsFoo"
+  );
+  assert.equal(
+    inferHttpRequestSymbolHint('Inspect "GET /api/auth/version/" now'),
+    "getVersion"
+  );
+  assert.equal(
+    inferHttpRequestSymbolHint("GET /api/auth/version-history/"),
+    "getVersionHistory"
+  );
+  assert.equal(
+    inferHttpRequestSymbolHint("GET /api/report.v2/items~active/?filter=a,b&tag=x.y"),
+    "getItemsActive"
+  );
+  assert.equal(
+    inferHttpRequestSymbolHint("Trace POST https://example.test/api/user-profile/"),
+    "postUserProfile"
+  );
+  assert.equal(inferHttpRequestSymbolHint("Investigate runtime requests"), null);
+  assert.equal(
+    inferHttpRequestSymbolHint("Compare GET /api/auth/version/ with GET /api/auth/profile/"),
+    "getVersion"
+  );
+  assert.deepEqual(
+    inferHttpRequestTargets("Investigate GET and PUT operations associated with /api/invoice/invoice/:id/.")
+      .map(({ method, endpointPath, symbolHint }) => ({ method, endpointPath, symbolHint })),
+    [
+      { method: "GET", endpointPath: "/api/invoice/invoice/:id/", symbolHint: "getInvoice" },
+      { method: "PUT", endpointPath: "/api/invoice/invoice/:id/", symbolHint: "putInvoice" },
+    ]
+  );
+  assert.deepEqual(
+    inferHttpRequestTargets("Compare GET /api/auth/version/ with PUT /api/auth/profile/")
+      .map(({ method, endpointPath }) => ({ method, endpointPath })),
+    [
+      { method: "GET", endpointPath: "/api/auth/version/" },
+      { method: "PUT", endpointPath: "/api/auth/profile/" },
+    ]
+  );
+
   const tmp = makeTempDir("retrieval");
   const projectRoot = path.join(tmp, "app");
   const dataDir = path.join(tmp, "appdata");
@@ -105,6 +195,71 @@ async function testUnitsSearchAndContextAssembly() {
     path.join(projectRoot, "src/utils/math.ts"),
     "export function addNumbers(a: number, b: number): number { return a + b; }\n"
   );
+  writeFileSyncEnsure(
+    path.join(projectRoot, "src/api/endpoints.ts"),
+    [
+      "export const endpoints = { releaseInfo: '/api/weird/release-info/' };",
+    ].join("\n")
+  );
+  writeFileSyncEnsure(
+    path.join(projectRoot, "src/api/sharedEndpoints.ts"),
+    "export const sharedEndpoints = { sharedInfo: '/api/weird/shared-info/' };\n"
+  );
+  writeFileSyncEnsure(
+    path.join(projectRoot, "src/api/sharedAlpha.ts"),
+    [
+      "import { sharedEndpoints } from './sharedEndpoints';",
+      "const client = { get: (url: string) => url };",
+      "export function loadSharedAlpha() { return client.get(sharedEndpoints.sharedInfo); }",
+    ].join("\n")
+  );
+  writeFileSyncEnsure(
+    path.join(projectRoot, "src/api/sharedBeta.ts"),
+    [
+      "import { sharedEndpoints } from './sharedEndpoints';",
+      "const client = { get: (url: string) => url };",
+      "export function loadSharedBeta() { return client.get(sharedEndpoints.sharedInfo); }",
+    ].join("\n")
+  );
+  writeFileSyncEnsure(
+    path.join(projectRoot, "src/api/buildManifest.ts"),
+    [
+      "import { endpoints } from './endpoints';",
+      "const client = { get: (url: string) => url };",
+      "export function loadBuildManifest() { return client.get(endpoints.releaseInfo); }",
+    ].join("\n")
+  );
+  writeFileSyncEnsure(
+    path.join(projectRoot, "src/api/lonelyEndpoints.ts"),
+    "export const lonelyEndpoints = { lonelyStatus: '/api/weird/lonely-status/' };\n"
+  );
+  writeFileSyncEnsure(
+    path.join(projectRoot, "src/api/lonelyStatus.ts"),
+    [
+      "import { lonelyEndpoints } from './lonelyEndpoints';",
+      "const client = { get: (url: string) => url };",
+      "export function readLonelyStatus() { return client.get(lonelyEndpoints.lonelyStatus); }",
+    ].join("\n")
+  );
+  for (let index = 0; index < 9; index++) {
+    writeFileSyncEnsure(
+      path.join(projectRoot, `src/api/releaseCaller${index}.ts`),
+      `import { loadBuildManifest } from './buildManifest';\nexport const releaseCaller${index} = () => loadBuildManifest();\n`
+    );
+  }
+  for (let index = 0; index < 45; index++) {
+    writeFileSyncEnsure(
+      path.join(projectRoot, `src/callers/caller${index}.ts`),
+      `import { createSessionCookie } from '../auth/jwtService';\nexport const caller${index} = () => createSessionCookie('${index}');\n`
+    );
+  }
+  for (let index = 0; index < 125; index++) {
+    const suffix = String(index).padStart(3, "0");
+    writeFileSyncEnsure(
+      path.join(projectRoot, `src/overflow/contextOverflowMarker${suffix}.ts`),
+      `export function contextOverflowMarker${suffix}() { return ${index}; }\n`
+    );
+  }
 
   // Symlink escape test target
   writeFileSyncEnsure(path.join(outsideDir, "secret.ts"), "export const secret = 1;\n");
@@ -148,6 +303,36 @@ async function testUnitsSearchAndContextAssembly() {
     assert.equal(exactSearch.candidates[0].unit.title, "verifyJwtToken");
     assert.ok(exactSearch.candidates[0].relevanceReasons.includes("exact_symbol_name"));
 
+    const truncatedSearch = await svc.searchProjectKnowledge("createSessionCookie", {
+      maxGraphDepth: 1,
+    });
+    assert.ok(truncatedSearch.graphExpansionTruncations?.length > 0);
+    const truncatedPack = await svc.buildProjectContext("createSessionCookie", {
+      maxTokens: 4_000,
+      tokenCounter: new ApproxCharTokenCounter(),
+    });
+    assert.ok(truncatedPack.warnings.some((warning) => warning.startsWith("graph_expansion_truncated:")));
+    assert.ok(
+      truncatedPack.omittedItems.some((item) => item.reason === "graph_neighborhood_truncated")
+    );
+    const knowledgeTruncatedPack = await svc.buildProjectContext("context overflow marker", {
+      maxTokens: 16_000,
+      maxFiles: 64,
+      maxSymbols: 128,
+      maxExcerpts: 64,
+    });
+    assert.ok(
+      knowledgeTruncatedPack.warnings.some((warning) =>
+        warning.startsWith("knowledge_search_truncated:")
+      )
+    );
+    assert.ok(
+      knowledgeTruncatedPack.omittedItems.some((item) =>
+        item.reason.startsWith("knowledge_search_")
+      )
+    );
+    assert.equal(knowledgeTruncatedPack.truncationMetadata.truncated, true);
+
     // 2. Natural multi-word query matching camelCase symbols + markdown documentation via FTS5 BM25
     const lexSearch = await svc.searchProjectKnowledge("Where is the authentication flow handled?");
     assert.ok(lexSearch.candidates.length > 0);
@@ -172,12 +357,67 @@ async function testUnitsSearchAndContextAssembly() {
     const pack1 = await svc.buildProjectContext("verifyJwtToken", { maxTokens: 4_000 });
     assert.equal(pack1.schemaVersion, 1);
     assert.equal(pack1.cacheHit, false);
-    assert.equal(pack1.tokenEstimator.name, "heuristic_chars_div_4");
+    assert.equal(pack1.tokenEstimator.name, "heuristic_utf8_bytes_div_4");
     assert.equal(pack1.tokenEstimator.isExact, false);
     assert.ok(pack1.units.some((u) => u.title === "verifyJwtToken"));
     assert.ok(pack1.excerpts.some((e) => e.relativePath === "src/auth/jwtService.ts"));
     assert.ok(pack1.citations.length > 0);
     assert.ok(pack1.relationships.length > 0);
+
+    const unconventionalEndpointPack = await svc.buildProjectContext(
+      "Find the source function responsible for GET /api/weird/release-info/ and identify its callers",
+      { maxTokens: 4_000 }
+    );
+    assert.ok(
+      unconventionalEndpointPack.units.some((unit) => unit.title === "loadBuildManifest"),
+      "Indexed endpoint literals must resolve an unconventional handler name"
+    );
+    assert.ok(
+      unconventionalEndpointPack.excerpts.some(
+        (excerpt) => excerpt.relativePath === "src/api/buildManifest.ts"
+      )
+    );
+    const releaseCoverage = unconventionalEndpointPack.evidenceCoverage.targets[0];
+    assert.equal(releaseCoverage.facets.directCallers.enumeration.status, "partial");
+    assert.ok(releaseCoverage.facets.directCallers.verification.verifiedCount > 0);
+    assert.equal(releaseCoverage.facets.directCallers.selection.status, "complete");
+    assert.equal(releaseCoverage.directCallers, "partial");
+
+    const zeroCallerPack = await svc.buildProjectContext(
+      "Find the source function responsible for GET /api/weird/lonely-status/ and identify its callers",
+      { maxTokens: 4_000 }
+    );
+    const zeroCallerCoverage = zeroCallerPack.evidenceCoverage.targets[0];
+    assert.equal(zeroCallerCoverage.facets.directCallers.enumeration.status, "exhausted");
+    assert.equal(zeroCallerCoverage.facets.directCallers.verification.status, "none");
+    assert.equal(zeroCallerCoverage.facets.directCallers.selection.status, "not_applicable");
+    assert.equal(zeroCallerCoverage.directCallers, "verified");
+    assert.equal(zeroCallerCoverage.facets.higherLevelCallers.enumeration.status, "not_attempted");
+    assert.notEqual(zeroCallerCoverage.higherLevelCallers, "verified");
+    const ambiguousEndpointPack = await svc.buildProjectContext(
+      "Find the source function responsible for GET /api/weird/shared-info/",
+      { maxTokens: 4_000 }
+    );
+    assert.ok(
+      ambiguousEndpointPack.warnings.some((warning) =>
+        warning.startsWith("endpoint_literal_handler_ambiguous:GET:/api/weird/shared-info/")
+      ),
+      "Ambiguous endpoint handlers must be disclosed instead of fabricated as a verified anchor"
+    );
+    assert.deepEqual(
+      ambiguousEndpointPack.evidenceCoverage?.targets ?? [],
+      [],
+      "Ambiguous targets must not receive fabricated facet coverage"
+    );
+    assert.equal(
+      ambiguousEndpointPack.evidenceCoverage?.sufficiency?.status,
+      "blocked",
+      "Ambiguous endpoint target must report blocked task sufficiency"
+    );
+    assert.equal(
+      ambiguousEndpointPack.evidenceCoverage?.sufficiency?.stoppingReason,
+      "ambiguous_target"
+    );
 
     // Inline secret inside jwtService.ts MUST be redacted in excerpt!
     const jwtExcerpt = pack1.excerpts.find((e) => e.relativePath === "src/auth/jwtService.ts");
@@ -209,6 +449,33 @@ async function testUnitsSearchAndContextAssembly() {
 
     const symCtx = await svc.getSymbolContext(exactSearch.candidates[0].unit.entityId);
     assert.ok(symCtx.units.some((u) => u.relativePath === "src/auth/jwtService.ts"));
+
+    const sessionSymbol = (await core.findSymbolsByName(handle.canonicalRoot, {
+      name: "createSessionCookie",
+      exact: true,
+      limit: 10,
+    }))[0];
+    assert.ok(sessionSymbol);
+    const secondGraphPage = await core.getGraphEdgesPage(
+      handle.canonicalRoot,
+      `sym:${sessionSymbol.symbolId}`,
+      { direction: "both", includeUnresolved: true, limit: 30, offset: 30 }
+    );
+    assert.ok(secondGraphPage.edges.length > 0, "Fixture must contain a graph edge beyond position 30");
+    const laterEdge = secondGraphPage.edges[0];
+    const pagedGraphContext = await svc.getSymbolContext(sessionSymbol.symbolId, {
+      maxTokens: 16_000,
+      maxGraphEdges: 64,
+      maxFiles: 64,
+      maxSymbols: 128,
+      maxExcerpts: 64,
+    });
+    assert.ok(
+      pagedGraphContext.relationships.some(
+        (relationship) => relationship.edgeId === laterEdge.edgeId
+      ),
+      "Fallback graph pagination must retain a relevant relationship beyond the first 30 edges"
+    );
 
     const jwtFile = await core.getFileByPath(handle.canonicalRoot, "src/auth/jwtService.ts");
     const fileCtx = await svc.getFileContext(jwtFile.fileId);
@@ -311,6 +578,12 @@ async function testIncrementalKnowledgeInvalidation() {
       path.join(projectRoot, "src/alpha.ts"),
       "export function alphaNew() { return 2; }\n"
     );
+    await dispatchChangeAndWait(
+      controller,
+      handle.canonicalRoot,
+      [{ kind: "change", path: "src/alpha.ts", isDir: false }],
+      KNOWLEDGE_INDEX_STAGE_ID
+    );
     await waitFor(async () => {
       const k = await svc.searchProjectKnowledge("alphaNew");
       return k.candidates.some((c) => c.unit.title === "alphaNew");
@@ -326,6 +599,12 @@ async function testIncrementalKnowledgeInvalidation() {
       path.join(projectRoot, "README.md"),
       "# Updated Doc\nExplains quantumWidgetController integration.\n"
     );
+    await dispatchChangeAndWait(
+      controller,
+      handle.canonicalRoot,
+      [{ kind: "change", path: "README.md", isDir: false }],
+      KNOWLEDGE_INDEX_STAGE_ID
+    );
     await waitFor(async () => {
       const k = await svc.searchProjectKnowledge("quantumWidgetController");
       return k.candidates.some((c) => c.unit.unitType === "documentation");
@@ -335,6 +614,12 @@ async function testIncrementalKnowledgeInvalidation() {
 
     // 3. Delete src/alpha.ts -> cascades knowledge units cleanly
     fs.unlinkSync(path.join(projectRoot, "src/alpha.ts"));
+    await dispatchChangeAndWait(
+      controller,
+      handle.canonicalRoot,
+      [{ kind: "unlink", path: "src/alpha.ts", isDir: false }],
+      KNOWLEDGE_INDEX_STAGE_ID
+    );
     await waitFor(async () => {
       const k = await svc.searchProjectKnowledge("alphaNew");
       return !k.candidates.some((c) => c.unit.title === "alphaNew");
@@ -356,6 +641,186 @@ async function testIncrementalKnowledgeInvalidation() {
     } finally {
       await controller2.shutdown();
     }
+  } finally {
+    await controller.shutdown();
+    rmSafe(tmp);
+  }
+}
+
+async function testKnowledgeCompletenessRegressions() {
+  const tmp = makeTempDir("completeness");
+  const projectRoot = path.join(tmp, "repo");
+  const dataDir = path.join(tmp, "appdata");
+  fs.mkdirSync(projectRoot, { recursive: true });
+  fs.mkdirSync(dataDir, { recursive: true });
+  writeFileSyncEnsure(
+    path.join(projectRoot, "package.json"),
+    JSON.stringify({ name: "k-complete", dependencies: { "left-pad": "^1.3.0" } })
+  );
+  writeFileSyncEnsure(
+    path.join(projectRoot, "src/packageUser.ts"),
+    "import leftPad from 'left-pad'; export const padded = leftPad('x', 2);\n"
+  );
+  writeFileSyncEnsure(path.join(projectRoot, "docs/too-large.md"), `# Large\n${"x".repeat(530_000)}`);
+  fs.mkdirSync(path.join(projectRoot, "docs"), { recursive: true });
+  fs.writeFileSync(path.join(projectRoot, "docs/invalid.md"), Buffer.from([0xff, 0xfe, 0xfd]));
+
+  const controller = new ProjectLifecycleController();
+  try {
+    const handle = await controller.openProject(projectRoot, undefined, { dataDir });
+    await handle.startupPromise;
+    await controller.pipelineManager.waitForProjectIdle(handle.canonicalRoot, 30000);
+    const svc = controller.getKnowledgeService(projectRoot);
+    const knowledgeState = await core.getStageState(handle.canonicalRoot, KNOWLEDGE_INDEX_STAGE_ID);
+    const checkpoint = JSON.parse(knowledgeState.checkpointMeta);
+    assert.ok(checkpoint.warnings.some((warning) => warning.startsWith("skipped_doc_skipped_oversized:docs/too-large.md:")));
+    assert.ok(checkpoint.warnings.some((warning) => warning.startsWith("skipped_doc_unreadable:docs/invalid.md:")));
+
+    const pkgBefore = await svc.searchProjectKnowledge("left-pad", {
+      unitTypes: ["external_package"],
+    });
+    assert.ok(pkgBefore.candidates.some((c) => c.unit.entityId === "left-pad"));
+
+    // A single addDir invalidation must rebuild every persisted descendant.
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/newTree/deep/nested.ts"),
+      "export function nestedKnowledgeMarker() { return 1; }\n"
+    );
+    await dispatchChangeAndWait(
+      controller,
+      handle.canonicalRoot,
+      [{ kind: "addDir", path: "src/newTree", isDir: true }],
+      KNOWLEDGE_INDEX_STAGE_ID
+    );
+    let nested = await svc.searchProjectKnowledge("nestedKnowledgeMarker");
+    assert.ok(nested.candidates.some((c) => c.unit.title === "nestedKnowledgeMarker"));
+
+    // Directory rename carries a similarly bounded root scope; descendants must move too.
+    fs.renameSync(path.join(projectRoot, "src/newTree"), path.join(projectRoot, "src/movedTree"));
+    await dispatchChangeAndWait(
+      controller,
+      handle.canonicalRoot,
+      [{ kind: "rename", oldPath: "src/newTree", path: "src/movedTree", isDir: true }],
+      KNOWLEDGE_INDEX_STAGE_ID
+    );
+    nested = await svc.searchProjectKnowledge("nestedKnowledgeMarker");
+    assert.ok(
+      nested.candidates.some((c) => c.unit.relativePath === "src/movedTree/deep/nested.ts")
+    );
+    assert.equal(nested.candidates.some((c) => c.unit.relativePath?.startsWith("src/newTree/")), false);
+
+    // Removing the final import must remove the package unit and its FTS row.
+    writeFileSyncEnsure(path.join(projectRoot, "src/packageUser.ts"), "export const padded = 'x';\n");
+    await dispatchChangeAndWait(
+      controller,
+      handle.canonicalRoot,
+      [{ kind: "change", path: "src/packageUser.ts", isDir: false }],
+      KNOWLEDGE_INDEX_STAGE_ID
+    );
+    const pkgAfterRemoval = await svc.searchProjectKnowledge("left-pad", {
+      unitTypes: ["external_package"],
+    });
+    assert.equal(pkgAfterRemoval.candidates.some((c) => c.unit.entityId === "left-pad"), false);
+
+    writeFileSyncEnsure(
+      path.join(projectRoot, "src/packageUser.ts"),
+      "import leftPad from 'left-pad'; export const padded = leftPad('x', 2);\n"
+    );
+    await dispatchChangeAndWait(
+      controller,
+      handle.canonicalRoot,
+      [{ kind: "change", path: "src/packageUser.ts", isDir: false }],
+      KNOWLEDGE_INDEX_STAGE_ID
+    );
+    const pkgRestored = await svc.searchProjectKnowledge("left-pad", {
+      unitTypes: ["external_package"],
+    });
+    assert.ok(pkgRestored.candidates.some((c) => c.unit.entityId === "left-pad"));
+    await handle.close();
+  } finally {
+    await controller.shutdown();
+    rmSafe(tmp);
+  }
+}
+
+async function testKnowledgeReverseImporterCursor() {
+  const tmp = makeTempDir("reverse-importers");
+  const projectRoot = path.join(tmp, "repo");
+  const dataDir = path.join(tmp, "appdata");
+  fs.mkdirSync(projectRoot, { recursive: true });
+  fs.mkdirSync(dataDir, { recursive: true });
+  writeFileSyncEnsure(
+    path.join(projectRoot, "package.json"),
+    JSON.stringify({ name: "k-reverse", dependencies: { "left-pad": "^1.3.0" } })
+  );
+  writeFileSyncEnsure(path.join(projectRoot, "src/shared.ts"), "export const sharedValue = 1;\n");
+  writeFileSyncEnsure(
+    path.join(projectRoot, "src/bulk.ts"),
+    [
+      ...Array.from({ length: 220 }, () => "import 'left-pad';"),
+      ...Array.from({ length: 275 }, (_, index) => `export const bulkSymbol${index} = ${index};`),
+    ].join("\n")
+  );
+  for (let index = 0; index < 401; index++) {
+    writeFileSyncEnsure(
+      path.join(projectRoot, `src/importers/i${String(index).padStart(3, "0")}.ts`),
+      `import { sharedValue } from '../shared'; export const value${index} = sharedValue + ${index};\n`
+    );
+  }
+
+  const controller = new ProjectLifecycleController();
+  try {
+    const handle = await controller.openProject(projectRoot, undefined, { dataDir });
+    await handle.startupPromise;
+    await controller.pipelineManager.waitForProjectIdle(handle.canonicalRoot, 60000);
+    const tailFile = await core.getFileByPath(handle.canonicalRoot, "src/importers/i400.ts");
+    assert.ok(tailFile);
+    const unitId = `ku:file:${tailFile.fileId}`;
+    const before = await core.getKnowledgeUnit(handle.canonicalRoot, unitId);
+    assert.ok(before);
+    const bulkFile = await core.getFileByPath(handle.canonicalRoot, "src/bulk.ts");
+    const bulkUnit = await core.getKnowledgeUnit(handle.canonicalRoot, `ku:file:${bulkFile.fileId}`);
+    const bulkMeta = JSON.parse(bulkUnit.metadataJson);
+    assert.equal(bulkMeta.symbolCount, 275, "symbol pagination lost records beyond 250");
+    assert.equal(bulkMeta.exportCount, 275, "export pagination lost records beyond 150");
+    assert.equal(bulkMeta.dependencyCount, 220, "dependency pagination lost records beyond 200");
+    const importersDir = await core.getFileByPath(handle.canonicalRoot, "src/importers");
+    const directoryUnit = (
+      await core.getKnowledgeUnitsByEntity(handle.canonicalRoot, "directory", "src/importers")
+    )[0];
+    const directoryMeta = JSON.parse(directoryUnit.metadataJson);
+    assert.equal(directoryMeta.childFileCount, 401);
+    assert.equal(directoryMeta.childSampleTruncated, true);
+    assert.ok(importersDir);
+    const indexedProjectId = controller.pipelineManager.getProjectPipelineStatus(
+      handle.canonicalRoot
+    ).projectId;
+    const overview = (
+      await core.getKnowledgeUnitsByEntity(handle.canonicalRoot, "project", indexedProjectId)
+    )[0];
+    const overviewMeta = JSON.parse(overview.metadataJson);
+    assert.ok(overviewMeta.languages.some((entry) => /^TypeScript\(40[3-9]\)$/.test(entry)));
+
+    fs.unlinkSync(path.join(projectRoot, "src/shared.ts"));
+    await dispatchChangeAndWait(
+      controller,
+      handle.canonicalRoot,
+      [{ kind: "unlink", path: "src/shared.ts", isDir: false }],
+      KNOWLEDGE_INDEX_STAGE_ID
+    );
+    const removed = await core.getKnowledgeUnit(handle.canonicalRoot, unitId);
+    assert.ok(removed.updatedAtMs > before.updatedAtMs, "importer 401 was not rebuilt after deletion");
+
+    writeFileSyncEnsure(path.join(projectRoot, "src/shared.ts"), "export const sharedValue = 2;\n");
+    await dispatchChangeAndWait(
+      controller,
+      handle.canonicalRoot,
+      [{ kind: "add", path: "src/shared.ts", isDir: false }],
+      KNOWLEDGE_INDEX_STAGE_ID
+    );
+    const restored = await core.getKnowledgeUnit(handle.canonicalRoot, unitId);
+    assert.ok(restored.updatedAtMs > removed.updatedAtMs, "importer 401 was not rebuilt after restore");
+    await handle.close();
   } finally {
     await controller.shutdown();
     rmSafe(tmp);
@@ -439,6 +904,10 @@ export async function handlePayClick(amount: number) {
   console.log("PASS testUnitsSearchAndContextAssembly");
   await testIncrementalKnowledgeInvalidation();
   console.log("PASS testIncrementalKnowledgeInvalidation");
+  await testKnowledgeCompletenessRegressions();
+  console.log("PASS testKnowledgeCompletenessRegressions");
+  await testKnowledgeReverseImporterCursor();
+  console.log("PASS testKnowledgeReverseImporterCursor");
   await testTwoLayerAdaptiveBudgetAndHubPolicy();
   console.log("PASS testTwoLayerAdaptiveBudgetAndHubPolicy");
   console.log("ALL Phase 7 AI Knowledge Layer tests PASSED");

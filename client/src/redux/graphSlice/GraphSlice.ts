@@ -27,6 +27,7 @@ export type EdgeCategoryFilter =
   | "imports"
   | "reexports"
   | "symbol_imports"
+  | "symbol_references"
   | "package_deps";
 
 export type DependencyStatusFilter =
@@ -108,6 +109,7 @@ export const ALL_EDGE_CATEGORIES: EdgeCategoryFilter[] = [
   "imports",
   "reexports",
   "symbol_imports",
+  "symbol_references",
   "package_deps",
 ];
 
@@ -248,6 +250,12 @@ export function edgeMatchesCategories(
       return categories.includes("reexports");
     case "imports_symbol":
       return categories.includes("symbol_imports");
+    case "calls_symbol":
+    case "references_symbol":
+    case "binds_handler":
+    case "renders_component":
+    case "dispatches_thunk":
+      return categories.includes("symbol_references");
     case "depends_on_package":
       return categories.includes("package_deps");
     case "unresolved_dependency":

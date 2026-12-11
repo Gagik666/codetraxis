@@ -85,6 +85,16 @@ function getEdgeStyle(edge: GraphEdge): { color: string; dashed: number[]; width
       return { color: "#cf6a4c", dashed: [6, 3], width: 1.4 };
     case "imports_symbol":
       return { color: "#b18cd9", dashed: [3, 3], width: 1.4 };
+    case "calls_symbol":
+      return { color: "#d58bd2", dashed: [], width: 1.7 };
+    case "references_symbol":
+      return { color: "#b18cd9", dashed: [2, 3], width: 1.3 };
+    case "binds_handler":
+      return { color: "#e0a45c", dashed: [5, 3], width: 1.5 };
+    case "renders_component":
+      return { color: "#70c1b3", dashed: [], width: 1.6 };
+    case "dispatches_thunk":
+      return { color: "#e07878", dashed: [6, 3], width: 1.6 };
     case "unresolved_dependency":
       return { color: "#f59e0b", dashed: [4, 4], width: 1.6 };
     case "contains_directory":

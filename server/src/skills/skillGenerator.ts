@@ -12,8 +12,9 @@ import {
   SKILL_TEMPLATE_VERSION,
   SUPPORTED_SKILL_CLIENTS,
 } from "./skillTypes";
+import { CODETRAXIS_OWNERSHIP_MARKER } from "./managedSkillBundles";
 
-export const CODETRAXIS_OWNERSHIP_MARKER = "codetraxis-managed-skill";
+export { CODETRAXIS_OWNERSHIP_MARKER } from "./managedSkillBundles";
 
 export function sha256Hex(content: string | Buffer): string {
   return crypto.createHash("sha256").update(content).digest("hex");
@@ -115,6 +116,48 @@ export function detectActiveRuntimeProjectId(
     // ignore runtime file read issues
   }
   return null;
+}
+
+export function detectActiveRuntimePort(
+  runtimeDir?: string,
+  projectRoot?: string,
+  projectId?: string | null
+): number | undefined {
+  try {
+    const dir = runtimeDir ?? getDefaultLocalRuntimeDir();
+    if (!fs.existsSync(dir)) return undefined;
+    const canonicalTarget = projectRoot
+      ? (fs.existsSync(path.resolve(projectRoot))
+          ? fs.realpathSync(path.resolve(projectRoot))
+          : path.resolve(projectRoot))
+      : null;
+    const files = fs.readdirSync(dir)
+      .filter((name) => /^local-api-runtime-\d+\.json$/.test(name))
+      .sort();
+    for (const name of files) {
+      const filePath = path.join(dir, name);
+      if (fs.lstatSync(filePath).isSymbolicLink()) continue;
+      const raw = JSON.parse(fs.readFileSync(filePath, "utf8")) as Partial<LocalRuntimeDescriptorFile>;
+      if (typeof raw.expiresAtMs === "number" && Date.now() > raw.expiresAtMs) continue;
+      if (!Number.isInteger(raw.port) || Number(raw.port) < 1 || Number(raw.port) > 65_535) continue;
+      const projects = Array.isArray(raw.projects) ? raw.projects : [];
+      const matches = projects.some((project) => {
+        if (projectId && project.projectId !== projectId) return false;
+        if (!canonicalTarget) return true;
+        if (!project.canonicalRoot) return false;
+        const canonicalProject = fs.existsSync(project.canonicalRoot)
+          ? fs.realpathSync(project.canonicalRoot)
+          : path.resolve(project.canonicalRoot);
+        return canonicalProject === canonicalTarget;
+      });
+      if (matches || (projects.length === 0 && projectId && raw.projectIds?.includes(projectId))) {
+        return Number(raw.port);
+      }
+    }
+  } catch {
+    // Runtime metadata is optional at generation time. Never embed credentials or fail installation.
+  }
+  return undefined;
 }
 
 export function validateSkillProjectBindingId(projectId?: string | null): string | null {
@@ -346,6 +389,8 @@ export interface GenerateSkillBundleOptions {
   force?: boolean;
   dryRun?: boolean;
   runtimeDir?: string;
+  connectionPort?: number;
+  localNavigation?: boolean;
 }
 
 export interface GenerateSkillBundleResult {
@@ -392,13 +437,19 @@ export function generateSkillBundle(
     options.projectId !== undefined
       ? validateSkillProjectBindingId(options.projectId)
       : detectActiveRuntimeProjectId(options.runtimeDir, options.projectRoot);
+  const connectionPort = options.connectionPort ?? detectActiveRuntimePort(
+    options.runtimeDir,
+    options.projectRoot,
+    resolvedProjectId
+  );
 
   const relInstallPath = options.projectRoot
     ? path.relative(path.resolve(options.projectRoot), outputDir).split(path.sep).join("/")
     : undefined;
 
-  const staticFiles = buildStaticSkillTemplateFiles(relInstallPath);
   const existingMeta = readExistingSkillMetadata(outputDir);
+  const localNavigation = options.localNavigation ?? existingMeta?.connection?.localNavigation ?? false;
+  const staticFiles = buildStaticSkillTemplateFiles({ projectId: resolvedProjectId, port: connectionPort, localNavigation });
   const mergedClients = Array.from(
     new Set([
       ...(existingMeta?.installedForClients ?? []),
@@ -424,6 +475,7 @@ export function generateSkillBundle(
     ...(mergedClients.length > 0 ? { installedForClients: mergedClients } : {}),
     ...(relInstallPath ? { installPath: relInstallPath } : {}),
     projectId: resolvedProjectId,
+    ...(connectionPort ? { connection: { port: connectionPort, ...(localNavigation ? { localNavigation: true } : {}) } } : {}),
     generatedAt: new Date().toISOString(),
     supportedClients: [...SUPPORTED_SKILL_CLIENTS],
     ownershipMarker: CODETRAXIS_OWNERSHIP_MARKER,
@@ -462,13 +514,6 @@ export function generateSkillBundle(
       }
       fs.mkdirSync(path.dirname(targetPath), { recursive: true });
       fs.writeFileSync(targetPath, file.content, "utf8");
-      if (file.executable) {
-        try {
-          fs.chmodSync(targetPath, 0o755);
-        } catch {
-          // ignore on non-POSIX filesystems
-        }
-      }
     }
     const metaPath = path.join(outputDir, "metadata.json");
     if (fs.existsSync(metaPath) && fs.lstatSync(metaPath).isSymbolicLink()) {

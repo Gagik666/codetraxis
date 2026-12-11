@@ -19,6 +19,7 @@ import {
   type GraphUnresolvedDependencyRecord,
 } from "../../../native/codetraxisCore";
 import { isSensitivePath } from "../../security/secretRedactor";
+import { normalizeGraphNodeId } from "../../../skills/graphIdentifiers";
 import { validateRegisteredProjectIdParam } from "../indexingStatusService";
 import type { OpenProjectDescriptor, ProjectLifecycleController } from "../projectLifecycle";
 import { PROJECT_GRAPH_STAGE_ID } from "../stages/projectGraphStage";
@@ -187,11 +188,11 @@ function isVisibleNode(node: GraphNode): boolean {
 }
 
 function validateNodeIdParam(raw: string): string {
-  const clean = typeof raw === "string" ? raw.trim() : "";
-  if (!clean || clean.length > 260) {
-    throw new GraphHttpError("INVALID_INPUT", "nodeId must be a non-empty bounded identifier.", 400);
+  try {
+    return normalizeGraphNodeId(raw);
+  } catch (error) {
+    throw new GraphHttpError("INVALID_INPUT", (error as Error).message, 400);
   }
-  return clean;
 }
 
 export class ProjectGraphHttpService {
@@ -699,6 +700,11 @@ export class ProjectGraphHttpService {
         e.edgeType === "reexports_module" ||
         e.edgeType === "depends_on_package" ||
         e.edgeType === "imports_symbol" ||
+        e.edgeType === "calls_symbol" ||
+        e.edgeType === "references_symbol" ||
+        e.edgeType === "binds_handler" ||
+        e.edgeType === "renders_component" ||
+        e.edgeType === "dispatches_thunk" ||
         e.edgeType === "unresolved_dependency"
     );
 
@@ -1039,6 +1045,11 @@ export class ProjectGraphHttpService {
           "reexports_module",
           "depends_on_package",
           "imports_symbol",
+          "calls_symbol",
+          "references_symbol",
+          "binds_handler",
+          "renders_component",
+          "dispatches_thunk",
           "declares_symbol",
         ],
         maxVisitedNodes: 500,

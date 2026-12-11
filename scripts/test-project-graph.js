@@ -11,6 +11,7 @@ const {
   ProjectLifecycleController,
   PROJECT_GRAPH_STAGE_ID,
   PROJECT_GRAPH_STAGE_VERSION,
+  createProjectGraphStage,
   createProjectGraphQueryService,
   makeProjectNodeId,
   makeDirectoryNodeId,
@@ -36,6 +37,50 @@ function writeFileSyncEnsure(filePath, content) {
   fs.writeFileSync(filePath, content);
 }
 
+async function testIncrementalImporterCursorExhaustion() {
+  const stage = createProjectGraphStage({ batchSize: 500 });
+  const importerIds = Array.from({ length: 2_001 }, (_, index) => index + 2);
+  const targetCursors = [];
+  const syncedIds = [];
+  const result = await stage.execute({
+    signal: new AbortController().signal,
+    previousCheckpointMeta: JSON.stringify({ graphVersion: PROJECT_GRAPH_STAGE_VERSION }),
+    invalidationScope: {
+      fullReset: false,
+      affectedPaths: ["src/shared.ts"],
+      renames: [],
+    },
+    resourceBudget: { maxBatchSize: 500 },
+    inputRevision: 2,
+    reportProgress() {},
+    storage: {
+      async getFilesByPaths() {
+        return { records: [{ fileId: 1 }], missingPaths: [] };
+      },
+      async findImportersByTargetFileIds(_ids, limit, afterImporterFileId = 0) {
+        targetCursors.push(afterImporterFileId);
+        return importerIds.filter((id) => id > afterImporterFileId).slice(0, limit);
+      },
+      async findImportersByCandidatePaths() {
+        return [];
+      },
+      async syncGraphFileStatesBatch(ids) {
+        syncedIds.push(...ids);
+        return { inserted: 0, updated: ids.length, unchanged: 0, deletedStale: 0, processed: ids.length };
+      },
+      async getGraphStats() {
+        return { totalNodeCount: 0, totalEdgeCount: 0, unresolvedDependencyCount: 0 };
+      },
+      async verifyProjectGraph() {
+        return { valid: true };
+      },
+    },
+  });
+  assert.deepEqual(targetCursors, [0, 1_001, 2_001]);
+  assert.equal(new Set(syncedIds).size, 2_002);
+  assert.equal(result.metrics.processed, 2_002);
+}
+
 async function waitFor(predicate, timeoutMs = 20000, intervalMs = 60) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -44,6 +89,20 @@ async function waitFor(predicate, timeoutMs = 20000, intervalMs = 60) {
     await new Promise((r) => setTimeout(r, intervalMs));
   }
   throw new Error(`waitFor timeout after ${timeoutMs}ms`);
+}
+
+async function dispatchChangeAndWait(controller, canonicalRoot, changes, stageId) {
+  const before = controller.pipelineManager.getProjectPipelineStatus(canonicalRoot);
+  const revision = before.currentRevision + 1;
+  const revisioned = changes.map((change) => ({ ...change, revision }));
+  await controller.watcherAdapter.recordChanges(canonicalRoot, revisioned, revision);
+  await controller.watcherAdapter.flushProject(canonicalRoot);
+  await waitFor(() => {
+    const stage = controller.pipelineManager.getStageStatus(canonicalRoot, stageId);
+    return stage?.status === "completed" && stage.outputRevision >= revision;
+  });
+  await controller.pipelineManager.waitForProjectIdle(canonicalRoot);
+  return revision;
 }
 
 async function testFullGraphPipelineAndQueries() {
@@ -322,6 +381,15 @@ async function testIncrementalUpdatesAndLifecycle() {
       path.join(projectRoot, "tsconfig.json"),
       JSON.stringify({ compilerOptions: { baseUrl: ".", paths: { "@u/*": ["src/utils/*"] } } })
     );
+    await dispatchChangeAndWait(
+      controller,
+      handle.canonicalRoot,
+      [
+        { kind: "add", path: "src/utils/alias.ts", isDir: false },
+        { kind: "change", path: "tsconfig.json", isDir: false },
+      ],
+      PROJECT_GRAPH_STAGE_ID
+    );
     await waitFor(async () => {
       const pg = controller.pipelineManager.getStageStatus(
         handle.canonicalRoot,
@@ -341,6 +409,12 @@ async function testIncrementalUpdatesAndLifecycle() {
 
     // 3. Live FS rename src/b.ts -> src/b_moved.ts updates graph topology cleanly
     fs.renameSync(path.join(projectRoot, "src/b.ts"), path.join(projectRoot, "src/b_moved.ts"));
+    await dispatchChangeAndWait(
+      controller,
+      handle.canonicalRoot,
+      [{ kind: "rename", oldPath: "src/b.ts", path: "src/b_moved.ts", isDir: false }],
+      PROJECT_GRAPH_STAGE_ID
+    );
     await waitFor(async () => {
       const oldNode = await graph.getNodeByEntity("file", "src/b.ts");
       const newNode = await graph.getNodeByEntity("file", "src/b_moved.ts");
@@ -349,6 +423,12 @@ async function testIncrementalUpdatesAndLifecycle() {
 
     // 4. Delete src/utils/alias.ts -> file removed from graph, @u/alias unresolved reappears cleanly, verify passes
     fs.unlinkSync(path.join(projectRoot, "src/utils/alias.ts"));
+    await dispatchChangeAndWait(
+      controller,
+      handle.canonicalRoot,
+      [{ kind: "unlink", path: "src/utils/alias.ts", isDir: false }],
+      PROJECT_GRAPH_STAGE_ID
+    );
     await waitFor(async () => {
       const node = await graph.getNode(makeFileNodeId(aliasFile.fileId));
       const unresolved = await graph.listUnresolvedDependencies({ fileId: fileA.fileId });
@@ -425,6 +505,8 @@ async function testSelfRepositoryGraph() {
 }
 
 (async () => {
+  await testIncrementalImporterCursorExhaustion();
+  console.log("PASS testIncrementalImporterCursorExhaustion");
   await testFullGraphPipelineAndQueries();
   console.log("PASS testFullGraphPipelineAndQueries");
   await testIncrementalUpdatesAndLifecycle();

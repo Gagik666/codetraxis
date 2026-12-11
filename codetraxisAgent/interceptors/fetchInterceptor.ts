@@ -12,6 +12,12 @@ import {
   redactUrl,
   redactHeaders,
   redactStringValue,
+  sanitizeCallSiteStack,
+  resolveCallSiteCaptureMode,
+  shouldRetainCallSite,
+  consumeCallSiteContext,
+  __tv_captureCallSite,
+  getRuntimeMeta,
 } from "../shared";
 
 const INSTALLED_KEY = "__tv_fetch_installed__";
@@ -151,6 +157,10 @@ export function setupFetchInterceptor(bridge: TreeViewerBridge): void {
     let safeUrl = url;
     let requestHeaders: Record<string, string> | undefined;
     let requestBody: unknown;
+    // Synchronous bounded call-site capture at fetch() entry (before delegating).
+    const callSiteMode = resolveCallSiteCaptureMode(bridge.config);
+    let pendingCallSiteStack: string | undefined =
+      consumeCallSiteContext() ?? __tv_captureCallSite(bridge.config);
 
     try {
       const redaction = bridge.config?.redaction;
@@ -175,7 +185,9 @@ export function setupFetchInterceptor(bridge: TreeViewerBridge): void {
 
       bridge.send({
         id, type: "network", transport: "fetch", method, url: safeUrl,
-        requestHeaders, requestBody, state: "pending", timestamp: start,
+        requestHeaders, requestBody,
+        state: "pending", transportState: "pending", httpOutcome: "unknown",
+        timestamp: start,
       });
     } catch { /* never break original fetch */ }
 
@@ -185,14 +197,26 @@ export function setupFetchInterceptor(bridge: TreeViewerBridge): void {
     } catch (error) {
       try {
         if (id) {
+          const isAbort =
+            Boolean(error && typeof error === "object" && (error as any).name === "AbortError");
+          const callSiteStack =
+            pendingCallSiteStack && shouldRetainCallSite(callSiteMode, true)
+              ? sanitizeCallSiteStack(pendingCallSiteStack, bridge.config)
+              : undefined;
+          pendingCallSiteStack = undefined;
           bridge.send({
             id, type: "network", transport: "fetch", method, url: safeUrl,
-            requestHeaders, requestBody, state: "error",
+            requestHeaders, requestBody,
+            state: "error",
+            transportState: isAbort ? "aborted" : "error",
+            httpOutcome: "unknown",
             duration: Date.now() - start, timestamp: start,
             error: bridge.safeSerialize(error, "networkResponse"),
+            ...(callSiteStack ? { callSiteStack, runtimeMeta: getRuntimeMeta() } : {}),
           });
         }
       } catch { /* ignore */ }
+      pendingCallSiteStack = undefined;
       throw error;
     }
 
@@ -201,6 +225,11 @@ export function setupFetchInterceptor(bridge: TreeViewerBridge): void {
       if (id) {
         const redaction = bridge.config?.redaction;
         const duration = Date.now() - start;
+        const callSiteStack =
+          pendingCallSiteStack && shouldRetainCallSite(callSiteMode, !response.ok)
+            ? sanitizeCallSiteStack(pendingCallSiteStack, bridge.config)
+            : undefined;
+        pendingCallSiteStack = undefined;
         let responseHeaders: Record<string, string> | undefined;
         try {
           const rawHeaders: Record<string, string> = {};
@@ -211,10 +240,15 @@ export function setupFetchInterceptor(bridge: TreeViewerBridge): void {
         const contentType = response.headers?.get("content-type") || "";
         const baseEvent = {
           id, type: "network", transport: "fetch", method, url: safeUrl,
-          status: response.status, requestHeaders, requestBody,
+          status: response.status,
+          httpStatus: response.status,
+          requestHeaders, requestBody,
           responseHeaders,
           state: response.ok ? "success" : "error",
+          transportState: "success",
+          httpOutcome: response.ok ? "success" : "failure",
           duration, timestamp: start,
+          ...(callSiteStack ? { callSiteStack, runtimeMeta: getRuntimeMeta() } : {}),
         };
 
         if (!isTextContentType(contentType)) {

@@ -252,6 +252,14 @@ export interface StageStorageFacade {
   listFilesCursor(
     options?: import("../../native/codetraxisCore").FileCursorOptions
   ): Promise<import("../../native/codetraxisCore").StoredFileRecord[]>;
+  listFilesByPrefixCursor(
+    options: import("../../native/codetraxisCore").FilePrefixCursorOptions
+  ): Promise<import("../../native/codetraxisCore").StoredFileRecord[]>;
+  getDirectoryEntryStats(
+    parentDir: string
+  ): Promise<import("../../native/codetraxisCore").DirectoryEntryStats>;
+  getLanguageCounts(): Promise<import("../../native/codetraxisCore").LanguageCount[]>;
+  listExternalPackagesCursor(afterPackageName?: string, limit?: number): Promise<string[]>;
   upsertClassificationsBatch(
     records: import("../../native/codetraxisCore").FileClassificationInput[]
   ): Promise<import("../../native/codetraxisCore").BatchUpsertResult>;
@@ -356,11 +364,13 @@ export interface StageStorageFacade {
   ): Promise<import("../../native/codetraxisCore").DependencyCounts>;
   findImportersByCandidatePaths(
     paths: string[],
-    limit?: number
+    limit?: number,
+    afterImporterFileId?: number
   ): Promise<number[]>;
   findImportersByTargetFileIds(
     targetFileIds: number[],
-    limit?: number
+    limit?: number,
+    afterImporterFileId?: number
   ): Promise<number[]>;
   getGraphNode(
     nodeId: string
@@ -515,6 +525,9 @@ export interface ProjectStageDiagnostic {
   lastError: string | null;
   invalidationReason: string | null;
   checkpointMeta: string | null;
+  dependencies?: string[];
+  transitioning?: boolean;
+  publicationUncertain?: boolean;
 }
 
 export interface ProjectPipelineStatus {
@@ -524,6 +537,7 @@ export interface ProjectPipelineStatus {
   currentRevision: number;
   paused: boolean;
   closing: boolean;
+  publicationBlocked?: boolean;
   lastCompletedStage: string | null;
   pendingJobs: number;
   activeJobs: number;

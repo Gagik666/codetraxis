@@ -881,9 +881,10 @@ async function readAgentFile(
 // ─────────────────────────────────────────────────────────────────────────────
 // Agent source — modular architecture
 //
-// Reads from codetraxisAgent/ at package root and writes to target project:
+// Reads from codetraxisAgent-dist/ at package root and writes to target project:
 //   shared.ts/js
 //   interceptors/consoleInterceptor.ts/js
+//   interceptors/errorInterceptor.ts/js
 //   interceptors/fetchInterceptor.ts/js
 //   interceptors/xhrInterceptor.ts/js
 //   index.ts/js   (with __PORT__ and __XHR_LINE__ substituted)
@@ -910,22 +911,29 @@ async function writeAgentFiles(
     "utf-8",
   );
 
-  // interceptors
-  await fs.writeFile(
-    path.join(interceptorsDir, "consoleInterceptor.js"),
-    await readAgentFile("interceptors/consoleInterceptor.ts", serverPort, projectId),
-    "utf-8",
-  );
-  await fs.writeFile(
-    path.join(interceptorsDir, "fetchInterceptor.js"),
-    await readAgentFile("interceptors/fetchInterceptor.ts", serverPort, projectId),
-    "utf-8",
-  );
-  await fs.writeFile(
-    path.join(interceptorsDir, "xhrInterceptor.js"),
-    await readAgentFile("interceptors/xhrInterceptor.ts", serverPort, projectId),
-    "utf-8",
-  );
+  // interceptors (core required set + any additional compiled interceptors in AGENT_SRC_DIR/interceptors)
+  const requiredInterceptors = [
+    "axiosCallSite.js",
+    "consoleInterceptor.js",
+    "errorInterceptor.js",
+    "fetchInterceptor.js",
+    "xhrInterceptor.js",
+  ];
+  const srcInterceptorsDir = path.join(AGENT_SRC_DIR, "interceptors");
+  let discoveredInterceptors: string[] = [];
+  try {
+    discoveredInterceptors = (await fs.readdir(srcInterceptorsDir)).filter((f) => f.endsWith(".js"));
+  } catch {
+    discoveredInterceptors = [];
+  }
+  const interceptorFiles = Array.from(new Set([...requiredInterceptors, ...discoveredInterceptors]));
+  for (const fileName of interceptorFiles) {
+    await fs.writeFile(
+      path.join(interceptorsDir, fileName),
+      await readAgentFile(`interceptors/${fileName}`, serverPort, projectId),
+      "utf-8",
+    );
+  }
 
   // index — substitute __XHR_LINE__ based on project kind
   const xhrLine = isRn
@@ -965,8 +973,10 @@ function patchHtmlFile(html: string, scriptSrc: string): string {
 async function buildHtmlAgentBundle(serverPort: string, projectId: string): Promise<string> {
   const read = (rel: string) => readAgentFile(rel, serverPort, projectId);
 
-  const shared  = await read("shared.ts");
+  const shared   = await read("shared.ts");
+  const axiosCs_ = await read("interceptors/axiosCallSite.ts");
   const console_ = await read("interceptors/consoleInterceptor.ts");
+  const error_   = await read("interceptors/errorInterceptor.ts");
   const fetch_   = await read("interceptors/fetchInterceptor.ts");
   const xhr_     = await read("interceptors/xhrInterceptor.ts");
 
@@ -975,7 +985,7 @@ async function buildHtmlAgentBundle(serverPort: string, projectId: string): Prom
     src
       .replace(/^export\s+function\s+/gm, "function ")
       .replace(/^export\s+(const|let|var)\s+/gm, "$1 ")
-      .replace(/^import[^\n]+\n/gm, "")
+      .replace(/^import[\s\S]*?from\s+["'][^"']+["'];?\s*$/gm, "")
       .replace(/^export\s+\{\s*\};\s*$/gm, "");
 
   return `/**
@@ -986,14 +996,28 @@ async function buildHtmlAgentBundle(serverPort: string, projectId: string): Prom
   'use strict';
 
 ${strip(shared)}
-${strip(console_)}
-${strip(fetch_)}
-${strip(xhr_)}
 
   const _bridge = createTreeViewerBridge("${serverPort}", "${projectId}");
-  setupConsoleInterceptor(_bridge);
-  setupFetchInterceptor(_bridge);
-  setupXhrInterceptor(_bridge);
+  (function () {
+${strip(console_)}
+    setupConsoleInterceptor(_bridge);
+  })();
+  (function () {
+${strip(error_)}
+    setupErrorInterceptor(_bridge);
+  })();
+  (function () {
+${strip(fetch_)}
+    setupFetchInterceptor(_bridge);
+  })();
+  (function () {
+${strip(xhr_)}
+    setupXhrInterceptor(_bridge);
+  })();
+  (function () {
+${strip(axiosCs_)}
+    setupAxiosCallSiteInstrumentation(_bridge);
+  })();
 })();
 `;
 }

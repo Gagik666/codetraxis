@@ -21,6 +21,7 @@ pub enum StorageError {
         expected: String,
         actual: String,
     },
+    SchemaInconsistency(String),
     ProjectNotOpen(String),
     StorageClosed(String),
     Sqlite(rusqlite::Error),
@@ -67,6 +68,9 @@ impl fmt::Display for StorageError {
                 "Storage metadata mismatch for {}: expected '{}', found '{}'",
                 field, expected, actual
             ),
+            StorageError::SchemaInconsistency(msg) => {
+                write!(f, "Storage schema inconsistency detected: {}", msg)
+            }
             StorageError::ProjectNotOpen(p) => {
                 write!(f, "Project storage is not currently open for: {}", p)
             }

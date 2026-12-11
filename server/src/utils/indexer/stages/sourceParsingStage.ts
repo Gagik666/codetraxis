@@ -8,12 +8,14 @@ import type {
 import { BabelParserAdapter } from "../parsers/babelParserAdapter";
 import {
   AST_NORMALIZATION_VERSION,
+  MAX_DECOMPRESSED_AST_BYTES,
   ParserAdapterRegistry,
   encodeAstDocument,
   type AstCompressionMode,
   type ParseDiagnostic,
   type SupportedParseLanguage,
 } from "../parsers/parserTypes";
+import { decodeValidatedAstArtifact } from "../parsers/validatedAstArtifact";
 import { StageCancelledError } from "../stageErrors";
 import type {
   ChangeEventInput,
@@ -44,6 +46,15 @@ const SOURCE_EXTENSIONS = new Set([
   "mts",
   "cts",
 ]);
+
+export class ParserInternalFailureError extends Error {
+  public readonly code = "PARSER_INTERNAL_FAILURE";
+
+  constructor(relativePath: string) {
+    super(`Internal parser failure for '${relativePath}'`);
+    this.name = "ParserInternalFailureError";
+  }
+}
 
 export interface SourceParsingStageOptions {
   maxFileBytes?: number;
@@ -278,6 +289,7 @@ export class SourceParsingStage implements IndexStage {
       raceSkipped: 0,
       raceRetried: 0,
       staleRecorded: 0,
+      internalFailures: 0,
       batchesCommitted: 0,
     };
 
@@ -524,7 +536,10 @@ export class SourceParsingStage implements IndexStage {
         continue;
       }
 
-      const parserConfigFingerprint = adapter.getConfigFingerprint(decision.language);
+      const parserConfigFingerprint = adapter.getConfigFingerprint(
+        decision.language,
+        candidate.relativePath
+      );
       const readRes = await readBoundedSourceFile(
         context.canonicalRoot,
         candidate.relativePath,
@@ -660,8 +675,18 @@ export class SourceParsingStage implements IndexStage {
         existing.language === decision.language &&
         (existing.status === "completed" || existing.status === "syntax_error")
       ) {
-        metrics.reusedCached += 1;
-        continue;
+        if (existing.status === "syntax_error") {
+          metrics.reusedCached += 1;
+          continue;
+        }
+        const artifact = await context.storage.getAstArtifactByFileId(candidate.fileId);
+        try {
+          decodeValidatedAstArtifact(existing, artifact, MAX_DECOMPRESSED_AST_BYTES);
+          metrics.reusedCached += 1;
+          continue;
+        } catch {
+          // Reparse a missing, corrupt, or incompatible completed artifact.
+        }
       }
 
       // Parse source (with automatic bounded retry if concurrent file write occurred during parsing)
@@ -672,11 +697,23 @@ export class SourceParsingStage implements IndexStage {
       for (let attempt = 0; attempt < 2; attempt += 1) {
         isAbortSignalActive(context.signal);
 
-        const parsed = adapter.parse({
-          relativePath: candidate.relativePath,
-          language: decision.language,
-          sourceText: currentRead.text,
-        });
+        let parsed;
+        try {
+          parsed = adapter.parse({
+            relativePath: candidate.relativePath,
+            language: decision.language,
+            sourceText: currentRead.text,
+            contentHash: currentRead.contentHash,
+          });
+        } catch {
+          metrics.internalFailures += 1;
+          throw new ParserInternalFailureError(candidate.relativePath);
+        }
+
+        if (parsed.status === "failed") {
+          metrics.internalFailures += 1;
+          throw new ParserInternalFailureError(candidate.relativePath);
+        }
 
         const verification = await verifySourceUnchangedBeforeCommit(
           context.canonicalRoot,
@@ -700,7 +737,13 @@ export class SourceParsingStage implements IndexStage {
           });
 
           if (parsed.status === "completed" && parsed.astDocument) {
-            const encoded = encodeAstDocument(parsed.astDocument, this.compression);
+            let encoded;
+            try {
+              encoded = encodeAstDocument(parsed.astDocument, this.compression);
+            } catch {
+              metrics.internalFailures += 1;
+              throw new ParserInternalFailureError(candidate.relativePath);
+            }
             metrics.parsedCompleted += 1;
             parsedRecord = {
               fileId: candidate.fileId,

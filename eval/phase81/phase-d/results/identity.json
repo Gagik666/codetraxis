@@ -1,0 +1,40 @@
+{
+  "head": "ff42d955d97df7ce20b22290d857fd47f279124d",
+  "implementation": {
+    "entries": 517,
+    "sha256": "83ed621f5c9a26a1824490c9256e48106758c3a8f3d8da4ca94dd6228ab692ff"
+  },
+  "fixture": {
+    "storefront": {
+      "entries": 24,
+      "sha256": "a739b5175cceb00ff5e85bbaed7464d2e642ef34abb13b5df10d08c1075b66fb"
+    },
+    "halper": {
+      "entries": 1276,
+      "sha256": "5357c86cf66b55b761c9c0fa3eb9419cd6739cc93af87cae0f0b48c7efbbc84f"
+    },
+    "nmf": {
+      "entries": 1010,
+      "sha256": "e7895e6e661763374c3b963bc2ed521ae480142873c2c54ad246a2c0c8e54fac"
+    }
+  },
+  "groundTruth": {
+    "halper-tasks-and-ground-truth.json": "6b56735e5ac414d435e46f64173ed0ad3e00d80cc4af3550ab48117a80278d05",
+    "nmf-tasks-and-ground-truth.json": "54d573792f2c813fa778b0f15c5b2810277941b5bbff35bdd8378e68f9039d58",
+    "tasks-and-ground-truth.json": "5ded17973f0105862d1d61097d30257ba70bcbc43eb0a0434d385af73b5c79ee"
+  },
+  "halperCommit": "112308e9f3c5a5667bab10bce8e5cd7272c8122a",
+  "nmfCommit": "51e955284c48fa17243f0016d78aba1b9690dfe3",
+  "build": {
+    "entries": 100,
+    "sha256": "931ec1cdc9232a7e623e6250e27528d89771cbb07ecbfef3a80a7f3a6b0c7e04"
+  },
+  "runner": "66a8f5cd1fd15bac9e7541b68539bc9b68fd87a11291cb87116122fd9df1f8ac",
+  "node": "v24.22.1",
+  "tsc": "Version 5.9.3",
+  "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13) (Homebrew)",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "arch": "arm64",
+  "cpu": "arm",
+  "configuration": {}
+}

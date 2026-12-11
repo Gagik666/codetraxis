@@ -163,21 +163,54 @@ export const MAX_RETAINED_PROJECT_BYTES = 512 * 1024;
 export const MAX_GLOBAL_RETAINED_EVENTS = 1000;
 export const MAX_GLOBAL_RETAINED_BYTES = 2 * 1024 * 1024;
 
+export type CallSiteCaptureMode = "off" | "failures" | "all";
+
+export interface RetainedRuntimeMeta {
+  engine: "hermes" | "jsc" | "unknown";
+  platform: "ios" | "android" | "web" | "unknown";
+  dev: boolean | null;
+  buildId?: string;
+}
+
 interface RetainedRuntimeRecord {
   id: string | null;
-  type: "network" | "console";
+  type: "network" | "console" | "error";
+  subtype: string | null;
+  streamId: string | null;
+  sequence: number | null;
+  serverReceivedAt: number;
+  serverArrivalSequence: number;
   transport: string | null;
   method: string | null;
   url: string | null;
   status: number | null;
+  httpStatus: number | null;
   statusText: string | null;
   state: string | null;
+  transportState: string | null;
+  httpOutcome: string | null;
   durationMs: number | null;
   timestamp: number | null;
   level: string | null;
   requestBodyPreview: string | null;
   responseBodyPreview: string | null;
   messagePreview: string | null;
+  errorName: string | null;
+  errorMessage: string | null;
+  errorCode: string | null;
+  errorStack: string | null;
+  callSiteStack: string | null;
+  runtimeMeta: RetainedRuntimeMeta | null;
+  sourceLocation: {
+    projectId: string;
+    relativePath: string;
+    line: number;
+    column: number;
+    functionName?: string;
+    resolution: string;
+  } | null;
+  isFatal: boolean | null;
+  priority: "high" | "normal";
   approxBytes: number;
 }
 
@@ -185,11 +218,38 @@ interface RetainedProjectBucket {
   events: RetainedRuntimeRecord[];
   totalBytes: number;
   lastUpdatedMs: number;
+  evictedNormalCount: number;
+  evictedHighCount: number;
 }
 
 const retainedEventsByProject = new Map<string, RetainedProjectBucket>();
 let globalRetainedEventCount = 0;
 let globalRetainedBytes = 0;
+let nextServerArrivalSequence = 1;
+
+const RETAINED_MAX_USEFUL_FRAMES = 14;
+const RETAINED_MAX_STACK_CHARS = 2048;
+const RETAINED_INTERNAL_FRAME_RE =
+  /InternalBytecode\.js|\(native\)|\[native code\]|codetraxisAgent[\\/]|__tv_|tvFetch|tvXhr/;
+const RETAINED_AXIOS_INTERNAL_FRAME_RE =
+  /\b(?:dispatchXhrRequest|sendRequest|dispatchRequest|\?anon_\d+_httpMethod|httpMethod|\?anon_\d+_request)\b/;
+
+function normalizeRuntimeMeta(raw: unknown): RetainedRuntimeMeta | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  const engine: RetainedRuntimeMeta["engine"] =
+    obj.engine === "hermes" || obj.engine === "jsc" ? obj.engine : "unknown";
+  const platform: RetainedRuntimeMeta["platform"] =
+    obj.platform === "ios" || obj.platform === "android" || obj.platform === "web"
+      ? obj.platform
+      : "unknown";
+  const dev = typeof obj.dev === "boolean" ? obj.dev : null;
+  const buildId =
+    typeof obj.buildId === "string" && /^[A-Za-z0-9._:-]{1,96}$/.test(obj.buildId)
+      ? obj.buildId
+      : undefined;
+  return { engine, platform, dev, ...(buildId ? { buildId } : {}) };
+}
 
 function formatBoundedPreview(value: unknown, maxLen = 400): string | null {
   if (value === undefined || value === null) return null;
@@ -207,13 +267,110 @@ function formatBoundedPreview(value: unknown, maxLen = 400): string | null {
   return scrubbed.length > maxLen ? `${scrubbed.slice(0, maxLen - 3)}...` : scrubbed;
 }
 
-function normalizeRetainedEvent(event: unknown): RetainedRuntimeRecord | null {
+function sanitizeRetainedStack(rawStack: unknown, isCallSite = false): string | null {
+  if (typeof rawStack !== "string" || !rawStack.trim()) return null;
+  const lines = rawStack.split(/\r?\n/);
+  const candidateLines: string[] = [];
+  for (const line of lines) {
+    if (!line || !line.trim()) continue;
+    if (RETAINED_INTERNAL_FRAME_RE.test(line)) {
+      continue;
+    }
+    const scrubbedUrlLine = line.replace(
+      /https?:\/\/[^\s)]+/gi,
+      (m) => {
+        try {
+          const u = new URL(m);
+          if (u.password) u.password = "[REDACTED]";
+          if (u.username) u.username = "[REDACTED]";
+          u.hash = "";
+          u.searchParams.forEach((_, k) => {
+            if (/token|key|secret|pass|auth|sig|jwt|sid|cookie|session/i.test(k)) {
+              u.searchParams.set(k, "[REDACTED]");
+            }
+          });
+          return u.toString();
+        } catch {
+          return m;
+        }
+      }
+    );
+    candidateLines.push(redactSensitiveText(scrubbedUrlLine).text);
+  }
+  if (candidateLines.length === 0) return null;
+  let pool = candidateLines;
+  if (isCallSite) {
+    const withoutAxios = candidateLines.filter((l) => !RETAINED_AXIOS_INTERNAL_FRAME_RE.test(l));
+    if (withoutAxios.length > 0) pool = withoutAxios;
+  }
+  const kept: string[] = [];
+  let frameCount = 0;
+  let totalChars = 0;
+  for (const l of pool) {
+    const isFrame = /^\s*(?:at\s+|[^@\s()]*@)/.test(l);
+    if (isFrame && frameCount >= RETAINED_MAX_USEFUL_FRAMES) break;
+    if (totalChars + l.length + 1 > RETAINED_MAX_STACK_CHARS) break;
+    kept.push(l);
+    totalChars += l.length + 1;
+    if (isFrame) frameCount++;
+  }
+  if (kept.length === 0) return null;
+  const joined = kept.join("\n");
+  return joined.length > RETAINED_MAX_STACK_CHARS
+    ? `${joined.slice(0, RETAINED_MAX_STACK_CHARS - 3)}...`
+    : joined;
+}
+
+function normalizeStreamId(raw: unknown, fallback?: string | null): string | null {
+  if (typeof raw === "string" && raw.trim()) return raw.trim().slice(0, 128);
+  if (typeof fallback === "string" && fallback.trim()) return fallback.trim().slice(0, 128);
+  return null;
+}
+
+function normalizeSequence(raw: unknown): number | null {
+  if (typeof raw === "number" && Number.isInteger(raw) && raw >= 0) return raw;
+  return null;
+}
+
+function normalizeSourceLocation(raw: unknown): RetainedRuntimeRecord["sourceLocation"] {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const value = raw as Record<string, unknown>;
+  const relativePath = typeof value.relativePath === "string" ? value.relativePath.trim() : "";
+  const line = value.line;
+  const column = value.column;
+  if (
+    !relativePath || relativePath.startsWith("/") || relativePath.includes("..") ||
+    typeof value.projectId !== "string" ||
+    typeof line !== "number" || !Number.isInteger(line) || line < 1 ||
+    typeof column !== "number" || !Number.isInteger(column) || column < 1 ||
+    typeof value.resolution !== "string"
+  ) return null;
+  return {
+    projectId: value.projectId.slice(0, 128),
+    relativePath: relativePath.slice(0, 512),
+    line,
+    column,
+    ...(typeof value.functionName === "string" && value.functionName.trim()
+      ? { functionName: value.functionName.trim().slice(0, 160) }
+      : {}),
+    resolution: value.resolution.slice(0, 48),
+  };
+}
+
+function normalizeRetainedEvent(
+  event: unknown,
+  fallbackStreamId?: string | null
+): RetainedRuntimeRecord | null {
   if (!event || typeof event !== "object" || Array.isArray(event)) return null;
   const ev = event as Record<string, unknown>;
-  if (ev.type !== "network" && ev.type !== "console") return null;
+  if (ev.type !== "network" && ev.type !== "console" && ev.type !== "error") return null;
 
   const id = typeof ev.id === "string" && ev.id.trim() ? ev.id.trim().slice(0, 128) : null;
   const ts = typeof ev.timestamp === "number" && Number.isFinite(ev.timestamp) ? ev.timestamp : Date.now();
+  const streamId = normalizeStreamId(ev.streamId, fallbackStreamId);
+  const sequence = normalizeSequence(ev.sequence);
+  const serverReceivedAt = Date.now();
+  const serverArrivalSequence = nextServerArrivalSequence++;
   const durationRaw = typeof ev.durationMs === "number" ? ev.durationMs : ev.duration;
   const durationMs =
     typeof durationRaw === "number" && Number.isFinite(durationRaw) ? durationRaw : null;
@@ -224,62 +381,230 @@ function normalizeRetainedEvent(event: unknown): RetainedRuntimeRecord | null {
     const requestBodyPreview = formatBoundedPreview(ev.requestBody, 280);
     const responseBodyPreview = formatBoundedPreview(ev.responseBody, 360);
     const method = typeof ev.method === "string" ? ev.method.slice(0, 24) : "GET";
-    const transport = typeof ev.transport === "string" ? ev.transport.slice(0, 32) : (typeof ev.source === "string" ? ev.source.slice(0, 32) : null);
+    const transport =
+      typeof ev.transport === "string"
+        ? ev.transport.slice(0, 32)
+        : typeof ev.source === "string"
+          ? ev.source.slice(0, 32)
+          : null;
     const status = typeof ev.status === "number" && Number.isFinite(ev.status) ? ev.status : null;
     const state = typeof ev.state === "string" ? ev.state.slice(0, 32) : null;
+
+    const isWebsocket = transport === "websocket";
+    const httpStatus = isWebsocket ? null : typeof ev.httpStatus === "number" && Number.isFinite(ev.httpStatus) ? ev.httpStatus : status;
+    let transportState = typeof ev.transportState === "string" ? ev.transportState.slice(0, 24) : null;
+    if (!transportState) {
+      if (state === "pending") transportState = "pending";
+      else if (state === "success") transportState = "success";
+      else if (state === "error") transportState = httpStatus !== null && httpStatus > 0 ? "success" : "error";
+    }
+    let httpOutcome: string | null = null;
+    if (!isWebsocket) {
+      if (typeof ev.httpOutcome === "string" && ["success", "failure", "unknown"].includes(ev.httpOutcome)) {
+        httpOutcome = ev.httpOutcome;
+      } else if (transportState === "pending" || transportState === "error" || transportState === "aborted") {
+        httpOutcome = "unknown";
+      } else if (httpStatus !== null && httpStatus > 0) {
+        httpOutcome = httpStatus >= 200 && httpStatus < 400 ? "success" : "failure";
+      } else {
+        httpOutcome = "unknown";
+      }
+    }
+
+    const rawErr = ev.error && typeof ev.error === "object" && !Array.isArray(ev.error)
+      ? (ev.error as Record<string, unknown>)
+      : null;
+    const errorName = rawErr ? formatBoundedPreview(rawErr.name, 80) : null;
+    const errorMessage = rawErr
+      ? formatBoundedPreview(rawErr.message ?? rawErr, 240)
+      : typeof ev.error === "string"
+        ? formatBoundedPreview(ev.error, 240)
+        : null;
+    const errorCode = rawErr && rawErr.code != null ? formatBoundedPreview(String(rawErr.code), 48) : null;
+    const callSiteStack = sanitizeRetainedStack(ev.callSiteStack, true);
+    const runtimeMeta = normalizeRuntimeMeta(ev.runtimeMeta);
+    const sourceLocation = normalizeSourceLocation(ev.sourceLocation);
+
+    const isHighPriority =
+      transportState === "error" ||
+      transportState === "aborted" ||
+      httpOutcome === "failure" ||
+      state === "error" ||
+      (status !== null && status >= 400);
+
     const approxBytes =
-      128 +
+      160 +
       (id?.length ?? 0) +
+      (streamId?.length ?? 0) +
       (url?.length ?? 0) +
       (statusText?.length ?? 0) +
       (requestBodyPreview?.length ?? 0) +
-      (responseBodyPreview?.length ?? 0);
+      (responseBodyPreview?.length ?? 0) +
+      (errorMessage?.length ?? 0) +
+      (callSiteStack?.length ?? 0) +
+      (sourceLocation?.relativePath.length ?? 0);
 
     return {
       id,
       type: "network",
+      subtype: null,
+      streamId,
+      sequence,
+      serverReceivedAt,
+      serverArrivalSequence,
       transport,
       method,
       url,
       status,
+      httpStatus,
       statusText,
       state,
+      transportState,
+      httpOutcome,
       durationMs,
       timestamp: ts,
       level: null,
       requestBodyPreview,
       responseBodyPreview,
       messagePreview: null,
+      errorName,
+      errorMessage,
+      errorCode,
+      errorStack: null,
+      callSiteStack,
+      runtimeMeta,
+      sourceLocation,
+      isFatal: null,
+      priority: isHighPriority ? "high" : "normal",
+      approxBytes,
+    };
+  }
+
+  if (ev.type === "error") {
+    const rawSubtype = typeof ev.subtype === "string" ? ev.subtype.trim() : "";
+    const subtype =
+      rawSubtype === "uncaught_exception" ||
+      rawSubtype === "unhandled_rejection" ||
+      rawSubtype === "react_native_global_error"
+        ? rawSubtype
+        : "uncaught_exception";
+    const errObj =
+      ev.error && typeof ev.error === "object" && !Array.isArray(ev.error)
+        ? (ev.error as Record<string, unknown>)
+        : null;
+    const errorName = formatBoundedPreview(errObj?.name ?? ev.name ?? "Error", 120);
+    const errorMessage = formatBoundedPreview(
+      errObj?.message ?? ev.message ?? (typeof ev.error === "string" ? ev.error : "Unknown error"),
+      1000
+    );
+    const errorCode =
+      errObj?.code != null
+        ? formatBoundedPreview(String(errObj.code), 64)
+        : ev.code != null
+          ? formatBoundedPreview(String(ev.code), 64)
+          : null;
+    const errorStack = sanitizeRetainedStack(errObj?.stack ?? ev.stack, false);
+    const runtimeMeta = normalizeRuntimeMeta(ev.runtimeMeta);
+    const isFatal = typeof ev.isFatal === "boolean" ? ev.isFatal : null;
+
+    const approxBytes =
+      160 +
+      (id?.length ?? 0) +
+      (streamId?.length ?? 0) +
+      (errorName?.length ?? 0) +
+      (errorMessage?.length ?? 0) +
+      (errorStack?.length ?? 0);
+
+    return {
+      id,
+      type: "error",
+      subtype,
+      streamId,
+      sequence,
+      serverReceivedAt,
+      serverArrivalSequence,
+      transport: null,
+      method: null,
+      url: null,
+      status: null,
+      httpStatus: null,
+      statusText: null,
+      state: null,
+      transportState: null,
+      httpOutcome: null,
+      durationMs: null,
+      timestamp: ts,
+      level: "error",
+      requestBodyPreview: null,
+      responseBodyPreview: null,
+      messagePreview: errorMessage,
+      errorName,
+      errorMessage,
+      errorCode,
+      errorStack,
+      callSiteStack: null,
+      runtimeMeta,
+      sourceLocation: null,
+      isFatal,
+      priority: "high",
       approxBytes,
     };
   }
 
   const messagePreview = formatBoundedPreview(ev.args ?? ev.message, 420);
   const level = typeof ev.level === "string" ? ev.level.slice(0, 24) : "log";
-  const approxBytes = 96 + (id?.length ?? 0) + (messagePreview?.length ?? 0);
+  const approxBytes =
+    120 + (id?.length ?? 0) + (streamId?.length ?? 0) + (messagePreview?.length ?? 0);
 
   return {
     id,
     type: "console",
+    subtype: null,
+    streamId,
+    sequence,
+    serverReceivedAt,
+    serverArrivalSequence,
     transport: null,
     method: null,
     url: null,
     status: null,
+    httpStatus: null,
     statusText: null,
     state: null,
+    transportState: null,
+    httpOutcome: null,
     durationMs: null,
     timestamp: ts,
     level,
     requestBodyPreview: null,
     responseBodyPreview: null,
     messagePreview,
+    errorName: null,
+    errorMessage: null,
+    errorCode: null,
+    errorStack: null,
+    callSiteStack: null,
+    runtimeMeta: null,
+    sourceLocation: null,
+    isFatal: null,
+    priority: level === "error" ? "high" : "normal",
     approxBytes,
   };
 }
 
-function evictOldestFromBucket(projectId: string, bucket: RetainedProjectBucket): void {
-  const removed = bucket.events.shift();
+function evictIndexFromBucket(
+  projectId: string,
+  bucket: RetainedProjectBucket,
+  evictIdx: number
+): void {
+  if (evictIdx < 0 || evictIdx >= bucket.events.length) return;
+  const [removed] = bucket.events.splice(evictIdx, 1);
   if (!removed) return;
+  if (removed.priority === "high") {
+    bucket.evictedHighCount += 1;
+  } else {
+    bucket.evictedNormalCount += 1;
+  }
   bucket.totalBytes = Math.max(0, bucket.totalBytes - removed.approxBytes);
   globalRetainedEventCount = Math.max(0, globalRetainedEventCount - 1);
   globalRetainedBytes = Math.max(0, globalRetainedBytes - removed.approxBytes);
@@ -288,38 +613,97 @@ function evictOldestFromBucket(projectId: string, bucket: RetainedProjectBucket)
   }
 }
 
+function evictOldestFromBucket(projectId: string, bucket: RetainedProjectBucket): void {
+  if (bucket.events.length === 0) return;
+  let evictIdx = -1;
+  let bestNormalSeq = Infinity;
+  let bestHighIdx = 0;
+  let bestHighSeq = Infinity;
+
+  for (let i = 0; i < bucket.events.length; i++) {
+    const ev = bucket.events[i]!;
+    if (ev.priority === "normal") {
+      if (ev.serverArrivalSequence < bestNormalSeq) {
+        bestNormalSeq = ev.serverArrivalSequence;
+        evictIdx = i;
+      }
+    } else if (ev.serverArrivalSequence < bestHighSeq) {
+      bestHighSeq = ev.serverArrivalSequence;
+      bestHighIdx = i;
+    }
+  }
+  if (evictIdx < 0) {
+    evictIdx = bestHighIdx;
+  }
+  evictIndexFromBucket(projectId, bucket, evictIdx);
+}
+
 function enforceGlobalRetentionBudget(): void {
   while (
     (globalRetainedEventCount > MAX_GLOBAL_RETAINED_EVENTS ||
       globalRetainedBytes > MAX_GLOBAL_RETAINED_BYTES) &&
     retainedEventsByProject.size > 0
   ) {
-    let oldestPid: string | null = null;
-    let oldestTs = Infinity;
+    let bestNormalPid: string | null = null;
+    let bestNormalIdx = -1;
+    let bestNormalSeq = Infinity;
+
+    let bestHighPid: string | null = null;
+    let bestHighIdx = -1;
+    let bestHighSeq = Infinity;
+
     for (const [pid, b] of retainedEventsByProject.entries()) {
       if (b.events.length === 0) {
         retainedEventsByProject.delete(pid);
         continue;
       }
-      if (b.lastUpdatedMs < oldestTs) {
-        oldestTs = b.lastUpdatedMs;
-        oldestPid = pid;
+      for (let i = 0; i < b.events.length; i++) {
+        const ev = b.events[i]!;
+        if (ev.priority === "normal") {
+          if (ev.serverArrivalSequence < bestNormalSeq) {
+            bestNormalSeq = ev.serverArrivalSequence;
+            bestNormalPid = pid;
+            bestNormalIdx = i;
+          }
+        } else if (ev.serverArrivalSequence < bestHighSeq) {
+          bestHighSeq = ev.serverArrivalSequence;
+          bestHighPid = pid;
+          bestHighIdx = i;
+        }
       }
     }
-    if (!oldestPid) break;
-    const victimBucket = retainedEventsByProject.get(oldestPid);
-    if (!victimBucket) break;
-    evictOldestFromBucket(oldestPid, victimBucket);
+
+    if (bestNormalPid !== null && bestNormalIdx >= 0) {
+      const victimBucket = retainedEventsByProject.get(bestNormalPid);
+      if (!victimBucket) break;
+      evictIndexFromBucket(bestNormalPid, victimBucket, bestNormalIdx);
+    } else if (bestHighPid !== null && bestHighIdx >= 0) {
+      const victimBucket = retainedEventsByProject.get(bestHighPid);
+      if (!victimBucket) break;
+      evictIndexFromBucket(bestHighPid, victimBucket, bestHighIdx);
+    } else {
+      break;
+    }
   }
 }
 
-function upsertRetainedEvent(projectId: string, event: unknown): void {
-  const record = normalizeRetainedEvent(event);
+export function upsertRetainedEvent(
+  projectId: string,
+  event: unknown,
+  fallbackStreamId?: string | null
+): void {
+  const record = normalizeRetainedEvent(event, fallbackStreamId);
   if (!record) return;
 
   let bucket = retainedEventsByProject.get(projectId);
   if (!bucket) {
-    bucket = { events: [], totalBytes: 0, lastUpdatedMs: Date.now() };
+    bucket = {
+      events: [],
+      totalBytes: 0,
+      lastUpdatedMs: Date.now(),
+      evictedNormalCount: 0,
+      evictedHighCount: 0,
+    };
     retainedEventsByProject.set(projectId, bucket);
   }
   bucket.lastUpdatedMs = Date.now();
@@ -366,6 +750,43 @@ export function clearProjectRuntimeRetention(projectIds: string[]): void {
   }
 }
 
+export function getProjectCallSiteCaptureMode(projectIds: string[]): CallSiteCaptureMode {
+  void projectIds;
+  return "all";
+}
+
+export function setProjectCallSiteCaptureMode(
+  projectIds: string[],
+  mode: CallSiteCaptureMode
+): { mode: CallSiteCaptureMode; notifiedAgents: number } {
+  const uniqueIds = Array.from(new Set(projectIds.filter((id): id is string => Boolean(id && id.trim()))));
+  void mode;
+  let notifiedAgents = 0;
+  const seenSockets = new Set<AgentSocket>();
+  const payload = JSON.stringify({
+    kind: "protocol_control",
+    action: "capture_config",
+    captureCallSiteStackMode: "all",
+  });
+  for (const pid of uniqueIds) {
+    const sockets = agentsByProject.get(pid);
+    if (!sockets) continue;
+    for (const sock of sockets) {
+      if (seenSockets.has(sock)) continue;
+      seenSockets.add(sock);
+      try {
+        if (sock.readyState === WebSocket.OPEN) {
+          sock.send(payload);
+          notifiedAgents++;
+        }
+      } catch {
+        /* ignore send errors on closing socket */
+      }
+    }
+  }
+  return { mode: "all", notifiedAgents };
+}
+
 export function getRuntimeRetentionStats(): {
   projectCount: number;
   totalEvents: number;
@@ -391,21 +812,26 @@ export function getRuntimeConnectionSummary(projectIds: string[]): {
   connectedAgents: number;
   connectedViewers: number;
   retainedEvents: number;
+  retainedBytes: number;
 } {
   let connectedAgents = 0;
   let connectedViewers = 0;
   let retainedEvents = 0;
+  let retainedBytes = 0;
   const seenIds = new Set(projectIds.filter(Boolean));
   for (const pid of seenIds) {
     connectedAgents += agentsByProject.get(pid)?.size ?? 0;
     connectedViewers += viewersByProject.get(pid)?.size ?? 0;
-    retainedEvents += retainedEventsByProject.get(pid)?.events.length ?? 0;
+    const bucket = retainedEventsByProject.get(pid);
+    retainedEvents += bucket?.events.length ?? 0;
+    retainedBytes += bucket?.totalBytes ?? 0;
   }
   return {
     agentConnected: connectedAgents > 0,
     connectedAgents,
     connectedViewers,
     retainedEvents,
+    retainedBytes,
   };
 }
 
@@ -415,6 +841,7 @@ export function queryRetainedRuntimeNetworkEvents(
     method?: string;
     status?: string;
     state?: string;
+    streamId?: string;
     search?: string;
     limit?: number;
     offset?: number;
@@ -434,44 +861,69 @@ export function queryRetainedRuntimeNetworkEvents(
   const wantMethod = options.method?.trim().toUpperCase();
   const wantStatus = options.status?.trim().toLowerCase();
   const wantState = options.state?.trim().toLowerCase();
+  const wantStreamId = options.streamId?.trim();
   const wantSearch = options.search?.trim().toLowerCase();
 
   const filtered = combined
     .filter((ev) => {
       if (ev.type !== "network") return false;
+      if (wantStreamId && ev.streamId !== wantStreamId) return false;
       if (wantMethod && String(ev.method ?? "").toUpperCase() !== wantMethod) return false;
       if (wantState && String(ev.state ?? "").toLowerCase() !== wantState) return false;
       if (wantStatus) {
         const code = typeof ev.status === "number" ? ev.status : null;
         if (wantStatus === "4xx" && (code === null || code < 400 || code >= 500)) return false;
         if (wantStatus === "5xx" && (code === null || code < 500 || code >= 600)) return false;
-        if (wantStatus === "error" && String(ev.state ?? "") !== "error" && (code === null || code < 400)) {
+        if (wantStatus === "error" && String(ev.state ?? "") !== "error" && ev.httpOutcome !== "failure" && (code === null || code < 400)) {
           return false;
         }
         if (/^\d{3}$/.test(wantStatus) && code !== Number(wantStatus)) return false;
       }
       if (wantSearch) {
-        const hay = `${String(ev.url ?? "")} ${String(ev.statusText ?? "")}`.toLowerCase();
+        const hay = `${String(ev.url ?? "")} ${String(ev.statusText ?? "")} ${String(ev.errorMessage ?? "")}`.toLowerCase();
         if (!hay.includes(wantSearch)) return false;
       }
       return true;
     })
-    .sort((a, b) => Number(b.timestamp ?? 0) - Number(a.timestamp ?? 0));
+    .sort(
+      (a, b) =>
+        Number(b.timestamp ?? 0) - Number(a.timestamp ?? 0) ||
+        b.serverArrivalSequence - a.serverArrivalSequence
+    );
 
   const offset = Math.max(0, options.offset ?? 0);
   const limit = Math.max(1, Math.min(100, options.limit ?? 25));
   const slice = filtered.slice(offset, offset + limit).map((ev) => ({
     id: ev.id,
+    streamId: ev.streamId,
+    sequence: ev.sequence,
+    serverReceivedAt: ev.serverReceivedAt,
+    serverArrivalSequence: ev.serverArrivalSequence,
     transport: ev.transport,
     method: ev.method ?? "GET",
     url: ev.url,
     status: ev.status,
+    httpStatus: ev.httpStatus,
     statusText: ev.statusText,
     state: ev.state,
+    transportState: ev.transportState,
+    httpOutcome: ev.httpOutcome,
     durationMs: ev.durationMs,
     timestamp: ev.timestamp,
     requestBodyPreview: ev.requestBodyPreview,
     responseBodyPreview: ev.responseBodyPreview,
+    ...(ev.errorMessage || ev.errorName || ev.errorCode
+      ? {
+          errorSummary: {
+            name: ev.errorName,
+            message: ev.errorMessage,
+            code: ev.errorCode,
+          },
+        }
+      : {}),
+    ...(ev.callSiteStack ? { callSiteStack: ev.callSiteStack } : {}),
+    ...(ev.runtimeMeta ? { runtimeMeta: ev.runtimeMeta } : {}),
+    ...(ev.sourceLocation ? { sourceLocation: ev.sourceLocation } : {}),
   }));
 
   return {
@@ -485,6 +937,7 @@ export function queryRetainedRuntimeConsoleEvents(
   projectIds: string[],
   options: {
     level?: string;
+    streamId?: string;
     search?: string;
     limit?: number;
     offset?: number;
@@ -502,25 +955,105 @@ export function queryRetainedRuntimeConsoleEvents(
   }
 
   const wantLevel = options.level?.trim().toLowerCase();
+  const wantStreamId = options.streamId?.trim();
   const wantSearch = options.search?.trim().toLowerCase();
 
   const filtered = combined
     .filter((ev) => {
       if (ev.type !== "console") return false;
+      if (wantStreamId && ev.streamId !== wantStreamId) return false;
       if (wantLevel && String(ev.level ?? "").toLowerCase() !== wantLevel) return false;
       const preview = ev.messagePreview ?? "";
       if (wantSearch && !preview.toLowerCase().includes(wantSearch)) return false;
       return true;
     })
-    .sort((a, b) => Number(b.timestamp ?? 0) - Number(a.timestamp ?? 0));
+    .sort(
+      (a, b) =>
+        Number(b.timestamp ?? 0) - Number(a.timestamp ?? 0) ||
+        b.serverArrivalSequence - a.serverArrivalSequence
+    );
 
   const offset = Math.max(0, options.offset ?? 0);
   const limit = Math.max(1, Math.min(100, options.limit ?? 25));
   const slice = filtered.slice(offset, offset + limit).map((ev) => ({
     id: ev.id,
+    streamId: ev.streamId,
+    sequence: ev.sequence,
+    serverReceivedAt: ev.serverReceivedAt,
+    serverArrivalSequence: ev.serverArrivalSequence,
     level: ev.level ?? "log",
     messagePreview: ev.messagePreview,
     timestamp: ev.timestamp,
+  }));
+
+  return {
+    totalMatched: filtered.length,
+    returnedCount: slice.length,
+    items: slice,
+  };
+}
+
+export function queryRetainedRuntimeErrorEvents(
+  projectIds: string[],
+  options: {
+    subtype?: string;
+    streamId?: string;
+    search?: string;
+    limit?: number;
+    offset?: number;
+  } = {}
+): {
+  totalMatched: number;
+  returnedCount: number;
+  items: Array<Record<string, unknown>>;
+} {
+  const seenIds = new Set(projectIds.filter(Boolean));
+  const combined: RetainedRuntimeRecord[] = [];
+  for (const pid of seenIds) {
+    const bucket = retainedEventsByProject.get(pid);
+    if (bucket) combined.push(...bucket.events);
+  }
+
+  const wantSubtype = options.subtype?.trim().toLowerCase();
+  const wantStreamId = options.streamId?.trim();
+  const wantSearch = options.search?.trim().toLowerCase();
+
+  const filtered = combined
+    .filter((ev) => {
+      if (ev.type !== "error") return false;
+      if (wantStreamId && ev.streamId !== wantStreamId) return false;
+      if (wantSubtype && String(ev.subtype ?? "").toLowerCase() !== wantSubtype) return false;
+      if (wantSearch) {
+        const hay = `${String(ev.errorName ?? "")} ${String(ev.errorMessage ?? "")} ${String(ev.errorCode ?? "")} ${String(ev.errorStack ?? "")}`.toLowerCase();
+        if (!hay.includes(wantSearch)) return false;
+      }
+      return true;
+    })
+    .sort(
+      (a, b) =>
+        Number(b.timestamp ?? 0) - Number(a.timestamp ?? 0) ||
+        b.serverArrivalSequence - a.serverArrivalSequence
+    );
+
+  const offset = Math.max(0, options.offset ?? 0);
+  const limit = Math.max(1, Math.min(100, options.limit ?? 25));
+  const slice = filtered.slice(offset, offset + limit).map((ev) => ({
+    id: ev.id,
+    type: "error",
+    subtype: ev.subtype ?? "uncaught_exception",
+    streamId: ev.streamId,
+    sequence: ev.sequence,
+    serverReceivedAt: ev.serverReceivedAt,
+    serverArrivalSequence: ev.serverArrivalSequence,
+    timestamp: ev.timestamp,
+    error: {
+      name: ev.errorName ?? "Error",
+      message: ev.errorMessage ?? "Unknown error",
+      ...(ev.errorCode ? { code: ev.errorCode } : {}),
+      ...(ev.errorStack ? { stack: ev.errorStack } : {}),
+    },
+    ...(ev.isFatal !== null ? { isFatal: ev.isFatal } : {}),
+    ...(ev.runtimeMeta ? { runtimeMeta: ev.runtimeMeta } : {}),
   }));
 
   return {
@@ -1394,12 +1927,50 @@ export function getHubDiagnostics(): HubDiagnostics {
 // Server initialization
 // ══════════════════════════════════════════════════════════════════════════
 
-export function setupDebugHub(httpServer: Server) {
+export interface DebugHubSourceEnrichmentOptions {
+  enrichNetworkEvent?: (
+    projectId: string,
+    event: Record<string, unknown>
+  ) => Promise<Record<string, unknown> | null>;
+}
+
+export function setupDebugHub(
+  httpServer: Server,
+  enrichmentOptions: DebugHubSourceEnrichmentOptions = {}
+) {
   // ── WebSocket для агента (/agent) ──────────────────────────────────────
   const agentWss = new WebSocketServer({
     noServer: true,
     maxPayload: MAX_WS_PAYLOAD_BYTES,
   });
+  const pendingSourceEnrichment = new Set<string>();
+
+  const scheduleSourceEnrichment = (projectId: string, event: unknown) => {
+    if (!event || typeof event !== "object" || Array.isArray(event)) return;
+    const networkEvent = event as Record<string, unknown>;
+    if (!enrichmentOptions.enrichNetworkEvent || networkEvent.type !== "network") return;
+    if (typeof networkEvent.id !== "string" || typeof networkEvent.callSiteStack !== "string") return;
+    const key = `${projectId}:${networkEvent.id}`;
+    if (pendingSourceEnrichment.has(key)) return;
+    pendingSourceEnrichment.add(key);
+    void enrichmentOptions.enrichNetworkEvent(projectId, networkEvent)
+      .then((sourceMetadata) => {
+        if (!sourceMetadata) return;
+        const enriched = { ...networkEvent, ...sourceMetadata };
+        upsertRetainedEvent(projectId, enriched);
+        const viewers = viewersByProject.get(projectId);
+        if (!viewers) return;
+        const serialized = JSON.stringify(enriched);
+        const seq = nextSequence(projectId);
+        for (const viewer of Array.from(viewers)) {
+          const state = viewerStates.get(viewer);
+          if (!state || state.closing || viewer.readyState !== WebSocket.OPEN) continue;
+          deliverToViewer(state, serialized, false, 1, seq, seq);
+        }
+      })
+      .catch(() => {})
+      .finally(() => pendingSourceEnrichment.delete(key));
+  };
 
   agentWss.on("connection", (socket: AgentSocket, req: IncomingMessage) => {
     const { projectId } = extractUrlDetails(req);
@@ -1417,7 +1988,7 @@ export function setupDebugHub(httpServer: Server) {
     }
     agentsByProject.get(projectId)!.add(socket);
 
-    // Advertise batching capability to new agents
+    // Advertise batching and the always-on call-site capture behavior to new agents.
     try {
       if (socket.readyState === WebSocket.OPEN) {
         socket.send(
@@ -1426,6 +1997,13 @@ export function setupDebugHub(httpServer: Server) {
             action: "capabilities",
             protocolVersion: 2,
             capabilities: ["event_batch_v1"],
+          })
+        );
+        socket.send(
+          JSON.stringify({
+            kind: "protocol_control",
+            action: "capture_config",
+            captureCallSiteStackMode: "all",
           })
         );
       }
@@ -1451,8 +2029,10 @@ export function setupDebugHub(httpServer: Server) {
         if (!isValidBatchFrame(parsed)) return;
         if (parsed.events.length === 0) return;
 
+        const batchStreamId = typeof parsed.streamId === "string" ? parsed.streamId : null;
         for (const ev of parsed.events) {
-          upsertRetainedEvent(projectId, ev);
+          upsertRetainedEvent(projectId, ev, batchStreamId);
+          scheduleSourceEnrichment(projectId, ev);
         }
 
         const viewers = viewersByProject.get(projectId);
@@ -1489,6 +2069,7 @@ export function setupDebugHub(httpServer: Server) {
       }
 
       upsertRetainedEvent(projectId, parsed);
+      scheduleSourceEnrichment(projectId, parsed);
 
       const viewers = viewersByProject.get(projectId);
       if (!viewers || viewers.size === 0) return;

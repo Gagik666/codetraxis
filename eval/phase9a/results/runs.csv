@@ -1,0 +1,1 @@
+order,runId,taskId,repetition,arm,repositoryRevision,snapshotSha256,provider,modelId,status,inputTokens,outputTokens,cachedInputTokens,reasoningTokens,totalTokens,wallTimeMs,toolCalls,failedCalls,directFileReads,responseBytes,correctness,evidenceCompleteness,criticalErrors

@@ -229,6 +229,7 @@ async function runTests() {
     const symDetails = await svc.getNodeDetails(idA, compHit.node.nodeId);
     assert.equal(symDetails.node.navigation?.filePath, "src/components/CheckoutForm.tsx");
     assert.ok(symDetails.node.navigation?.startLine >= 4);
+    assert.equal((await svc.getNodeDetails(idA, compHit.node.entityId)).node.nodeId, symDetails.node.nodeId);
 
     console.log("[4/5] Dependency path tracing (found + no path) & catalog queries...");
     const appFileRec = await getFileByPath(handleA.canonicalRoot, "src/App.tsx");
@@ -238,7 +239,7 @@ async function runTests() {
 
     // App.tsx -> CheckoutForm.tsx -> useCartTotal.ts -> format.ts (3 hops!)
     const pathFound = await svc.tracePath(idA, {
-      fromNodeId: appNodeId,
+      fromNodeId: String(appFileRec.fileId),
       toNodeId: formatNodeId,
       maxDepth: 5,
       direction: "outgoing",

@@ -1,0 +1,5672 @@
+[
+  {
+    "dataset": "halper",
+    "split": "blind",
+    "view": "contextPack",
+    "budget": 1500,
+    "tasks": 6,
+    "successes": 6,
+    "search60": {
+      "files": {
+        "recall": 0.60556,
+        "precision": 0.11387,
+        "mrr": 0.70635,
+        "ndcg8": 0.46641
+      },
+      "symbols": {
+        "recall": 0.3,
+        "precision": 0.05055,
+        "mrr": 0.33333,
+        "ndcg8": 0.19555
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.63889,
+        "precision": 0.11948,
+        "mrr": 0.70635,
+        "ndcg8": 0.46641
+      },
+      "symbols": {
+        "recall": 0.26667,
+        "precision": 0.04365,
+        "mrr": 0.33333,
+        "ndcg8": 0.19555
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 0.63889,
+        "precision": 0.09222,
+        "mrr": 0.70635,
+        "ndcg8": 0.46641
+      },
+      "symbols": {
+        "recall": 0.3,
+        "precision": 0.04394,
+        "mrr": 0.33333,
+        "ndcg8": 0.19555
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.60556,
+        "precision": 0.16898,
+        "mrr": 0.70833,
+        "ndcg8": 0.45864
+      },
+      "symbols": {
+        "recall": 0.33333,
+        "precision": 0.0699,
+        "mrr": 0.33099,
+        "ndcg8": 0.17541
+      },
+      "verifiedEdges": {
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.48333,
+        "precision": 0.27407,
+        "mrr": 0.71852,
+        "ndcg8": 0.45864
+      },
+      "symbols": {
+        "recall": 0.11667,
+        "precision": 0.25,
+        "mrr": 0.33333,
+        "ndcg8": 0.16264
+      },
+      "verifiedEdges": {
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.60556,
+        "precision": 0.16898,
+        "mrr": 0.71852,
+        "ndcg8": 0.45864
+      },
+      "symbols": {
+        "recall": 0.33333,
+        "precision": 0.0699,
+        "mrr": 0.3636,
+        "ndcg8": 0.16264
+      },
+      "verifiedEdges": {
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      }
+    },
+    "bytes": 5571.667,
+    "estimatedTokens": 1393.333,
+    "continuationBytes": 86295.833,
+    "ms": 687.236,
+    "cpuMs": 1113.047,
+    "pages": 16.5,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.45556,
+      "precision": 0.28333,
+      "mrr": 0.7,
+      "ndcg8": 0.45864
+    },
+    "rawRankedFiles": {
+      "recall": 0.45556,
+      "precision": 0.28333,
+      "mrr": 0.7,
+      "ndcg8": 0.45864
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.3,
+      "precision": 0.06503,
+      "mrr": 0.32222,
+      "ndcg8": 0.17541
+    },
+    "peakProcessKiB": 453552,
+    "countsMean": {
+      "deferredCount": 135,
+      "deliveredCount": 3.33,
+      "deliveredVerifiedCount": 2.17,
+      "discoveredCount": 190,
+      "omittedCount": 135,
+      "selectedCount": 3.33,
+      "upstreamOmittedCount": 62,
+      "verifiedCount": 18
+    },
+    "missingFirstPage": {
+      "files": {
+        "absent_at_candidate_boundary": 11,
+        "response_budget_or_projection": 3,
+        "candidate_to_assembly": 1
+      },
+      "symbols": {
+        "absent_at_candidate_boundary": 16,
+        "response_budget_or_projection": 6,
+        "lexical_hit_lost_before_ranked_window": 1
+      },
+      "edges": {
+        "no_exact_resolved_index_reference": 4
+      }
+    },
+    "firstTwoEdgePathRecall": 0,
+    "cumulativeTwoEdgePathRecall": 0
+  },
+  {
+    "dataset": "halper",
+    "split": "blind",
+    "view": "contextPack",
+    "budget": 2000,
+    "tasks": 6,
+    "successes": 6,
+    "search60": {
+      "files": {
+        "recall": 0.60556,
+        "precision": 0.11387,
+        "mrr": 0.70635,
+        "ndcg8": 0.46641
+      },
+      "symbols": {
+        "recall": 0.3,
+        "precision": 0.05055,
+        "mrr": 0.33333,
+        "ndcg8": 0.19555
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.63889,
+        "precision": 0.11948,
+        "mrr": 0.70635,
+        "ndcg8": 0.46641
+      },
+      "symbols": {
+        "recall": 0.26667,
+        "precision": 0.04365,
+        "mrr": 0.33333,
+        "ndcg8": 0.19555
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 0.63889,
+        "precision": 0.09222,
+        "mrr": 0.70635,
+        "ndcg8": 0.46641
+      },
+      "symbols": {
+        "recall": 0.3,
+        "precision": 0.04394,
+        "mrr": 0.33333,
+        "ndcg8": 0.19555
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.60556,
+        "precision": 0.16898,
+        "mrr": 0.70833,
+        "ndcg8": 0.45864
+      },
+      "symbols": {
+        "recall": 0.33333,
+        "precision": 0.0699,
+        "mrr": 0.33099,
+        "ndcg8": 0.17541
+      },
+      "verifiedEdges": {
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.48333,
+        "precision": 0.27475,
+        "mrr": 0.71852,
+        "ndcg8": 0.45864
+      },
+      "symbols": {
+        "recall": 0.15,
+        "precision": 0.19444,
+        "mrr": 0.33333,
+        "ndcg8": 0.16577
+      },
+      "verifiedEdges": {
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.60556,
+        "precision": 0.16898,
+        "mrr": 0.71852,
+        "ndcg8": 0.45864
+      },
+      "symbols": {
+        "recall": 0.33333,
+        "precision": 0.0699,
+        "mrr": 0.35169,
+        "ndcg8": 0.16577
+      },
+      "verifiedEdges": {
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      }
+    },
+    "bytes": 7836.833,
+    "estimatedTokens": 1959.5,
+    "continuationBytes": 82262.333,
+    "ms": 712.118,
+    "cpuMs": 1150.927,
+    "pages": 11.333,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.45556,
+      "precision": 0.28333,
+      "mrr": 0.7,
+      "ndcg8": 0.45864
+    },
+    "rawRankedFiles": {
+      "recall": 0.45556,
+      "precision": 0.28333,
+      "mrr": 0.7,
+      "ndcg8": 0.45864
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.3,
+      "precision": 0.06503,
+      "mrr": 0.32222,
+      "ndcg8": 0.17541
+    },
+    "peakProcessKiB": 453552,
+    "countsMean": {
+      "deferredCount": 131.17,
+      "deliveredCount": 7.17,
+      "deliveredVerifiedCount": 3.33,
+      "discoveredCount": 190,
+      "omittedCount": 131.17,
+      "selectedCount": 7.17,
+      "upstreamOmittedCount": 62,
+      "verifiedCount": 18
+    },
+    "missingFirstPage": {
+      "files": {
+        "absent_at_candidate_boundary": 11,
+        "response_budget_or_projection": 3,
+        "candidate_to_assembly": 1
+      },
+      "symbols": {
+        "absent_at_candidate_boundary": 16,
+        "response_budget_or_projection": 5,
+        "lexical_hit_lost_before_ranked_window": 1
+      },
+      "edges": {
+        "no_exact_resolved_index_reference": 4
+      }
+    },
+    "firstTwoEdgePathRecall": 0,
+    "cumulativeTwoEdgePathRecall": 0
+  },
+  {
+    "dataset": "halper",
+    "split": "blind",
+    "view": "contextPack",
+    "budget": 4000,
+    "tasks": 6,
+    "successes": 6,
+    "search60": {
+      "files": {
+        "recall": 0.60556,
+        "precision": 0.11387,
+        "mrr": 0.70635,
+        "ndcg8": 0.46641
+      },
+      "symbols": {
+        "recall": 0.3,
+        "precision": 0.05055,
+        "mrr": 0.33333,
+        "ndcg8": 0.19555
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.63889,
+        "precision": 0.11948,
+        "mrr": 0.70635,
+        "ndcg8": 0.46641
+      },
+      "symbols": {
+        "recall": 0.26667,
+        "precision": 0.04365,
+        "mrr": 0.33333,
+        "ndcg8": 0.19555
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 0.63889,
+        "precision": 0.09222,
+        "mrr": 0.70635,
+        "ndcg8": 0.46641
+      },
+      "symbols": {
+        "recall": 0.3,
+        "precision": 0.04394,
+        "mrr": 0.33333,
+        "ndcg8": 0.19555
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.60556,
+        "precision": 0.16898,
+        "mrr": 0.70833,
+        "ndcg8": 0.45864
+      },
+      "symbols": {
+        "recall": 0.33333,
+        "precision": 0.0699,
+        "mrr": 0.33099,
+        "ndcg8": 0.17541
+      },
+      "verifiedEdges": {
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.48333,
+        "precision": 0.26852,
+        "mrr": 0.71852,
+        "ndcg8": 0.45864
+      },
+      "symbols": {
+        "recall": 0.15,
+        "precision": 0.18056,
+        "mrr": 0.33333,
+        "ndcg8": 0.16577
+      },
+      "verifiedEdges": {
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.60556,
+        "precision": 0.16898,
+        "mrr": 0.71852,
+        "ndcg8": 0.45864
+      },
+      "symbols": {
+        "recall": 0.33333,
+        "precision": 0.0699,
+        "mrr": 0.35169,
+        "ndcg8": 0.16577
+      },
+      "verifiedEdges": {
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      }
+    },
+    "bytes": 15821.667,
+    "estimatedTokens": 3955.833,
+    "continuationBytes": 72130.5,
+    "ms": 808.944,
+    "cpuMs": 1293.822,
+    "pages": 5,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.45556,
+      "precision": 0.28333,
+      "mrr": 0.7,
+      "ndcg8": 0.45864
+    },
+    "rawRankedFiles": {
+      "recall": 0.45556,
+      "precision": 0.28333,
+      "mrr": 0.7,
+      "ndcg8": 0.45864
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.3,
+      "precision": 0.06503,
+      "mrr": 0.32222,
+      "ndcg8": 0.17541
+    },
+    "peakProcessKiB": 453552,
+    "countsMean": {
+      "deferredCount": 117.5,
+      "deliveredCount": 20.83,
+      "deliveredVerifiedCount": 7.17,
+      "discoveredCount": 190,
+      "omittedCount": 117.5,
+      "selectedCount": 20.83,
+      "upstreamOmittedCount": 62,
+      "verifiedCount": 18
+    },
+    "missingFirstPage": {
+      "files": {
+        "absent_at_candidate_boundary": 11,
+        "response_budget_or_projection": 3,
+        "candidate_to_assembly": 1
+      },
+      "symbols": {
+        "absent_at_candidate_boundary": 16,
+        "response_budget_or_projection": 5,
+        "lexical_hit_lost_before_ranked_window": 1
+      },
+      "edges": {
+        "no_exact_resolved_index_reference": 4
+      }
+    },
+    "firstTwoEdgePathRecall": 0,
+    "cumulativeTwoEdgePathRecall": 0
+  },
+  {
+    "dataset": "halper",
+    "split": "blind",
+    "view": "navigation",
+    "budget": 1500,
+    "tasks": 6,
+    "successes": 6,
+    "search60": {
+      "files": {
+        "recall": 0.60556,
+        "precision": 0.11387,
+        "mrr": 0.70635,
+        "ndcg8": 0.46641
+      },
+      "symbols": {
+        "recall": 0.3,
+        "precision": 0.05055,
+        "mrr": 0.33333,
+        "ndcg8": 0.19555
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.63889,
+        "precision": 0.11948,
+        "mrr": 0.70635,
+        "ndcg8": 0.46641
+      },
+      "symbols": {
+        "recall": 0.26667,
+        "precision": 0.04365,
+        "mrr": 0.33333,
+        "ndcg8": 0.19555
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 0.63889,
+        "precision": 0.09222,
+        "mrr": 0.70635,
+        "ndcg8": 0.46641
+      },
+      "symbols": {
+        "recall": 0.3,
+        "precision": 0.04394,
+        "mrr": 0.33333,
+        "ndcg8": 0.19555
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.53889,
+        "precision": 0.20925,
+        "mrr": 0.71282,
+        "ndcg8": 0.45864
+      },
+      "symbols": {
+        "recall": 0.3,
+        "precision": 0.11644,
+        "mrr": 0.34306,
+        "ndcg8": 0.19325
+      },
+      "verifiedEdges": {
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.43889,
+        "precision": 0.25556,
+        "mrr": 0.55185,
+        "ndcg8": 0.36259
+      },
+      "symbols": {
+        "recall": 0.23333,
+        "precision": 0.17956,
+        "mrr": 0.32639,
+        "ndcg8": 0.19765
+      },
+      "verifiedEdges": {
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.53889,
+        "precision": 0.24646,
+        "mrr": 0.57566,
+        "ndcg8": 0.38143
+      },
+      "symbols": {
+        "recall": 0.3,
+        "precision": 0.11644,
+        "mrr": 0.33921,
+        "ndcg8": 0.19765
+      },
+      "verifiedEdges": {
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      }
+    },
+    "bytes": 5857.667,
+    "estimatedTokens": 1464.833,
+    "continuationBytes": 30438,
+    "ms": 635.711,
+    "cpuMs": 1057.613,
+    "pages": 5.333,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.26667,
+      "precision": 0.28333,
+      "mrr": 0.5,
+      "ndcg8": 0.30798
+    },
+    "rawRankedFiles": {
+      "recall": 0.45556,
+      "precision": 0.28333,
+      "mrr": 0.7,
+      "ndcg8": 0.45864
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.225,
+      "precision": 0.1,
+      "mrr": 0.32222,
+      "ndcg8": 0.17541
+    },
+    "peakProcessKiB": 453552,
+    "countsMean": {},
+    "missingFirstPage": {
+      "files": {
+        "absent_at_candidate_boundary": 10,
+        "candidate_to_assembly": 4,
+        "response_budget_or_projection": 3
+      },
+      "symbols": {
+        "absent_at_candidate_boundary": 15,
+        "candidate_to_assembly": 2,
+        "lexical_hit_lost_before_ranked_window": 1,
+        "response_budget_or_projection": 2
+      },
+      "edges": {
+        "no_exact_resolved_index_reference": 4
+      }
+    },
+    "firstTwoEdgePathRecall": 0,
+    "cumulativeTwoEdgePathRecall": 0
+  },
+  {
+    "dataset": "halper",
+    "split": "blind",
+    "view": "navigation",
+    "budget": 2000,
+    "tasks": 6,
+    "successes": 6,
+    "search60": {
+      "files": {
+        "recall": 0.60556,
+        "precision": 0.11387,
+        "mrr": 0.70635,
+        "ndcg8": 0.46641
+      },
+      "symbols": {
+        "recall": 0.3,
+        "precision": 0.05055,
+        "mrr": 0.33333,
+        "ndcg8": 0.19555
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.63889,
+        "precision": 0.11948,
+        "mrr": 0.70635,
+        "ndcg8": 0.46641
+      },
+      "symbols": {
+        "recall": 0.26667,
+        "precision": 0.04365,
+        "mrr": 0.33333,
+        "ndcg8": 0.19555
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 0.63889,
+        "precision": 0.09222,
+        "mrr": 0.70635,
+        "ndcg8": 0.46641
+      },
+      "symbols": {
+        "recall": 0.3,
+        "precision": 0.04394,
+        "mrr": 0.33333,
+        "ndcg8": 0.19555
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.53889,
+        "precision": 0.20925,
+        "mrr": 0.71282,
+        "ndcg8": 0.45864
+      },
+      "symbols": {
+        "recall": 0.3,
+        "precision": 0.11644,
+        "mrr": 0.34306,
+        "ndcg8": 0.19325
+      },
+      "verifiedEdges": {
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.50556,
+        "precision": 0.23952,
+        "mrr": 0.71515,
+        "ndcg8": 0.43677
+      },
+      "symbols": {
+        "recall": 0.26667,
+        "precision": 0.12454,
+        "mrr": 0.32639,
+        "ndcg8": 0.19325
+      },
+      "verifiedEdges": {
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.53889,
+        "precision": 0.24646,
+        "mrr": 0.71515,
+        "ndcg8": 0.43677
+      },
+      "symbols": {
+        "recall": 0.3,
+        "precision": 0.11644,
+        "mrr": 0.33921,
+        "ndcg8": 0.19325
+      },
+      "verifiedEdges": {
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      }
+    },
+    "bytes": 7871.333,
+    "estimatedTokens": 1968,
+    "continuationBytes": 27740.333,
+    "ms": 707.958,
+    "cpuMs": 1150.395,
+    "pages": 4,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.42222,
+      "precision": 0.29722,
+      "mrr": 0.7,
+      "ndcg8": 0.43677
+    },
+    "rawRankedFiles": {
+      "recall": 0.45556,
+      "precision": 0.28333,
+      "mrr": 0.7,
+      "ndcg8": 0.45864
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.225,
+      "precision": 0.1,
+      "mrr": 0.32222,
+      "ndcg8": 0.17541
+    },
+    "peakProcessKiB": 453552,
+    "countsMean": {},
+    "missingFirstPage": {
+      "files": {
+        "absent_at_candidate_boundary": 10,
+        "candidate_to_assembly": 4,
+        "response_budget_or_projection": 1
+      },
+      "symbols": {
+        "absent_at_candidate_boundary": 15,
+        "candidate_to_assembly": 2,
+        "lexical_hit_lost_before_ranked_window": 1,
+        "response_budget_or_projection": 1
+      },
+      "edges": {
+        "no_exact_resolved_index_reference": 4
+      }
+    },
+    "firstTwoEdgePathRecall": 0,
+    "cumulativeTwoEdgePathRecall": 0
+  },
+  {
+    "dataset": "halper",
+    "split": "blind",
+    "view": "navigation",
+    "budget": 4000,
+    "tasks": 6,
+    "successes": 6,
+    "search60": {
+      "files": {
+        "recall": 0.60556,
+        "precision": 0.11387,
+        "mrr": 0.70635,
+        "ndcg8": 0.46641
+      },
+      "symbols": {
+        "recall": 0.3,
+        "precision": 0.05055,
+        "mrr": 0.33333,
+        "ndcg8": 0.19555
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.63889,
+        "precision": 0.11948,
+        "mrr": 0.70635,
+        "ndcg8": 0.46641
+      },
+      "symbols": {
+        "recall": 0.26667,
+        "precision": 0.04365,
+        "mrr": 0.33333,
+        "ndcg8": 0.19555
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 0.63889,
+        "precision": 0.09222,
+        "mrr": 0.70635,
+        "ndcg8": 0.46641
+      },
+      "symbols": {
+        "recall": 0.3,
+        "precision": 0.04394,
+        "mrr": 0.33333,
+        "ndcg8": 0.19555
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.53889,
+        "precision": 0.20925,
+        "mrr": 0.71282,
+        "ndcg8": 0.45864
+      },
+      "symbols": {
+        "recall": 0.3,
+        "precision": 0.11644,
+        "mrr": 0.34306,
+        "ndcg8": 0.19325
+      },
+      "verifiedEdges": {
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.53889,
+        "precision": 0.24646,
+        "mrr": 0.71515,
+        "ndcg8": 0.45864
+      },
+      "symbols": {
+        "recall": 0.3,
+        "precision": 0.11644,
+        "mrr": 0.34306,
+        "ndcg8": 0.19325
+      },
+      "verifiedEdges": {
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.53889,
+        "precision": 0.24646,
+        "mrr": 0.71515,
+        "ndcg8": 0.45864
+      },
+      "symbols": {
+        "recall": 0.3,
+        "precision": 0.11644,
+        "mrr": 0.34306,
+        "ndcg8": 0.19325
+      },
+      "verifiedEdges": {
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      }
+    },
+    "bytes": 12739.833,
+    "estimatedTokens": 3185.167,
+    "continuationBytes": 23659.833,
+    "ms": 724.429,
+    "cpuMs": 1173.213,
+    "pages": 1.833,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.45556,
+      "precision": 0.28333,
+      "mrr": 0.7,
+      "ndcg8": 0.45864
+    },
+    "rawRankedFiles": {
+      "recall": 0.45556,
+      "precision": 0.28333,
+      "mrr": 0.7,
+      "ndcg8": 0.45864
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.225,
+      "precision": 0.1,
+      "mrr": 0.32222,
+      "ndcg8": 0.17541
+    },
+    "peakProcessKiB": 453552,
+    "countsMean": {},
+    "missingFirstPage": {
+      "files": {
+        "absent_at_candidate_boundary": 10,
+        "candidate_to_assembly": 4
+      },
+      "symbols": {
+        "absent_at_candidate_boundary": 15,
+        "candidate_to_assembly": 2,
+        "lexical_hit_lost_before_ranked_window": 1
+      },
+      "edges": {
+        "no_exact_resolved_index_reference": 4
+      }
+    },
+    "firstTwoEdgePathRecall": 0,
+    "cumulativeTwoEdgePathRecall": 0
+  },
+  {
+    "dataset": "halper",
+    "split": "dev",
+    "view": "contextPack",
+    "budget": 1500,
+    "tasks": 12,
+    "successes": 12,
+    "search60": {
+      "files": {
+        "recall": 0.9,
+        "precision": 0.10716,
+        "mrr": 0.8125,
+        "ndcg8": 0.63813
+      },
+      "symbols": {
+        "recall": 0.53472,
+        "precision": 0.10885,
+        "mrr": 0.84524,
+        "ndcg8": 0.52118
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.79444,
+        "precision": 0.10722,
+        "mrr": 0.8125,
+        "ndcg8": 0.62806
+      },
+      "symbols": {
+        "recall": 0.4875,
+        "precision": 0.10055,
+        "mrr": 0.84524,
+        "ndcg8": 0.49718
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 0.92083,
+        "precision": 0.09365,
+        "mrr": 0.85417,
+        "ndcg8": 0.69726
+      },
+      "symbols": {
+        "recall": 0.59722,
+        "precision": 0.0991,
+        "mrr": 0.92857,
+        "ndcg8": 0.57424
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.86944,
+        "precision": 0.20123,
+        "mrr": 0.89583,
+        "ndcg8": 0.75329
+      },
+      "symbols": {
+        "recall": 0.61389,
+        "precision": 0.11932,
+        "mrr": 0.86607,
+        "ndcg8": 0.54671
+      },
+      "verifiedEdges": {
+        "recall": 0.1875,
+        "precision": 0.19583,
+        "mrr": 0.625,
+        "ndcg8": 0.25677
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.75417,
+        "precision": 0.38958,
+        "mrr": 0.89583,
+        "ndcg8": 0.75329
+      },
+      "symbols": {
+        "recall": 0.23611,
+        "precision": 0.41667,
+        "mrr": 0.58333,
+        "ndcg8": 0.30102
+      },
+      "verifiedEdges": {
+        "recall": 0.125,
+        "precision": 0.375,
+        "mrr": 0.5,
+        "ndcg8": 0.19519
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.86944,
+        "precision": 0.20123,
+        "mrr": 0.89583,
+        "ndcg8": 0.75329
+      },
+      "symbols": {
+        "recall": 0.61389,
+        "precision": 0.11932,
+        "mrr": 0.64113,
+        "ndcg8": 0.41283
+      },
+      "verifiedEdges": {
+        "recall": 0.1875,
+        "precision": 0.19583,
+        "mrr": 0.58333,
+        "ndcg8": 0.24399
+      }
+    },
+    "bytes": 5561.083,
+    "estimatedTokens": 1390.5,
+    "continuationBytes": 94381.083,
+    "ms": 582.067,
+    "cpuMs": 928.469,
+    "pages": 17.833,
+    "oversize": 0.083,
+    "rankedFiles": {
+      "recall": 0.75417,
+      "precision": 0.40625,
+      "mrr": 0.89583,
+      "ndcg8": 0.75329
+    },
+    "rawRankedFiles": {
+      "recall": 0.75417,
+      "precision": 0.40625,
+      "mrr": 0.89583,
+      "ndcg8": 0.75329
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.59722,
+      "precision": 0.12705,
+      "mrr": 0.86607,
+      "ndcg8": 0.54671
+    },
+    "peakProcessKiB": 453552,
+    "countsMean": {
+      "deferredCount": 148.42,
+      "deliveredCount": 3.08,
+      "deliveredVerifiedCount": 1.75,
+      "discoveredCount": 209.25,
+      "omittedCount": 148.42,
+      "selectedCount": 3.08,
+      "upstreamOmittedCount": 57.75,
+      "verifiedCount": 20.25
+    },
+    "missingFirstPage": {
+      "files": {
+        "candidate_to_assembly": 4,
+        "response_budget_or_projection": 7,
+        "absent_at_candidate_boundary": 2
+      },
+      "symbols": {
+        "absent_at_candidate_boundary": 19,
+        "response_budget_or_projection": 19
+      },
+      "edges": {
+        "resolved_not_observed_in_exploration": 3,
+        "no_exact_resolved_index_reference": 7,
+        "indexed_relation_without_verified_match": 2,
+        "response_budget_or_projection": 1
+      }
+    },
+    "firstTwoEdgePathRecall": 0,
+    "cumulativeTwoEdgePathRecall": 0
+  },
+  {
+    "dataset": "halper",
+    "split": "dev",
+    "view": "contextPack",
+    "budget": 2000,
+    "tasks": 12,
+    "successes": 12,
+    "search60": {
+      "files": {
+        "recall": 0.9,
+        "precision": 0.10716,
+        "mrr": 0.8125,
+        "ndcg8": 0.63813
+      },
+      "symbols": {
+        "recall": 0.53472,
+        "precision": 0.10885,
+        "mrr": 0.84524,
+        "ndcg8": 0.52118
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.79444,
+        "precision": 0.10722,
+        "mrr": 0.8125,
+        "ndcg8": 0.62806
+      },
+      "symbols": {
+        "recall": 0.4875,
+        "precision": 0.10055,
+        "mrr": 0.84524,
+        "ndcg8": 0.49718
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 0.92083,
+        "precision": 0.09365,
+        "mrr": 0.85417,
+        "ndcg8": 0.69726
+      },
+      "symbols": {
+        "recall": 0.59722,
+        "precision": 0.0991,
+        "mrr": 0.92857,
+        "ndcg8": 0.57424
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.86944,
+        "precision": 0.20123,
+        "mrr": 0.89583,
+        "ndcg8": 0.75329
+      },
+      "symbols": {
+        "recall": 0.61389,
+        "precision": 0.11932,
+        "mrr": 0.86607,
+        "ndcg8": 0.54671
+      },
+      "verifiedEdges": {
+        "recall": 0.1875,
+        "precision": 0.19583,
+        "mrr": 0.625,
+        "ndcg8": 0.25677
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.775,
+        "precision": 0.3919,
+        "mrr": 0.89583,
+        "ndcg8": 0.75329
+      },
+      "symbols": {
+        "recall": 0.22222,
+        "precision": 0.45139,
+        "mrr": 0.66667,
+        "ndcg8": 0.3028
+      },
+      "verifiedEdges": {
+        "recall": 0.125,
+        "precision": 0.5,
+        "mrr": 0.5,
+        "ndcg8": 0.19519
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.86944,
+        "precision": 0.20123,
+        "mrr": 0.89583,
+        "ndcg8": 0.75329
+      },
+      "symbols": {
+        "recall": 0.61389,
+        "precision": 0.11932,
+        "mrr": 0.725,
+        "ndcg8": 0.4446
+      },
+      "verifiedEdges": {
+        "recall": 0.1875,
+        "precision": 0.19583,
+        "mrr": 0.58333,
+        "ndcg8": 0.24399
+      }
+    },
+    "bytes": 7623.75,
+    "estimatedTokens": 1906.333,
+    "continuationBytes": 91170.333,
+    "ms": 583.347,
+    "cpuMs": 921.564,
+    "pages": 12.833,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.75417,
+      "precision": 0.40625,
+      "mrr": 0.89583,
+      "ndcg8": 0.75329
+    },
+    "rawRankedFiles": {
+      "recall": 0.75417,
+      "precision": 0.40625,
+      "mrr": 0.89583,
+      "ndcg8": 0.75329
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.59722,
+      "precision": 0.12705,
+      "mrr": 0.86607,
+      "ndcg8": 0.54671
+    },
+    "peakProcessKiB": 453552,
+    "countsMean": {
+      "deferredCount": 147.25,
+      "deliveredCount": 4.25,
+      "deliveredVerifiedCount": 2.67,
+      "discoveredCount": 209.25,
+      "omittedCount": 147.25,
+      "selectedCount": 4.25,
+      "upstreamOmittedCount": 57.75,
+      "verifiedCount": 20.25
+    },
+    "missingFirstPage": {
+      "files": {
+        "candidate_to_assembly": 4,
+        "response_budget_or_projection": 6,
+        "absent_at_candidate_boundary": 2
+      },
+      "symbols": {
+        "absent_at_candidate_boundary": 19,
+        "response_budget_or_projection": 20
+      },
+      "edges": {
+        "resolved_not_observed_in_exploration": 3,
+        "no_exact_resolved_index_reference": 7,
+        "indexed_relation_without_verified_match": 2,
+        "response_budget_or_projection": 1
+      }
+    },
+    "firstTwoEdgePathRecall": 0,
+    "cumulativeTwoEdgePathRecall": 0
+  },
+  {
+    "dataset": "halper",
+    "split": "dev",
+    "view": "contextPack",
+    "budget": 4000,
+    "tasks": 12,
+    "successes": 12,
+    "search60": {
+      "files": {
+        "recall": 0.9,
+        "precision": 0.10716,
+        "mrr": 0.8125,
+        "ndcg8": 0.63813
+      },
+      "symbols": {
+        "recall": 0.53472,
+        "precision": 0.10885,
+        "mrr": 0.84524,
+        "ndcg8": 0.52118
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.79444,
+        "precision": 0.10722,
+        "mrr": 0.8125,
+        "ndcg8": 0.62806
+      },
+      "symbols": {
+        "recall": 0.4875,
+        "precision": 0.10055,
+        "mrr": 0.84524,
+        "ndcg8": 0.49718
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 0.92083,
+        "precision": 0.09365,
+        "mrr": 0.85417,
+        "ndcg8": 0.69726
+      },
+      "symbols": {
+        "recall": 0.59722,
+        "precision": 0.0991,
+        "mrr": 0.92857,
+        "ndcg8": 0.57424
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.86944,
+        "precision": 0.20123,
+        "mrr": 0.89583,
+        "ndcg8": 0.75329
+      },
+      "symbols": {
+        "recall": 0.61389,
+        "precision": 0.11932,
+        "mrr": 0.86607,
+        "ndcg8": 0.54671
+      },
+      "verifiedEdges": {
+        "recall": 0.1875,
+        "precision": 0.19583,
+        "mrr": 0.625,
+        "ndcg8": 0.25677
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.75417,
+        "precision": 0.37407,
+        "mrr": 0.89583,
+        "ndcg8": 0.75329
+      },
+      "symbols": {
+        "recall": 0.37778,
+        "precision": 0.41825,
+        "mrr": 0.875,
+        "ndcg8": 0.46286
+      },
+      "verifiedEdges": {
+        "recall": 0.1875,
+        "precision": 0.33333,
+        "mrr": 0.625,
+        "ndcg8": 0.25677
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.86944,
+        "precision": 0.20123,
+        "mrr": 0.89583,
+        "ndcg8": 0.75329
+      },
+      "symbols": {
+        "recall": 0.61389,
+        "precision": 0.11932,
+        "mrr": 0.88889,
+        "ndcg8": 0.50272
+      },
+      "verifiedEdges": {
+        "recall": 0.1875,
+        "precision": 0.19583,
+        "mrr": 0.625,
+        "ndcg8": 0.25677
+      }
+    },
+    "bytes": 15291.833,
+    "estimatedTokens": 3823.25,
+    "continuationBytes": 81042.25,
+    "ms": 600.855,
+    "cpuMs": 948.426,
+    "pages": 5.75,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.75417,
+      "precision": 0.40625,
+      "mrr": 0.89583,
+      "ndcg8": 0.75329
+    },
+    "rawRankedFiles": {
+      "recall": 0.75417,
+      "precision": 0.40625,
+      "mrr": 0.89583,
+      "ndcg8": 0.75329
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.59722,
+      "precision": 0.12705,
+      "mrr": 0.86607,
+      "ndcg8": 0.54671
+    },
+    "peakProcessKiB": 453552,
+    "countsMean": {
+      "deferredCount": 137.08,
+      "deliveredCount": 14.42,
+      "deliveredVerifiedCount": 6,
+      "discoveredCount": 209.25,
+      "omittedCount": 137.08,
+      "selectedCount": 14.42,
+      "upstreamOmittedCount": 57.75,
+      "verifiedCount": 20.25
+    },
+    "missingFirstPage": {
+      "files": {
+        "candidate_to_assembly": 4,
+        "response_budget_or_projection": 7,
+        "absent_at_candidate_boundary": 2
+      },
+      "symbols": {
+        "absent_at_candidate_boundary": 19,
+        "response_budget_or_projection": 12
+      },
+      "edges": {
+        "resolved_not_observed_in_exploration": 3,
+        "no_exact_resolved_index_reference": 7,
+        "indexed_relation_without_verified_match": 2
+      }
+    },
+    "firstTwoEdgePathRecall": 0,
+    "cumulativeTwoEdgePathRecall": 0
+  },
+  {
+    "dataset": "halper",
+    "split": "dev",
+    "view": "navigation",
+    "budget": 1500,
+    "tasks": 12,
+    "successes": 12,
+    "search60": {
+      "files": {
+        "recall": 0.9,
+        "precision": 0.10716,
+        "mrr": 0.8125,
+        "ndcg8": 0.63813
+      },
+      "symbols": {
+        "recall": 0.53472,
+        "precision": 0.10885,
+        "mrr": 0.84524,
+        "ndcg8": 0.52118
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.79444,
+        "precision": 0.10722,
+        "mrr": 0.8125,
+        "ndcg8": 0.62806
+      },
+      "symbols": {
+        "recall": 0.4875,
+        "precision": 0.10055,
+        "mrr": 0.84524,
+        "ndcg8": 0.49718
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 0.92083,
+        "precision": 0.10729,
+        "mrr": 0.85417,
+        "ndcg8": 0.70094
+      },
+      "symbols": {
+        "recall": 0.59722,
+        "precision": 0.11219,
+        "mrr": 0.92857,
+        "ndcg8": 0.5845
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.80833,
+        "precision": 0.25894,
+        "mrr": 0.89583,
+        "ndcg8": 0.75329
+      },
+      "symbols": {
+        "recall": 0.6,
+        "precision": 0.21116,
+        "mrr": 0.86607,
+        "ndcg8": 0.55697
+      },
+      "verifiedEdges": {
+        "recall": 0.125,
+        "precision": 0.1125,
+        "mrr": 0.375,
+        "ndcg8": 0.15917
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.59028,
+        "precision": 0.44762,
+        "mrr": 0.70833,
+        "ndcg8": 0.60367
+      },
+      "symbols": {
+        "recall": 0.36806,
+        "precision": 0.21875,
+        "mrr": 0.66667,
+        "ndcg8": 0.40838
+      },
+      "verifiedEdges": {
+        "recall": 0.125,
+        "precision": 0.1125,
+        "mrr": 0.375,
+        "ndcg8": 0.15917
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.80833,
+        "precision": 0.34459,
+        "mrr": 0.75347,
+        "ndcg8": 0.69097
+      },
+      "symbols": {
+        "recall": 0.6,
+        "precision": 0.21116,
+        "mrr": 0.70982,
+        "ndcg8": 0.45541
+      },
+      "verifiedEdges": {
+        "recall": 0.125,
+        "precision": 0.1125,
+        "mrr": 0.375,
+        "ndcg8": 0.15917
+      }
+    },
+    "bytes": 5740.25,
+    "estimatedTokens": 1435.5,
+    "continuationBytes": 34861,
+    "ms": 537.604,
+    "cpuMs": 843.516,
+    "pages": 6.25,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.23611,
+      "precision": 0.24306,
+      "mrr": 0.33333,
+      "ndcg8": 0.25659
+    },
+    "rawRankedFiles": {
+      "recall": 0.75417,
+      "precision": 0.40625,
+      "mrr": 0.89583,
+      "ndcg8": 0.75329
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.58333,
+      "precision": 0.26329,
+      "mrr": 0.86607,
+      "ndcg8": 0.55697
+    },
+    "peakProcessKiB": 453552,
+    "countsMean": {},
+    "missingFirstPage": {
+      "files": {
+        "candidate_to_assembly": 8,
+        "response_budget_or_projection": 11,
+        "absent_at_candidate_boundary": 2
+      },
+      "symbols": {
+        "absent_at_candidate_boundary": 19,
+        "candidate_to_assembly": 1,
+        "response_budget_or_projection": 12
+      },
+      "edges": {
+        "resolved_not_observed_in_exploration": 3,
+        "no_exact_resolved_index_reference": 7,
+        "indexed_relation_without_verified_match": 3
+      }
+    },
+    "firstTwoEdgePathRecall": 0,
+    "cumulativeTwoEdgePathRecall": 0
+  },
+  {
+    "dataset": "halper",
+    "split": "dev",
+    "view": "navigation",
+    "budget": 2000,
+    "tasks": 12,
+    "successes": 12,
+    "search60": {
+      "files": {
+        "recall": 0.9,
+        "precision": 0.10716,
+        "mrr": 0.8125,
+        "ndcg8": 0.63813
+      },
+      "symbols": {
+        "recall": 0.53472,
+        "precision": 0.10885,
+        "mrr": 0.84524,
+        "ndcg8": 0.52118
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.79444,
+        "precision": 0.10722,
+        "mrr": 0.8125,
+        "ndcg8": 0.62806
+      },
+      "symbols": {
+        "recall": 0.4875,
+        "precision": 0.10055,
+        "mrr": 0.84524,
+        "ndcg8": 0.49718
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 0.92083,
+        "precision": 0.10729,
+        "mrr": 0.85417,
+        "ndcg8": 0.70094
+      },
+      "symbols": {
+        "recall": 0.59722,
+        "precision": 0.11219,
+        "mrr": 0.92857,
+        "ndcg8": 0.5845
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.80833,
+        "precision": 0.25894,
+        "mrr": 0.89583,
+        "ndcg8": 0.75329
+      },
+      "symbols": {
+        "recall": 0.6,
+        "precision": 0.21116,
+        "mrr": 0.86607,
+        "ndcg8": 0.55697
+      },
+      "verifiedEdges": {
+        "recall": 0.125,
+        "precision": 0.1125,
+        "mrr": 0.375,
+        "ndcg8": 0.15917
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.7875,
+        "precision": 0.38287,
+        "mrr": 0.89583,
+        "ndcg8": 0.7622
+      },
+      "symbols": {
+        "recall": 0.48056,
+        "precision": 0.24071,
+        "mrr": 0.93333,
+        "ndcg8": 0.52196
+      },
+      "verifiedEdges": {
+        "recall": 0.125,
+        "precision": 0.1125,
+        "mrr": 0.375,
+        "ndcg8": 0.15917
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.80833,
+        "precision": 0.34459,
+        "mrr": 0.89583,
+        "ndcg8": 0.7622
+      },
+      "symbols": {
+        "recall": 0.6,
+        "precision": 0.21116,
+        "mrr": 0.93333,
+        "ndcg8": 0.53087
+      },
+      "verifiedEdges": {
+        "recall": 0.125,
+        "precision": 0.1125,
+        "mrr": 0.375,
+        "ndcg8": 0.15917
+      }
+    },
+    "bytes": 7871.583,
+    "estimatedTokens": 1968.333,
+    "continuationBytes": 31854.333,
+    "ms": 558.649,
+    "cpuMs": 885.4,
+    "pages": 4.5,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.75417,
+      "precision": 0.48056,
+      "mrr": 0.89583,
+      "ndcg8": 0.75329
+    },
+    "rawRankedFiles": {
+      "recall": 0.75417,
+      "precision": 0.40625,
+      "mrr": 0.89583,
+      "ndcg8": 0.75329
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.58333,
+      "precision": 0.26329,
+      "mrr": 0.86607,
+      "ndcg8": 0.55697
+    },
+    "peakProcessKiB": 453552,
+    "countsMean": {},
+    "missingFirstPage": {
+      "files": {
+        "candidate_to_assembly": 8,
+        "response_budget_or_projection": 1,
+        "absent_at_candidate_boundary": 2
+      },
+      "symbols": {
+        "absent_at_candidate_boundary": 19,
+        "candidate_to_assembly": 1,
+        "response_budget_or_projection": 7
+      },
+      "edges": {
+        "resolved_not_observed_in_exploration": 3,
+        "no_exact_resolved_index_reference": 7,
+        "indexed_relation_without_verified_match": 3
+      }
+    },
+    "firstTwoEdgePathRecall": 0,
+    "cumulativeTwoEdgePathRecall": 0
+  },
+  {
+    "dataset": "halper",
+    "split": "dev",
+    "view": "navigation",
+    "budget": 4000,
+    "tasks": 12,
+    "successes": 12,
+    "search60": {
+      "files": {
+        "recall": 0.9,
+        "precision": 0.10716,
+        "mrr": 0.8125,
+        "ndcg8": 0.63813
+      },
+      "symbols": {
+        "recall": 0.53472,
+        "precision": 0.10885,
+        "mrr": 0.84524,
+        "ndcg8": 0.52118
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.79444,
+        "precision": 0.10722,
+        "mrr": 0.8125,
+        "ndcg8": 0.62806
+      },
+      "symbols": {
+        "recall": 0.4875,
+        "precision": 0.10055,
+        "mrr": 0.84524,
+        "ndcg8": 0.49718
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 0.92083,
+        "precision": 0.10729,
+        "mrr": 0.85417,
+        "ndcg8": 0.70094
+      },
+      "symbols": {
+        "recall": 0.59722,
+        "precision": 0.11219,
+        "mrr": 0.92857,
+        "ndcg8": 0.5845
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.80833,
+        "precision": 0.25894,
+        "mrr": 0.89583,
+        "ndcg8": 0.75329
+      },
+      "symbols": {
+        "recall": 0.6,
+        "precision": 0.21116,
+        "mrr": 0.86607,
+        "ndcg8": 0.55697
+      },
+      "verifiedEdges": {
+        "recall": 0.125,
+        "precision": 0.1125,
+        "mrr": 0.375,
+        "ndcg8": 0.15917
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.80833,
+        "precision": 0.34459,
+        "mrr": 0.89583,
+        "ndcg8": 0.75329
+      },
+      "symbols": {
+        "recall": 0.6,
+        "precision": 0.21116,
+        "mrr": 0.86607,
+        "ndcg8": 0.55697
+      },
+      "verifiedEdges": {
+        "recall": 0.125,
+        "precision": 0.1125,
+        "mrr": 0.375,
+        "ndcg8": 0.15917
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.80833,
+        "precision": 0.34459,
+        "mrr": 0.89583,
+        "ndcg8": 0.75329
+      },
+      "symbols": {
+        "recall": 0.6,
+        "precision": 0.21116,
+        "mrr": 0.86607,
+        "ndcg8": 0.55697
+      },
+      "verifiedEdges": {
+        "recall": 0.125,
+        "precision": 0.1125,
+        "mrr": 0.375,
+        "ndcg8": 0.15917
+      }
+    },
+    "bytes": 12753.25,
+    "estimatedTokens": 3188.75,
+    "continuationBytes": 26282.833,
+    "ms": 545.514,
+    "cpuMs": 871.726,
+    "pages": 2,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.75417,
+      "precision": 0.40625,
+      "mrr": 0.89583,
+      "ndcg8": 0.75329
+    },
+    "rawRankedFiles": {
+      "recall": 0.75417,
+      "precision": 0.40625,
+      "mrr": 0.89583,
+      "ndcg8": 0.75329
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.58333,
+      "precision": 0.26329,
+      "mrr": 0.86607,
+      "ndcg8": 0.55697
+    },
+    "peakProcessKiB": 453552,
+    "countsMean": {},
+    "missingFirstPage": {
+      "files": {
+        "candidate_to_assembly": 8,
+        "absent_at_candidate_boundary": 2
+      },
+      "symbols": {
+        "absent_at_candidate_boundary": 19,
+        "candidate_to_assembly": 1
+      },
+      "edges": {
+        "resolved_not_observed_in_exploration": 3,
+        "no_exact_resolved_index_reference": 7,
+        "indexed_relation_without_verified_match": 3
+      }
+    },
+    "firstTwoEdgePathRecall": 0,
+    "cumulativeTwoEdgePathRecall": 0
+  },
+  {
+    "dataset": "halper",
+    "split": "holdout",
+    "view": "contextPack",
+    "budget": 1500,
+    "tasks": 6,
+    "successes": 6,
+    "search60": {
+      "files": {
+        "recall": 1,
+        "precision": 0.13387,
+        "mrr": 0.91667,
+        "ndcg8": 0.73372
+      },
+      "symbols": {
+        "recall": 0.56806,
+        "precision": 0.13223,
+        "mrr": 0.91667,
+        "ndcg8": 0.45286
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.8625,
+        "precision": 0.12483,
+        "mrr": 0.91667,
+        "ndcg8": 0.61732
+      },
+      "symbols": {
+        "recall": 0.54028,
+        "precision": 0.09791,
+        "mrr": 0.91667,
+        "ndcg8": 0.45435
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 1,
+        "precision": 0.09935,
+        "mrr": 0.91667,
+        "ndcg8": 0.73372
+      },
+      "symbols": {
+        "recall": 0.56806,
+        "precision": 0.0929,
+        "mrr": 0.91667,
+        "ndcg8": 0.45286
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 1,
+        "precision": 0.24782,
+        "mrr": 0.91667,
+        "ndcg8": 0.73639
+      },
+      "symbols": {
+        "recall": 0.54028,
+        "precision": 0.12037,
+        "mrr": 0.91667,
+        "ndcg8": 0.45286
+      },
+      "verifiedEdges": {
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.76111,
+        "precision": 0.45139,
+        "mrr": 0.91667,
+        "ndcg8": 0.73639
+      },
+      "symbols": {
+        "recall": 0.10417,
+        "precision": 0.25,
+        "mrr": 0.25,
+        "ndcg8": 0.13271
+      },
+      "verifiedEdges": {
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 1,
+        "precision": 0.24782,
+        "mrr": 0.91667,
+        "ndcg8": 0.73639
+      },
+      "symbols": {
+        "recall": 0.54028,
+        "precision": 0.12037,
+        "mrr": 0.47208,
+        "ndcg8": 0.25212
+      },
+      "verifiedEdges": {
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      }
+    },
+    "bytes": 5058,
+    "estimatedTokens": 1264.833,
+    "continuationBytes": 90493.833,
+    "ms": 634.085,
+    "cpuMs": 1008.794,
+    "pages": 16.833,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.76111,
+      "precision": 0.45833,
+      "mrr": 0.91667,
+      "ndcg8": 0.73639
+    },
+    "rawRankedFiles": {
+      "recall": 0.76111,
+      "precision": 0.45833,
+      "mrr": 0.91667,
+      "ndcg8": 0.73639
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.54028,
+      "precision": 0.13321,
+      "mrr": 0.91667,
+      "ndcg8": 0.45286
+    },
+    "peakProcessKiB": 453552,
+    "countsMean": {
+      "deferredCount": 150.17,
+      "deliveredCount": 1.5,
+      "deliveredVerifiedCount": 1.33,
+      "discoveredCount": 211.33,
+      "omittedCount": 150.17,
+      "selectedCount": 1.5,
+      "upstreamOmittedCount": 59.67,
+      "verifiedCount": 20.33
+    },
+    "missingFirstPage": {
+      "files": {
+        "response_budget_or_projection": 7
+      },
+      "symbols": {
+        "response_budget_or_projection": 12,
+        "absent_at_candidate_boundary": 14,
+        "candidate_to_assembly": 1
+      },
+      "edges": {
+        "no_exact_resolved_index_reference": 4,
+        "indexed_relation_without_verified_match": 2
+      }
+    },
+    "firstTwoEdgePathRecall": 0,
+    "cumulativeTwoEdgePathRecall": 0
+  },
+  {
+    "dataset": "halper",
+    "split": "holdout",
+    "view": "contextPack",
+    "budget": 2000,
+    "tasks": 6,
+    "successes": 6,
+    "search60": {
+      "files": {
+        "recall": 1,
+        "precision": 0.13387,
+        "mrr": 0.91667,
+        "ndcg8": 0.73372
+      },
+      "symbols": {
+        "recall": 0.56806,
+        "precision": 0.13223,
+        "mrr": 0.91667,
+        "ndcg8": 0.45286
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.8625,
+        "precision": 0.12483,
+        "mrr": 0.91667,
+        "ndcg8": 0.61732
+      },
+      "symbols": {
+        "recall": 0.54028,
+        "precision": 0.09791,
+        "mrr": 0.91667,
+        "ndcg8": 0.45435
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 1,
+        "precision": 0.09935,
+        "mrr": 0.91667,
+        "ndcg8": 0.73372
+      },
+      "symbols": {
+        "recall": 0.56806,
+        "precision": 0.0929,
+        "mrr": 0.91667,
+        "ndcg8": 0.45286
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 1,
+        "precision": 0.24782,
+        "mrr": 0.91667,
+        "ndcg8": 0.73639
+      },
+      "symbols": {
+        "recall": 0.54028,
+        "precision": 0.12037,
+        "mrr": 0.91667,
+        "ndcg8": 0.45286
+      },
+      "verifiedEdges": {
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.76111,
+        "precision": 0.45139,
+        "mrr": 0.91667,
+        "ndcg8": 0.73639
+      },
+      "symbols": {
+        "recall": 0.20694,
+        "precision": 0.41667,
+        "mrr": 0.75,
+        "ndcg8": 0.30474
+      },
+      "verifiedEdges": {
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 1,
+        "precision": 0.24782,
+        "mrr": 0.91667,
+        "ndcg8": 0.73639
+      },
+      "symbols": {
+        "recall": 0.54028,
+        "precision": 0.12037,
+        "mrr": 0.83333,
+        "ndcg8": 0.37577
+      },
+      "verifiedEdges": {
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      }
+    },
+    "bytes": 7781.167,
+    "estimatedTokens": 1945.667,
+    "continuationBytes": 86094.167,
+    "ms": 610.322,
+    "cpuMs": 990.946,
+    "pages": 11.833,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.76111,
+      "precision": 0.45833,
+      "mrr": 0.91667,
+      "ndcg8": 0.73639
+    },
+    "rawRankedFiles": {
+      "recall": 0.76111,
+      "precision": 0.45833,
+      "mrr": 0.91667,
+      "ndcg8": 0.73639
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.54028,
+      "precision": 0.13321,
+      "mrr": 0.91667,
+      "ndcg8": 0.45286
+    },
+    "peakProcessKiB": 453552,
+    "countsMean": {
+      "deferredCount": 146.83,
+      "deliveredCount": 4.83,
+      "deliveredVerifiedCount": 2.17,
+      "discoveredCount": 211.33,
+      "omittedCount": 146.83,
+      "selectedCount": 4.83,
+      "upstreamOmittedCount": 59.67,
+      "verifiedCount": 20.33
+    },
+    "missingFirstPage": {
+      "files": {
+        "response_budget_or_projection": 7
+      },
+      "symbols": {
+        "response_budget_or_projection": 9,
+        "absent_at_candidate_boundary": 14,
+        "candidate_to_assembly": 1
+      },
+      "edges": {
+        "no_exact_resolved_index_reference": 4,
+        "indexed_relation_without_verified_match": 2
+      }
+    },
+    "firstTwoEdgePathRecall": 0,
+    "cumulativeTwoEdgePathRecall": 0
+  },
+  {
+    "dataset": "halper",
+    "split": "holdout",
+    "view": "contextPack",
+    "budget": 4000,
+    "tasks": 6,
+    "successes": 6,
+    "search60": {
+      "files": {
+        "recall": 1,
+        "precision": 0.13387,
+        "mrr": 0.91667,
+        "ndcg8": 0.73372
+      },
+      "symbols": {
+        "recall": 0.56806,
+        "precision": 0.13223,
+        "mrr": 0.91667,
+        "ndcg8": 0.45286
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.8625,
+        "precision": 0.12483,
+        "mrr": 0.91667,
+        "ndcg8": 0.61732
+      },
+      "symbols": {
+        "recall": 0.54028,
+        "precision": 0.09791,
+        "mrr": 0.91667,
+        "ndcg8": 0.45435
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 1,
+        "precision": 0.09935,
+        "mrr": 0.91667,
+        "ndcg8": 0.73372
+      },
+      "symbols": {
+        "recall": 0.56806,
+        "precision": 0.0929,
+        "mrr": 0.91667,
+        "ndcg8": 0.45286
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 1,
+        "precision": 0.24782,
+        "mrr": 0.91667,
+        "ndcg8": 0.73639
+      },
+      "symbols": {
+        "recall": 0.54028,
+        "precision": 0.12037,
+        "mrr": 0.91667,
+        "ndcg8": 0.45286
+      },
+      "verifiedEdges": {
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.79444,
+        "precision": 0.44583,
+        "mrr": 0.91667,
+        "ndcg8": 0.73639
+      },
+      "symbols": {
+        "recall": 0.20694,
+        "precision": 0.31111,
+        "mrr": 0.83333,
+        "ndcg8": 0.32029
+      },
+      "verifiedEdges": {
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 1,
+        "precision": 0.24782,
+        "mrr": 0.91667,
+        "ndcg8": 0.73639
+      },
+      "symbols": {
+        "recall": 0.54028,
+        "precision": 0.12037,
+        "mrr": 0.91667,
+        "ndcg8": 0.39133
+      },
+      "verifiedEdges": {
+        "recall": 0,
+        "precision": 0,
+        "mrr": 0,
+        "ndcg8": 0
+      }
+    },
+    "bytes": 15884.833,
+    "estimatedTokens": 3971.333,
+    "continuationBytes": 75463.167,
+    "ms": 692.334,
+    "cpuMs": 1041.896,
+    "pages": 5.167,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.76111,
+      "precision": 0.45833,
+      "mrr": 0.91667,
+      "ndcg8": 0.73639
+    },
+    "rawRankedFiles": {
+      "recall": 0.76111,
+      "precision": 0.45833,
+      "mrr": 0.91667,
+      "ndcg8": 0.73639
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.54028,
+      "precision": 0.13321,
+      "mrr": 0.91667,
+      "ndcg8": 0.45286
+    },
+    "peakProcessKiB": 453552,
+    "countsMean": {
+      "deferredCount": 134,
+      "deliveredCount": 17.67,
+      "deliveredVerifiedCount": 5.5,
+      "discoveredCount": 211.33,
+      "omittedCount": 134,
+      "selectedCount": 17.67,
+      "upstreamOmittedCount": 59.67,
+      "verifiedCount": 20.33
+    },
+    "missingFirstPage": {
+      "files": {
+        "response_budget_or_projection": 6
+      },
+      "symbols": {
+        "response_budget_or_projection": 9,
+        "absent_at_candidate_boundary": 14,
+        "candidate_to_assembly": 1
+      },
+      "edges": {
+        "no_exact_resolved_index_reference": 4,
+        "indexed_relation_without_verified_match": 2
+      }
+    },
+    "firstTwoEdgePathRecall": 0,
+    "cumulativeTwoEdgePathRecall": 0
+  },
+  {
+    "dataset": "halper",
+    "split": "holdout",
+    "view": "navigation",
+    "budget": 1500,
+    "tasks": 6,
+    "successes": 6,
+    "search60": {
+      "files": {
+        "recall": 1,
+        "precision": 0.13387,
+        "mrr": 0.91667,
+        "ndcg8": 0.73372
+      },
+      "symbols": {
+        "recall": 0.56806,
+        "precision": 0.13223,
+        "mrr": 0.91667,
+        "ndcg8": 0.45286
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.8625,
+        "precision": 0.12483,
+        "mrr": 0.91667,
+        "ndcg8": 0.61732
+      },
+      "symbols": {
+        "recall": 0.54028,
+        "precision": 0.09791,
+        "mrr": 0.91667,
+        "ndcg8": 0.45435
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 1,
+        "precision": 0.09935,
+        "mrr": 0.91667,
+        "ndcg8": 0.73372
+      },
+      "symbols": {
+        "recall": 0.56806,
+        "precision": 0.0929,
+        "mrr": 0.91667,
+        "ndcg8": 0.45286
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.90417,
+        "precision": 0.29641,
+        "mrr": 0.91667,
+        "ndcg8": 0.73639
+      },
+      "symbols": {
+        "recall": 0.42917,
+        "precision": 0.16756,
+        "mrr": 0.91667,
+        "ndcg8": 0.45286
+      },
+      "verifiedEdges": {
+        "recall": 0.25,
+        "precision": 0.125,
+        "mrr": 0.5,
+        "ndcg8": 0.30657
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.68611,
+        "precision": 0.42725,
+        "mrr": 0.79167,
+        "ndcg8": 0.65845
+      },
+      "symbols": {
+        "recall": 0.35417,
+        "precision": 0.21296,
+        "mrr": 0.75,
+        "ndcg8": 0.38767
+      },
+      "verifiedEdges": {
+        "recall": 0.25,
+        "precision": 0.125,
+        "mrr": 0.5,
+        "ndcg8": 0.30657
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.90417,
+        "precision": 0.41752,
+        "mrr": 0.79167,
+        "ndcg8": 0.69797
+      },
+      "symbols": {
+        "recall": 0.42917,
+        "precision": 0.16756,
+        "mrr": 0.77778,
+        "ndcg8": 0.40781
+      },
+      "verifiedEdges": {
+        "recall": 0.25,
+        "precision": 0.125,
+        "mrr": 0.5,
+        "ndcg8": 0.30657
+      }
+    },
+    "bytes": 5801.667,
+    "estimatedTokens": 1450.833,
+    "continuationBytes": 34492.5,
+    "ms": 568.32,
+    "cpuMs": 930.061,
+    "pages": 6.167,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.48056,
+      "precision": 0.33333,
+      "mrr": 0.66667,
+      "ndcg8": 0.5084
+    },
+    "rawRankedFiles": {
+      "recall": 0.76111,
+      "precision": 0.45833,
+      "mrr": 0.91667,
+      "ndcg8": 0.73639
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.42917,
+      "precision": 0.21131,
+      "mrr": 0.91667,
+      "ndcg8": 0.45286
+    },
+    "peakProcessKiB": 453552,
+    "countsMean": {},
+    "missingFirstPage": {
+      "files": {
+        "candidate_to_assembly": 3,
+        "response_budget_or_projection": 6
+      },
+      "symbols": {
+        "candidate_to_assembly": 4,
+        "absent_at_candidate_boundary": 14,
+        "response_budget_or_projection": 2
+      },
+      "edges": {
+        "no_exact_resolved_index_reference": 4,
+        "indexed_relation_without_verified_match": 1
+      }
+    },
+    "firstTwoEdgePathRecall": 0,
+    "cumulativeTwoEdgePathRecall": 0
+  },
+  {
+    "dataset": "halper",
+    "split": "holdout",
+    "view": "navigation",
+    "budget": 2000,
+    "tasks": 6,
+    "successes": 6,
+    "search60": {
+      "files": {
+        "recall": 1,
+        "precision": 0.13387,
+        "mrr": 0.91667,
+        "ndcg8": 0.73372
+      },
+      "symbols": {
+        "recall": 0.56806,
+        "precision": 0.13223,
+        "mrr": 0.91667,
+        "ndcg8": 0.45286
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.8625,
+        "precision": 0.12483,
+        "mrr": 0.91667,
+        "ndcg8": 0.61732
+      },
+      "symbols": {
+        "recall": 0.54028,
+        "precision": 0.09791,
+        "mrr": 0.91667,
+        "ndcg8": 0.45435
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 1,
+        "precision": 0.09935,
+        "mrr": 0.91667,
+        "ndcg8": 0.73372
+      },
+      "symbols": {
+        "recall": 0.56806,
+        "precision": 0.0929,
+        "mrr": 0.91667,
+        "ndcg8": 0.45286
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.90417,
+        "precision": 0.29641,
+        "mrr": 0.91667,
+        "ndcg8": 0.73639
+      },
+      "symbols": {
+        "recall": 0.42917,
+        "precision": 0.16756,
+        "mrr": 0.91667,
+        "ndcg8": 0.45286
+      },
+      "verifiedEdges": {
+        "recall": 0.25,
+        "precision": 0.125,
+        "mrr": 0.5,
+        "ndcg8": 0.30657
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.81667,
+        "precision": 0.3963,
+        "mrr": 0.91667,
+        "ndcg8": 0.71222
+      },
+      "symbols": {
+        "recall": 0.3875,
+        "precision": 0.2018,
+        "mrr": 0.91667,
+        "ndcg8": 0.43117
+      },
+      "verifiedEdges": {
+        "recall": 0.25,
+        "precision": 0.125,
+        "mrr": 0.5,
+        "ndcg8": 0.30657
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.90417,
+        "precision": 0.41752,
+        "mrr": 0.91667,
+        "ndcg8": 0.71222
+      },
+      "symbols": {
+        "recall": 0.42917,
+        "precision": 0.16756,
+        "mrr": 0.91667,
+        "ndcg8": 0.43117
+      },
+      "verifiedEdges": {
+        "recall": 0.25,
+        "precision": 0.125,
+        "mrr": 0.5,
+        "ndcg8": 0.30657
+      }
+    },
+    "bytes": 7907.667,
+    "estimatedTokens": 1977.167,
+    "continuationBytes": 31516.833,
+    "ms": 637.034,
+    "cpuMs": 992.516,
+    "pages": 4.333,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.69444,
+      "precision": 0.4375,
+      "mrr": 0.91667,
+      "ndcg8": 0.69439
+    },
+    "rawRankedFiles": {
+      "recall": 0.76111,
+      "precision": 0.45833,
+      "mrr": 0.91667,
+      "ndcg8": 0.73639
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.42917,
+      "precision": 0.21131,
+      "mrr": 0.91667,
+      "ndcg8": 0.45286
+    },
+    "peakProcessKiB": 453552,
+    "countsMean": {},
+    "missingFirstPage": {
+      "files": {
+        "candidate_to_assembly": 3,
+        "response_budget_or_projection": 3
+      },
+      "symbols": {
+        "candidate_to_assembly": 4,
+        "absent_at_candidate_boundary": 14,
+        "response_budget_or_projection": 1
+      },
+      "edges": {
+        "no_exact_resolved_index_reference": 4,
+        "indexed_relation_without_verified_match": 1
+      }
+    },
+    "firstTwoEdgePathRecall": 0,
+    "cumulativeTwoEdgePathRecall": 0
+  },
+  {
+    "dataset": "halper",
+    "split": "holdout",
+    "view": "navigation",
+    "budget": 4000,
+    "tasks": 6,
+    "successes": 6,
+    "search60": {
+      "files": {
+        "recall": 1,
+        "precision": 0.13387,
+        "mrr": 0.91667,
+        "ndcg8": 0.73372
+      },
+      "symbols": {
+        "recall": 0.56806,
+        "precision": 0.13223,
+        "mrr": 0.91667,
+        "ndcg8": 0.45286
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.8625,
+        "precision": 0.12483,
+        "mrr": 0.91667,
+        "ndcg8": 0.61732
+      },
+      "symbols": {
+        "recall": 0.54028,
+        "precision": 0.09791,
+        "mrr": 0.91667,
+        "ndcg8": 0.45435
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 1,
+        "precision": 0.09935,
+        "mrr": 0.91667,
+        "ndcg8": 0.73372
+      },
+      "symbols": {
+        "recall": 0.56806,
+        "precision": 0.0929,
+        "mrr": 0.91667,
+        "ndcg8": 0.45286
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.90417,
+        "precision": 0.29641,
+        "mrr": 0.91667,
+        "ndcg8": 0.73639
+      },
+      "symbols": {
+        "recall": 0.42917,
+        "precision": 0.16756,
+        "mrr": 0.91667,
+        "ndcg8": 0.45286
+      },
+      "verifiedEdges": {
+        "recall": 0.25,
+        "precision": 0.125,
+        "mrr": 0.5,
+        "ndcg8": 0.30657
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.85,
+        "precision": 0.40185,
+        "mrr": 0.91667,
+        "ndcg8": 0.73639
+      },
+      "symbols": {
+        "recall": 0.42917,
+        "precision": 0.18295,
+        "mrr": 0.91667,
+        "ndcg8": 0.45286
+      },
+      "verifiedEdges": {
+        "recall": 0.25,
+        "precision": 0.125,
+        "mrr": 0.5,
+        "ndcg8": 0.30657
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.90417,
+        "precision": 0.41752,
+        "mrr": 0.91667,
+        "ndcg8": 0.73639
+      },
+      "symbols": {
+        "recall": 0.42917,
+        "precision": 0.16756,
+        "mrr": 0.91667,
+        "ndcg8": 0.45286
+      },
+      "verifiedEdges": {
+        "recall": 0.25,
+        "precision": 0.125,
+        "mrr": 0.5,
+        "ndcg8": 0.30657
+      }
+    },
+    "bytes": 12902.833,
+    "estimatedTokens": 3226.167,
+    "continuationBytes": 27503,
+    "ms": 596.875,
+    "cpuMs": 943.726,
+    "pages": 2,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.76111,
+      "precision": 0.45833,
+      "mrr": 0.91667,
+      "ndcg8": 0.73639
+    },
+    "rawRankedFiles": {
+      "recall": 0.76111,
+      "precision": 0.45833,
+      "mrr": 0.91667,
+      "ndcg8": 0.73639
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.42917,
+      "precision": 0.21131,
+      "mrr": 0.91667,
+      "ndcg8": 0.45286
+    },
+    "peakProcessKiB": 453552,
+    "countsMean": {},
+    "missingFirstPage": {
+      "files": {
+        "candidate_to_assembly": 3,
+        "response_budget_or_projection": 2
+      },
+      "symbols": {
+        "candidate_to_assembly": 4,
+        "absent_at_candidate_boundary": 14
+      },
+      "edges": {
+        "no_exact_resolved_index_reference": 4,
+        "indexed_relation_without_verified_match": 1
+      }
+    },
+    "firstTwoEdgePathRecall": 0,
+    "cumulativeTwoEdgePathRecall": 0
+  },
+  {
+    "dataset": "nmf",
+    "split": "blind",
+    "view": "contextPack",
+    "budget": 1500,
+    "tasks": 3,
+    "successes": 3,
+    "search60": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.08309,
+        "mrr": 0.83333,
+        "ndcg8": 0.7418
+      },
+      "symbols": {
+        "recall": 0.58333,
+        "precision": 0.06155,
+        "mrr": 0.5,
+        "ndcg8": 0.31674
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.08734,
+        "mrr": 0.83333,
+        "ndcg8": 0.74865
+      },
+      "symbols": {
+        "recall": 0.47222,
+        "precision": 0.05347,
+        "mrr": 0.5,
+        "ndcg8": 0.31674
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.06698,
+        "mrr": 0.83333,
+        "ndcg8": 0.7418
+      },
+      "symbols": {
+        "recall": 0.58333,
+        "precision": 0.04453,
+        "mrr": 0.5,
+        "ndcg8": 0.31674
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.14461,
+        "mrr": 0.5,
+        "ndcg8": 0.61065
+      },
+      "symbols": {
+        "recall": 0.58333,
+        "precision": 0.09809,
+        "mrr": 0.5,
+        "ndcg8": 0.31674
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.26667,
+        "mrr": 0.5,
+        "ndcg8": 0.61065
+      },
+      "symbols": {
+        "recall": 0.16667,
+        "precision": 0.22222,
+        "mrr": 0.33333,
+        "ndcg8": 0.21223
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.14461,
+        "mrr": 0.5,
+        "ndcg8": 0.61065
+      },
+      "symbols": {
+        "recall": 0.58333,
+        "precision": 0.09809,
+        "mrr": 0.41667,
+        "ndcg8": 0.37928
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "bytes": 5683,
+    "estimatedTokens": 1421.333,
+    "continuationBytes": 72556.667,
+    "ms": 50.115,
+    "cpuMs": 67.663,
+    "pages": 13,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.83333,
+      "precision": 0.29167,
+      "mrr": 0.5,
+      "ndcg8": 0.61065
+    },
+    "rawRankedFiles": {
+      "recall": 0.83333,
+      "precision": 0.29167,
+      "mrr": 0.5,
+      "ndcg8": 0.61065
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.58333,
+      "precision": 0.09809,
+      "mrr": 0.5,
+      "ndcg8": 0.31674
+    },
+    "peakProcessKiB": 317952,
+    "countsMean": {
+      "deferredCount": 125,
+      "deliveredCount": 4.67,
+      "deliveredVerifiedCount": 2.67,
+      "discoveredCount": 184,
+      "omittedCount": 125,
+      "selectedCount": 4.67,
+      "upstreamOmittedCount": 54.33,
+      "verifiedCount": 19.67
+    },
+    "missingFirstPage": {
+      "files": {
+        "absent_at_candidate_boundary": 1
+      },
+      "symbols": {
+        "response_budget_or_projection": 4,
+        "absent_at_candidate_boundary": 4
+      },
+      "edges": {}
+    },
+    "firstTwoEdgePathRecall": null,
+    "cumulativeTwoEdgePathRecall": null
+  },
+  {
+    "dataset": "nmf",
+    "split": "blind",
+    "view": "contextPack",
+    "budget": 2000,
+    "tasks": 3,
+    "successes": 3,
+    "search60": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.08309,
+        "mrr": 0.83333,
+        "ndcg8": 0.7418
+      },
+      "symbols": {
+        "recall": 0.58333,
+        "precision": 0.06155,
+        "mrr": 0.5,
+        "ndcg8": 0.31674
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.08734,
+        "mrr": 0.83333,
+        "ndcg8": 0.74865
+      },
+      "symbols": {
+        "recall": 0.47222,
+        "precision": 0.05347,
+        "mrr": 0.5,
+        "ndcg8": 0.31674
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.06698,
+        "mrr": 0.83333,
+        "ndcg8": 0.7418
+      },
+      "symbols": {
+        "recall": 0.58333,
+        "precision": 0.04453,
+        "mrr": 0.5,
+        "ndcg8": 0.31674
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.14461,
+        "mrr": 0.5,
+        "ndcg8": 0.61065
+      },
+      "symbols": {
+        "recall": 0.58333,
+        "precision": 0.09809,
+        "mrr": 0.5,
+        "ndcg8": 0.31674
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.26667,
+        "mrr": 0.5,
+        "ndcg8": 0.61065
+      },
+      "symbols": {
+        "recall": 0.38889,
+        "precision": 0.3,
+        "mrr": 0.5,
+        "ndcg8": 0.3641
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.14461,
+        "mrr": 0.5,
+        "ndcg8": 0.61065
+      },
+      "symbols": {
+        "recall": 0.58333,
+        "precision": 0.09809,
+        "mrr": 0.5,
+        "ndcg8": 0.46618
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "bytes": 7847.333,
+    "estimatedTokens": 1962.333,
+    "continuationBytes": 69141,
+    "ms": 68.772,
+    "cpuMs": 96.257,
+    "pages": 9.333,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.83333,
+      "precision": 0.29167,
+      "mrr": 0.5,
+      "ndcg8": 0.61065
+    },
+    "rawRankedFiles": {
+      "recall": 0.83333,
+      "precision": 0.29167,
+      "mrr": 0.5,
+      "ndcg8": 0.61065
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.58333,
+      "precision": 0.09809,
+      "mrr": 0.5,
+      "ndcg8": 0.31674
+    },
+    "peakProcessKiB": 318176,
+    "countsMean": {
+      "deferredCount": 122,
+      "deliveredCount": 7.67,
+      "deliveredVerifiedCount": 4,
+      "discoveredCount": 184,
+      "omittedCount": 122,
+      "selectedCount": 7.67,
+      "upstreamOmittedCount": 54.33,
+      "verifiedCount": 19.67
+    },
+    "missingFirstPage": {
+      "files": {
+        "absent_at_candidate_boundary": 1
+      },
+      "symbols": {
+        "response_budget_or_projection": 2,
+        "absent_at_candidate_boundary": 4
+      },
+      "edges": {}
+    },
+    "firstTwoEdgePathRecall": null,
+    "cumulativeTwoEdgePathRecall": null
+  },
+  {
+    "dataset": "nmf",
+    "split": "blind",
+    "view": "contextPack",
+    "budget": 4000,
+    "tasks": 3,
+    "successes": 3,
+    "search60": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.08309,
+        "mrr": 0.83333,
+        "ndcg8": 0.7418
+      },
+      "symbols": {
+        "recall": 0.58333,
+        "precision": 0.06155,
+        "mrr": 0.5,
+        "ndcg8": 0.31674
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.08734,
+        "mrr": 0.83333,
+        "ndcg8": 0.74865
+      },
+      "symbols": {
+        "recall": 0.47222,
+        "precision": 0.05347,
+        "mrr": 0.5,
+        "ndcg8": 0.31674
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.06698,
+        "mrr": 0.83333,
+        "ndcg8": 0.7418
+      },
+      "symbols": {
+        "recall": 0.58333,
+        "precision": 0.04453,
+        "mrr": 0.5,
+        "ndcg8": 0.31674
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.14461,
+        "mrr": 0.5,
+        "ndcg8": 0.61065
+      },
+      "symbols": {
+        "recall": 0.58333,
+        "precision": 0.09809,
+        "mrr": 0.5,
+        "ndcg8": 0.31674
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.21528,
+        "mrr": 0.5,
+        "ndcg8": 0.61065
+      },
+      "symbols": {
+        "recall": 0.38889,
+        "precision": 0.25,
+        "mrr": 0.5,
+        "ndcg8": 0.35931
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.14461,
+        "mrr": 0.5,
+        "ndcg8": 0.61065
+      },
+      "symbols": {
+        "recall": 0.58333,
+        "precision": 0.09809,
+        "mrr": 0.5,
+        "ndcg8": 0.40566
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "bytes": 15864.333,
+    "estimatedTokens": 3966.333,
+    "continuationBytes": 60112,
+    "ms": 75.708,
+    "cpuMs": 99.033,
+    "pages": 4,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.83333,
+      "precision": 0.29167,
+      "mrr": 0.5,
+      "ndcg8": 0.61065
+    },
+    "rawRankedFiles": {
+      "recall": 0.83333,
+      "precision": 0.29167,
+      "mrr": 0.5,
+      "ndcg8": 0.61065
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.58333,
+      "precision": 0.09809,
+      "mrr": 0.5,
+      "ndcg8": 0.31674
+    },
+    "peakProcessKiB": 318176,
+    "countsMean": {
+      "deferredCount": 107,
+      "deliveredCount": 22.67,
+      "deliveredVerifiedCount": 7.33,
+      "discoveredCount": 184,
+      "omittedCount": 107,
+      "selectedCount": 22.67,
+      "upstreamOmittedCount": 54.33,
+      "verifiedCount": 19.67
+    },
+    "missingFirstPage": {
+      "files": {
+        "absent_at_candidate_boundary": 1
+      },
+      "symbols": {
+        "response_budget_or_projection": 2,
+        "absent_at_candidate_boundary": 4
+      },
+      "edges": {}
+    },
+    "firstTwoEdgePathRecall": null,
+    "cumulativeTwoEdgePathRecall": null
+  },
+  {
+    "dataset": "nmf",
+    "split": "blind",
+    "view": "navigation",
+    "budget": 1500,
+    "tasks": 3,
+    "successes": 3,
+    "search60": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.08309,
+        "mrr": 0.83333,
+        "ndcg8": 0.7418
+      },
+      "symbols": {
+        "recall": 0.58333,
+        "precision": 0.06155,
+        "mrr": 0.5,
+        "ndcg8": 0.31674
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.08734,
+        "mrr": 0.83333,
+        "ndcg8": 0.74865
+      },
+      "symbols": {
+        "recall": 0.47222,
+        "precision": 0.05347,
+        "mrr": 0.5,
+        "ndcg8": 0.31674
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.06698,
+        "mrr": 0.83333,
+        "ndcg8": 0.7418
+      },
+      "symbols": {
+        "recall": 0.58333,
+        "precision": 0.04453,
+        "mrr": 0.5,
+        "ndcg8": 0.31674
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.19697,
+        "mrr": 0.5,
+        "ndcg8": 0.61065
+      },
+      "symbols": {
+        "recall": 0.47222,
+        "precision": 0.15,
+        "mrr": 0.5,
+        "ndcg8": 0.31674
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.29816,
+        "mrr": 0.66667,
+        "ndcg8": 0.69971
+      },
+      "symbols": {
+        "recall": 0.47222,
+        "precision": 0.2619,
+        "mrr": 0.5,
+        "ndcg8": 0.45262
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.2553,
+        "mrr": 0.66667,
+        "ndcg8": 0.69971
+      },
+      "symbols": {
+        "recall": 0.47222,
+        "precision": 0.15,
+        "mrr": 0.5,
+        "ndcg8": 0.45262
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "bytes": 5700,
+    "estimatedTokens": 1425.333,
+    "continuationBytes": 30303.667,
+    "ms": 46.247,
+    "cpuMs": 63.867,
+    "pages": 5.667,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.5,
+      "precision": 0.16667,
+      "mrr": 0.33333,
+      "ndcg8": 0.36637
+    },
+    "rawRankedFiles": {
+      "recall": 0.83333,
+      "precision": 0.29167,
+      "mrr": 0.5,
+      "ndcg8": 0.61065
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.38889,
+      "precision": 0.14074,
+      "mrr": 0.5,
+      "ndcg8": 0.31674
+    },
+    "peakProcessKiB": 317952,
+    "countsMean": {},
+    "missingFirstPage": {
+      "files": {
+        "absent_at_candidate_boundary": 1
+      },
+      "symbols": {
+        "candidate_to_assembly": 1,
+        "absent_at_candidate_boundary": 4
+      },
+      "edges": {}
+    },
+    "firstTwoEdgePathRecall": null,
+    "cumulativeTwoEdgePathRecall": null
+  },
+  {
+    "dataset": "nmf",
+    "split": "blind",
+    "view": "navigation",
+    "budget": 2000,
+    "tasks": 3,
+    "successes": 3,
+    "search60": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.08309,
+        "mrr": 0.83333,
+        "ndcg8": 0.7418
+      },
+      "symbols": {
+        "recall": 0.58333,
+        "precision": 0.06155,
+        "mrr": 0.5,
+        "ndcg8": 0.31674
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.08734,
+        "mrr": 0.83333,
+        "ndcg8": 0.74865
+      },
+      "symbols": {
+        "recall": 0.47222,
+        "precision": 0.05347,
+        "mrr": 0.5,
+        "ndcg8": 0.31674
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.06698,
+        "mrr": 0.83333,
+        "ndcg8": 0.7418
+      },
+      "symbols": {
+        "recall": 0.58333,
+        "precision": 0.04453,
+        "mrr": 0.5,
+        "ndcg8": 0.31674
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.19697,
+        "mrr": 0.5,
+        "ndcg8": 0.61065
+      },
+      "symbols": {
+        "recall": 0.47222,
+        "precision": 0.15,
+        "mrr": 0.5,
+        "ndcg8": 0.31674
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.2803,
+        "mrr": 0.5,
+        "ndcg8": 0.61065
+      },
+      "symbols": {
+        "recall": 0.47222,
+        "precision": 0.16667,
+        "mrr": 0.5,
+        "ndcg8": 0.33722
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.2553,
+        "mrr": 0.5,
+        "ndcg8": 0.61065
+      },
+      "symbols": {
+        "recall": 0.47222,
+        "precision": 0.15,
+        "mrr": 0.5,
+        "ndcg8": 0.33722
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "bytes": 7852,
+    "estimatedTokens": 1963.333,
+    "continuationBytes": 27354.667,
+    "ms": 42.092,
+    "cpuMs": 63.296,
+    "pages": 4,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.83333,
+      "precision": 0.36667,
+      "mrr": 0.5,
+      "ndcg8": 0.61065
+    },
+    "rawRankedFiles": {
+      "recall": 0.83333,
+      "precision": 0.29167,
+      "mrr": 0.5,
+      "ndcg8": 0.61065
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.38889,
+      "precision": 0.14074,
+      "mrr": 0.5,
+      "ndcg8": 0.31674
+    },
+    "peakProcessKiB": 318176,
+    "countsMean": {},
+    "missingFirstPage": {
+      "files": {
+        "absent_at_candidate_boundary": 1
+      },
+      "symbols": {
+        "candidate_to_assembly": 1,
+        "absent_at_candidate_boundary": 4
+      },
+      "edges": {}
+    },
+    "firstTwoEdgePathRecall": null,
+    "cumulativeTwoEdgePathRecall": null
+  },
+  {
+    "dataset": "nmf",
+    "split": "blind",
+    "view": "navigation",
+    "budget": 4000,
+    "tasks": 3,
+    "successes": 3,
+    "search60": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.08309,
+        "mrr": 0.83333,
+        "ndcg8": 0.7418
+      },
+      "symbols": {
+        "recall": 0.58333,
+        "precision": 0.06155,
+        "mrr": 0.5,
+        "ndcg8": 0.31674
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.08734,
+        "mrr": 0.83333,
+        "ndcg8": 0.74865
+      },
+      "symbols": {
+        "recall": 0.47222,
+        "precision": 0.05347,
+        "mrr": 0.5,
+        "ndcg8": 0.31674
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.06698,
+        "mrr": 0.83333,
+        "ndcg8": 0.7418
+      },
+      "symbols": {
+        "recall": 0.58333,
+        "precision": 0.04453,
+        "mrr": 0.5,
+        "ndcg8": 0.31674
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.19697,
+        "mrr": 0.5,
+        "ndcg8": 0.61065
+      },
+      "symbols": {
+        "recall": 0.47222,
+        "precision": 0.15,
+        "mrr": 0.5,
+        "ndcg8": 0.31674
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.2553,
+        "mrr": 0.5,
+        "ndcg8": 0.61065
+      },
+      "symbols": {
+        "recall": 0.47222,
+        "precision": 0.15,
+        "mrr": 0.5,
+        "ndcg8": 0.31674
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.83333,
+        "precision": 0.2553,
+        "mrr": 0.5,
+        "ndcg8": 0.61065
+      },
+      "symbols": {
+        "recall": 0.47222,
+        "precision": 0.15,
+        "mrr": 0.5,
+        "ndcg8": 0.31674
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "bytes": 12811.667,
+    "estimatedTokens": 3203.333,
+    "continuationBytes": 23483.667,
+    "ms": 37.685,
+    "cpuMs": 54.984,
+    "pages": 1.667,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.83333,
+      "precision": 0.29167,
+      "mrr": 0.5,
+      "ndcg8": 0.61065
+    },
+    "rawRankedFiles": {
+      "recall": 0.83333,
+      "precision": 0.29167,
+      "mrr": 0.5,
+      "ndcg8": 0.61065
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.38889,
+      "precision": 0.14074,
+      "mrr": 0.5,
+      "ndcg8": 0.31674
+    },
+    "peakProcessKiB": 318176,
+    "countsMean": {},
+    "missingFirstPage": {
+      "files": {
+        "absent_at_candidate_boundary": 1
+      },
+      "symbols": {
+        "candidate_to_assembly": 1,
+        "absent_at_candidate_boundary": 4
+      },
+      "edges": {}
+    },
+    "firstTwoEdgePathRecall": null,
+    "cumulativeTwoEdgePathRecall": null
+  },
+  {
+    "dataset": "nmf",
+    "split": "holdout",
+    "view": "contextPack",
+    "budget": 1500,
+    "tasks": 7,
+    "successes": 7,
+    "search60": {
+      "files": {
+        "recall": 0.92381,
+        "precision": 0.16822,
+        "mrr": 0.92857,
+        "ndcg8": 0.85869
+      },
+      "symbols": {
+        "recall": 0.83333,
+        "precision": 0.17293,
+        "mrr": 1,
+        "ndcg8": 0.69798
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.87619,
+        "precision": 0.16503,
+        "mrr": 0.92857,
+        "ndcg8": 0.83754
+      },
+      "symbols": {
+        "recall": 0.83333,
+        "precision": 0.17612,
+        "mrr": 1,
+        "ndcg8": 0.69876
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 1,
+        "precision": 0.11698,
+        "mrr": 0.92857,
+        "ndcg8": 0.83754
+      },
+      "symbols": {
+        "recall": 0.83333,
+        "precision": 0.14391,
+        "mrr": 1,
+        "ndcg8": 0.69798
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.92381,
+        "precision": 0.20481,
+        "mrr": 1,
+        "ndcg8": 0.84861
+      },
+      "symbols": {
+        "recall": 0.77721,
+        "precision": 0.24963,
+        "mrr": 0.90476,
+        "ndcg8": 0.65784
+      },
+      "verifiedEdges": {
+        "recall": 0.34167,
+        "precision": 0.54167,
+        "mrr": 0.875,
+        "ndcg8": 0.42942
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.81905,
+        "precision": 0.35317,
+        "mrr": 1,
+        "ndcg8": 0.84861
+      },
+      "symbols": {
+        "recall": 0.27891,
+        "precision": 0.80952,
+        "mrr": 0.85714,
+        "ndcg8": 0.40408
+      },
+      "verifiedEdges": {
+        "recall": 0.25833,
+        "precision": 0.75,
+        "mrr": 0.75,
+        "ndcg8": 0.3554
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.92381,
+        "precision": 0.20481,
+        "mrr": 1,
+        "ndcg8": 0.84861
+      },
+      "symbols": {
+        "recall": 0.77721,
+        "precision": 0.24963,
+        "mrr": 0.86429,
+        "ndcg8": 0.54686
+      },
+      "verifiedEdges": {
+        "recall": 0.34167,
+        "precision": 0.54167,
+        "mrr": 0.875,
+        "ndcg8": 0.42942
+      }
+    },
+    "bytes": 5146.429,
+    "estimatedTokens": 1287,
+    "continuationBytes": 77280.429,
+    "ms": 64.915,
+    "cpuMs": 88.786,
+    "pages": 14.714,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.81905,
+      "precision": 0.35714,
+      "mrr": 1,
+      "ndcg8": 0.84861
+    },
+    "rawRankedFiles": {
+      "recall": 0.81905,
+      "precision": 0.35714,
+      "mrr": 1,
+      "ndcg8": 0.84861
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.77721,
+      "precision": 0.255,
+      "mrr": 0.90476,
+      "ndcg8": 0.65784
+    },
+    "peakProcessKiB": 303744,
+    "countsMean": {
+      "deferredCount": 130.86,
+      "deliveredCount": 2.29,
+      "deliveredVerifiedCount": 1.57,
+      "discoveredCount": 184.29,
+      "omittedCount": 130.86,
+      "selectedCount": 2.29,
+      "upstreamOmittedCount": 51.14,
+      "verifiedCount": 17.57
+    },
+    "missingFirstPage": {
+      "files": {
+        "response_budget_or_projection": 3,
+        "candidate_to_assembly": 2
+      },
+      "symbols": {
+        "response_budget_or_projection": 20,
+        "absent_at_candidate_boundary": 6,
+        "candidate_to_assembly": 2
+      },
+      "edges": {
+        "indexed_relation_without_verified_match": 2,
+        "resolved_not_observed_in_exploration": 3,
+        "no_exact_resolved_index_reference": 4,
+        "response_budget_or_projection": 1
+      }
+    },
+    "firstTwoEdgePathRecall": 0,
+    "cumulativeTwoEdgePathRecall": 0
+  },
+  {
+    "dataset": "nmf",
+    "split": "holdout",
+    "view": "contextPack",
+    "budget": 2000,
+    "tasks": 7,
+    "successes": 7,
+    "search60": {
+      "files": {
+        "recall": 0.92381,
+        "precision": 0.16822,
+        "mrr": 0.92857,
+        "ndcg8": 0.85869
+      },
+      "symbols": {
+        "recall": 0.83333,
+        "precision": 0.17293,
+        "mrr": 1,
+        "ndcg8": 0.69798
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.87619,
+        "precision": 0.16503,
+        "mrr": 0.92857,
+        "ndcg8": 0.83754
+      },
+      "symbols": {
+        "recall": 0.83333,
+        "precision": 0.17612,
+        "mrr": 1,
+        "ndcg8": 0.69876
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 1,
+        "precision": 0.11698,
+        "mrr": 0.92857,
+        "ndcg8": 0.83754
+      },
+      "symbols": {
+        "recall": 0.83333,
+        "precision": 0.14391,
+        "mrr": 1,
+        "ndcg8": 0.69798
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.92381,
+        "precision": 0.20481,
+        "mrr": 1,
+        "ndcg8": 0.84861
+      },
+      "symbols": {
+        "recall": 0.77721,
+        "precision": 0.24963,
+        "mrr": 0.90476,
+        "ndcg8": 0.65784
+      },
+      "verifiedEdges": {
+        "recall": 0.34167,
+        "precision": 0.54167,
+        "mrr": 0.875,
+        "ndcg8": 0.42942
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.81905,
+        "precision": 0.33431,
+        "mrr": 1,
+        "ndcg8": 0.84861
+      },
+      "symbols": {
+        "recall": 0.41156,
+        "precision": 0.66429,
+        "mrr": 0.92857,
+        "ndcg8": 0.52351
+      },
+      "verifiedEdges": {
+        "recall": 0.25833,
+        "precision": 0.45833,
+        "mrr": 0.75,
+        "ndcg8": 0.3554
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.92381,
+        "precision": 0.20481,
+        "mrr": 1,
+        "ndcg8": 0.84861
+      },
+      "symbols": {
+        "recall": 0.77721,
+        "precision": 0.24963,
+        "mrr": 0.92857,
+        "ndcg8": 0.59453
+      },
+      "verifiedEdges": {
+        "recall": 0.34167,
+        "precision": 0.54167,
+        "mrr": 0.875,
+        "ndcg8": 0.42942
+      }
+    },
+    "bytes": 7867.571,
+    "estimatedTokens": 1967.143,
+    "continuationBytes": 72982,
+    "ms": 63.527,
+    "cpuMs": 86.952,
+    "pages": 10,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.81905,
+      "precision": 0.35714,
+      "mrr": 1,
+      "ndcg8": 0.84861
+    },
+    "rawRankedFiles": {
+      "recall": 0.81905,
+      "precision": 0.35714,
+      "mrr": 1,
+      "ndcg8": 0.84861
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.77721,
+      "precision": 0.255,
+      "mrr": 0.90476,
+      "ndcg8": 0.65784
+    },
+    "peakProcessKiB": 312864,
+    "countsMean": {
+      "deferredCount": 127.71,
+      "deliveredCount": 5.43,
+      "deliveredVerifiedCount": 3,
+      "discoveredCount": 184.29,
+      "omittedCount": 127.71,
+      "selectedCount": 5.43,
+      "upstreamOmittedCount": 51.14,
+      "verifiedCount": 17.57
+    },
+    "missingFirstPage": {
+      "files": {
+        "response_budget_or_projection": 3,
+        "candidate_to_assembly": 2
+      },
+      "symbols": {
+        "response_budget_or_projection": 15,
+        "absent_at_candidate_boundary": 6,
+        "candidate_to_assembly": 2
+      },
+      "edges": {
+        "indexed_relation_without_verified_match": 2,
+        "resolved_not_observed_in_exploration": 3,
+        "no_exact_resolved_index_reference": 4,
+        "response_budget_or_projection": 1
+      }
+    },
+    "firstTwoEdgePathRecall": 0,
+    "cumulativeTwoEdgePathRecall": 0
+  },
+  {
+    "dataset": "nmf",
+    "split": "holdout",
+    "view": "contextPack",
+    "budget": 4000,
+    "tasks": 7,
+    "successes": 7,
+    "search60": {
+      "files": {
+        "recall": 0.92381,
+        "precision": 0.16822,
+        "mrr": 0.92857,
+        "ndcg8": 0.85869
+      },
+      "symbols": {
+        "recall": 0.83333,
+        "precision": 0.17293,
+        "mrr": 1,
+        "ndcg8": 0.69798
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.87619,
+        "precision": 0.16503,
+        "mrr": 0.92857,
+        "ndcg8": 0.83754
+      },
+      "symbols": {
+        "recall": 0.83333,
+        "precision": 0.17612,
+        "mrr": 1,
+        "ndcg8": 0.69876
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 1,
+        "precision": 0.11698,
+        "mrr": 0.92857,
+        "ndcg8": 0.83754
+      },
+      "symbols": {
+        "recall": 0.83333,
+        "precision": 0.14391,
+        "mrr": 1,
+        "ndcg8": 0.69798
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.92381,
+        "precision": 0.20481,
+        "mrr": 1,
+        "ndcg8": 0.84861
+      },
+      "symbols": {
+        "recall": 0.77721,
+        "precision": 0.24963,
+        "mrr": 0.90476,
+        "ndcg8": 0.65784
+      },
+      "verifiedEdges": {
+        "recall": 0.34167,
+        "precision": 0.54167,
+        "mrr": 0.875,
+        "ndcg8": 0.42942
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.81905,
+        "precision": 0.31645,
+        "mrr": 1,
+        "ndcg8": 0.84861
+      },
+      "symbols": {
+        "recall": 0.45918,
+        "precision": 0.69524,
+        "mrr": 0.92857,
+        "ndcg8": 0.56374
+      },
+      "verifiedEdges": {
+        "recall": 0.34167,
+        "precision": 0.58333,
+        "mrr": 0.875,
+        "ndcg8": 0.42942
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.92381,
+        "precision": 0.20481,
+        "mrr": 1,
+        "ndcg8": 0.84861
+      },
+      "symbols": {
+        "recall": 0.77721,
+        "precision": 0.24963,
+        "mrr": 0.92857,
+        "ndcg8": 0.61216
+      },
+      "verifiedEdges": {
+        "recall": 0.34167,
+        "precision": 0.54167,
+        "mrr": 0.875,
+        "ndcg8": 0.42942
+      }
+    },
+    "bytes": 15873.857,
+    "estimatedTokens": 3968.714,
+    "continuationBytes": 62931.571,
+    "ms": 74.388,
+    "cpuMs": 95.347,
+    "pages": 4.429,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.81905,
+      "precision": 0.35714,
+      "mrr": 1,
+      "ndcg8": 0.84861
+    },
+    "rawRankedFiles": {
+      "recall": 0.81905,
+      "precision": 0.35714,
+      "mrr": 1,
+      "ndcg8": 0.84861
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.77721,
+      "precision": 0.255,
+      "mrr": 0.90476,
+      "ndcg8": 0.65784
+    },
+    "peakProcessKiB": 313456,
+    "countsMean": {
+      "deferredCount": 111.57,
+      "deliveredCount": 21.57,
+      "deliveredVerifiedCount": 6.43,
+      "discoveredCount": 184.29,
+      "omittedCount": 111.57,
+      "selectedCount": 21.57,
+      "upstreamOmittedCount": 51.14,
+      "verifiedCount": 17.57
+    },
+    "missingFirstPage": {
+      "files": {
+        "response_budget_or_projection": 3,
+        "candidate_to_assembly": 2
+      },
+      "symbols": {
+        "response_budget_or_projection": 13,
+        "absent_at_candidate_boundary": 6,
+        "candidate_to_assembly": 2
+      },
+      "edges": {
+        "indexed_relation_without_verified_match": 2,
+        "resolved_not_observed_in_exploration": 3,
+        "no_exact_resolved_index_reference": 4
+      }
+    },
+    "firstTwoEdgePathRecall": 0,
+    "cumulativeTwoEdgePathRecall": 0
+  },
+  {
+    "dataset": "nmf",
+    "split": "holdout",
+    "view": "navigation",
+    "budget": 1500,
+    "tasks": 7,
+    "successes": 7,
+    "search60": {
+      "files": {
+        "recall": 0.92381,
+        "precision": 0.16822,
+        "mrr": 0.92857,
+        "ndcg8": 0.85869
+      },
+      "symbols": {
+        "recall": 0.83333,
+        "precision": 0.17293,
+        "mrr": 1,
+        "ndcg8": 0.69798
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.87619,
+        "precision": 0.16503,
+        "mrr": 0.92857,
+        "ndcg8": 0.83754
+      },
+      "symbols": {
+        "recall": 0.83333,
+        "precision": 0.17612,
+        "mrr": 1,
+        "ndcg8": 0.69876
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 1,
+        "precision": 0.11698,
+        "mrr": 0.92857,
+        "ndcg8": 0.83754
+      },
+      "symbols": {
+        "recall": 0.83333,
+        "precision": 0.14391,
+        "mrr": 1,
+        "ndcg8": 0.69798
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.81905,
+        "precision": 0.22862,
+        "mrr": 1,
+        "ndcg8": 0.84861
+      },
+      "symbols": {
+        "recall": 0.65816,
+        "precision": 0.42801,
+        "mrr": 0.90476,
+        "ndcg8": 0.68387
+      },
+      "verifiedEdges": {
+        "recall": 0.34167,
+        "precision": 0.50833,
+        "mrr": 0.8,
+        "ndcg8": 0.40078
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.81905,
+        "precision": 0.35653,
+        "mrr": 1,
+        "ndcg8": 0.83814
+      },
+      "symbols": {
+        "recall": 0.55102,
+        "precision": 0.49036,
+        "mrr": 0.90476,
+        "ndcg8": 0.60672
+      },
+      "verifiedEdges": {
+        "recall": 0.34167,
+        "precision": 0.50833,
+        "mrr": 0.8,
+        "ndcg8": 0.40078
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.81905,
+        "precision": 0.30978,
+        "mrr": 1,
+        "ndcg8": 0.83814
+      },
+      "symbols": {
+        "recall": 0.65816,
+        "precision": 0.42801,
+        "mrr": 0.90476,
+        "ndcg8": 0.66952
+      },
+      "verifiedEdges": {
+        "recall": 0.34167,
+        "precision": 0.50833,
+        "mrr": 0.8,
+        "ndcg8": 0.40078
+      }
+    },
+    "bytes": 5909.857,
+    "estimatedTokens": 1477.857,
+    "continuationBytes": 26214.429,
+    "ms": 44.624,
+    "cpuMs": 65.072,
+    "pages": 4.857,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.67619,
+      "precision": 0.28571,
+      "mrr": 0.85714,
+      "ndcg8": 0.70575
+    },
+    "rawRankedFiles": {
+      "recall": 0.81905,
+      "precision": 0.35714,
+      "mrr": 1,
+      "ndcg8": 0.84861
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.61395,
+      "precision": 0.45125,
+      "mrr": 0.90476,
+      "ndcg8": 0.65784
+    },
+    "peakProcessKiB": 303744,
+    "countsMean": {},
+    "missingFirstPage": {
+      "files": {
+        "candidate_to_assembly": 5
+      },
+      "symbols": {
+        "candidate_to_assembly": 7,
+        "response_budget_or_projection": 4,
+        "absent_at_candidate_boundary": 6
+      },
+      "edges": {
+        "indexed_relation_without_verified_match": 2,
+        "resolved_not_observed_in_exploration": 3,
+        "no_exact_resolved_index_reference": 4
+      }
+    },
+    "firstTwoEdgePathRecall": 0,
+    "cumulativeTwoEdgePathRecall": 0
+  },
+  {
+    "dataset": "nmf",
+    "split": "holdout",
+    "view": "navigation",
+    "budget": 2000,
+    "tasks": 7,
+    "successes": 7,
+    "search60": {
+      "files": {
+        "recall": 0.92381,
+        "precision": 0.16822,
+        "mrr": 0.92857,
+        "ndcg8": 0.85869
+      },
+      "symbols": {
+        "recall": 0.83333,
+        "precision": 0.17293,
+        "mrr": 1,
+        "ndcg8": 0.69798
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.87619,
+        "precision": 0.16503,
+        "mrr": 0.92857,
+        "ndcg8": 0.83754
+      },
+      "symbols": {
+        "recall": 0.83333,
+        "precision": 0.17612,
+        "mrr": 1,
+        "ndcg8": 0.69876
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 1,
+        "precision": 0.11698,
+        "mrr": 0.92857,
+        "ndcg8": 0.83754
+      },
+      "symbols": {
+        "recall": 0.83333,
+        "precision": 0.14391,
+        "mrr": 1,
+        "ndcg8": 0.69798
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.81905,
+        "precision": 0.22862,
+        "mrr": 1,
+        "ndcg8": 0.84861
+      },
+      "symbols": {
+        "recall": 0.65816,
+        "precision": 0.42801,
+        "mrr": 0.90476,
+        "ndcg8": 0.68387
+      },
+      "verifiedEdges": {
+        "recall": 0.34167,
+        "precision": 0.50833,
+        "mrr": 0.8,
+        "ndcg8": 0.40078
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.81905,
+        "precision": 0.31367,
+        "mrr": 1,
+        "ndcg8": 0.84861
+      },
+      "symbols": {
+        "recall": 0.63435,
+        "precision": 0.44031,
+        "mrr": 0.90476,
+        "ndcg8": 0.66701
+      },
+      "verifiedEdges": {
+        "recall": 0.34167,
+        "precision": 0.50833,
+        "mrr": 0.8,
+        "ndcg8": 0.40078
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.81905,
+        "precision": 0.30978,
+        "mrr": 1,
+        "ndcg8": 0.84861
+      },
+      "symbols": {
+        "recall": 0.65816,
+        "precision": 0.42801,
+        "mrr": 0.90476,
+        "ndcg8": 0.68142
+      },
+      "verifiedEdges": {
+        "recall": 0.34167,
+        "precision": 0.50833,
+        "mrr": 0.8,
+        "ndcg8": 0.40078
+      }
+    },
+    "bytes": 7837.429,
+    "estimatedTokens": 1959.714,
+    "continuationBytes": 23592,
+    "ms": 43.943,
+    "cpuMs": 61.846,
+    "pages": 3.429,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.81905,
+      "precision": 0.35714,
+      "mrr": 1,
+      "ndcg8": 0.84861
+    },
+    "rawRankedFiles": {
+      "recall": 0.81905,
+      "precision": 0.35714,
+      "mrr": 1,
+      "ndcg8": 0.84861
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.61395,
+      "precision": 0.45125,
+      "mrr": 0.90476,
+      "ndcg8": 0.65784
+    },
+    "peakProcessKiB": 312864,
+    "countsMean": {},
+    "missingFirstPage": {
+      "files": {
+        "candidate_to_assembly": 5
+      },
+      "symbols": {
+        "candidate_to_assembly": 7,
+        "absent_at_candidate_boundary": 6,
+        "response_budget_or_projection": 1
+      },
+      "edges": {
+        "indexed_relation_without_verified_match": 2,
+        "resolved_not_observed_in_exploration": 3,
+        "no_exact_resolved_index_reference": 4
+      }
+    },
+    "firstTwoEdgePathRecall": 0,
+    "cumulativeTwoEdgePathRecall": 0
+  },
+  {
+    "dataset": "nmf",
+    "split": "holdout",
+    "view": "navigation",
+    "budget": 4000,
+    "tasks": 7,
+    "successes": 7,
+    "search60": {
+      "files": {
+        "recall": 0.92381,
+        "precision": 0.16822,
+        "mrr": 0.92857,
+        "ndcg8": 0.85869
+      },
+      "symbols": {
+        "recall": 0.83333,
+        "precision": 0.17293,
+        "mrr": 1,
+        "ndcg8": 0.69798
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.87619,
+        "precision": 0.16503,
+        "mrr": 0.92857,
+        "ndcg8": 0.83754
+      },
+      "symbols": {
+        "recall": 0.83333,
+        "precision": 0.17612,
+        "mrr": 1,
+        "ndcg8": 0.69876
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 1,
+        "precision": 0.11698,
+        "mrr": 0.92857,
+        "ndcg8": 0.83754
+      },
+      "symbols": {
+        "recall": 0.83333,
+        "precision": 0.14391,
+        "mrr": 1,
+        "ndcg8": 0.69798
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.81905,
+        "precision": 0.22862,
+        "mrr": 1,
+        "ndcg8": 0.84861
+      },
+      "symbols": {
+        "recall": 0.65816,
+        "precision": 0.42801,
+        "mrr": 0.90476,
+        "ndcg8": 0.68387
+      },
+      "verifiedEdges": {
+        "recall": 0.34167,
+        "precision": 0.50833,
+        "mrr": 0.8,
+        "ndcg8": 0.40078
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.81905,
+        "precision": 0.30978,
+        "mrr": 1,
+        "ndcg8": 0.84861
+      },
+      "symbols": {
+        "recall": 0.65816,
+        "precision": 0.42801,
+        "mrr": 0.90476,
+        "ndcg8": 0.68387
+      },
+      "verifiedEdges": {
+        "recall": 0.34167,
+        "precision": 0.50833,
+        "mrr": 0.8,
+        "ndcg8": 0.40078
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.81905,
+        "precision": 0.30978,
+        "mrr": 1,
+        "ndcg8": 0.84861
+      },
+      "symbols": {
+        "recall": 0.65816,
+        "precision": 0.42801,
+        "mrr": 0.90476,
+        "ndcg8": 0.68387
+      },
+      "verifiedEdges": {
+        "recall": 0.34167,
+        "precision": 0.50833,
+        "mrr": 0.8,
+        "ndcg8": 0.40078
+      }
+    },
+    "bytes": 14099.714,
+    "estimatedTokens": 3525.286,
+    "continuationBytes": 20193.571,
+    "ms": 33.812,
+    "cpuMs": 49.332,
+    "pages": 1.857,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.81905,
+      "precision": 0.35714,
+      "mrr": 1,
+      "ndcg8": 0.84861
+    },
+    "rawRankedFiles": {
+      "recall": 0.81905,
+      "precision": 0.35714,
+      "mrr": 1,
+      "ndcg8": 0.84861
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.61395,
+      "precision": 0.45125,
+      "mrr": 0.90476,
+      "ndcg8": 0.65784
+    },
+    "peakProcessKiB": 314272,
+    "countsMean": {},
+    "missingFirstPage": {
+      "files": {
+        "candidate_to_assembly": 5
+      },
+      "symbols": {
+        "candidate_to_assembly": 7,
+        "absent_at_candidate_boundary": 6
+      },
+      "edges": {
+        "indexed_relation_without_verified_match": 2,
+        "resolved_not_observed_in_exploration": 3,
+        "no_exact_resolved_index_reference": 4
+      }
+    },
+    "firstTwoEdgePathRecall": 0,
+    "cumulativeTwoEdgePathRecall": 0
+  },
+  {
+    "dataset": "storefront",
+    "split": "independent",
+    "view": "contextPack",
+    "budget": 1500,
+    "tasks": 5,
+    "successes": 5,
+    "search60": {
+      "files": {
+        "recall": 0.91143,
+        "precision": 0.36322,
+        "mrr": 1,
+        "ndcg8": 0.71693
+      },
+      "symbols": {
+        "recall": 0.57397,
+        "precision": 0.13907,
+        "mrr": 0.53,
+        "ndcg8": 0.4582
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.87143,
+        "precision": 0.37628,
+        "mrr": 1,
+        "ndcg8": 0.68315
+      },
+      "symbols": {
+        "recall": 0.40317,
+        "precision": 0.09685,
+        "mrr": 0.48,
+        "ndcg8": 0.3684
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 0.94,
+        "precision": 0.34039,
+        "mrr": 1,
+        "ndcg8": 0.71693
+      },
+      "symbols": {
+        "recall": 0.65111,
+        "precision": 0.11759,
+        "mrr": 0.53,
+        "ndcg8": 0.45699
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.82667,
+        "precision": 0.36807,
+        "mrr": 0.9,
+        "ndcg8": 0.70291
+      },
+      "symbols": {
+        "recall": 0.62254,
+        "precision": 0.21489,
+        "mrr": 0.53,
+        "ndcg8": 0.45699
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.63429,
+        "precision": 0.58056,
+        "mrr": 0.9,
+        "ndcg8": 0.70291
+      },
+      "symbols": {
+        "recall": 0.12889,
+        "precision": 0.43333,
+        "mrr": 0.5,
+        "ndcg8": 0.2052
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.82667,
+        "precision": 0.36807,
+        "mrr": 0.9,
+        "ndcg8": 0.70291
+      },
+      "symbols": {
+        "recall": 0.62254,
+        "precision": 0.21489,
+        "mrr": 0.6,
+        "ndcg8": 0.37795
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "bytes": 5847.6,
+    "estimatedTokens": 1462.4,
+    "continuationBytes": 77952.2,
+    "ms": 47.65,
+    "cpuMs": 55.826,
+    "pages": 14.4,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.61429,
+      "precision": 0.575,
+      "mrr": 0.9,
+      "ndcg8": 0.70291
+    },
+    "rawRankedFiles": {
+      "recall": 0.61429,
+      "precision": 0.575,
+      "mrr": 0.9,
+      "ndcg8": 0.70291
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.59397,
+      "precision": 0.20817,
+      "mrr": 0.53,
+      "ndcg8": 0.45699
+    },
+    "peakProcessKiB": 162608,
+    "countsMean": {
+      "deferredCount": 142.8,
+      "deliveredCount": 3.8,
+      "deliveredVerifiedCount": 1.8,
+      "discoveredCount": 193.8,
+      "omittedCount": 142.8,
+      "selectedCount": 3.8,
+      "upstreamOmittedCount": 47.2,
+      "verifiedCount": 19
+    },
+    "missingFirstPage": {
+      "files": {
+        "response_budget_or_projection": 7,
+        "candidate_to_assembly": 5,
+        "absent_at_candidate_boundary": 3
+      },
+      "symbols": {
+        "absent_at_candidate_boundary": 12,
+        "response_budget_or_projection": 19,
+        "candidate_to_assembly": 1
+      },
+      "edges": {}
+    },
+    "firstTwoEdgePathRecall": null,
+    "cumulativeTwoEdgePathRecall": null
+  },
+  {
+    "dataset": "storefront",
+    "split": "independent",
+    "view": "contextPack",
+    "budget": 2000,
+    "tasks": 5,
+    "successes": 5,
+    "search60": {
+      "files": {
+        "recall": 0.91143,
+        "precision": 0.36322,
+        "mrr": 1,
+        "ndcg8": 0.71693
+      },
+      "symbols": {
+        "recall": 0.57397,
+        "precision": 0.13907,
+        "mrr": 0.53,
+        "ndcg8": 0.4582
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.87143,
+        "precision": 0.37628,
+        "mrr": 1,
+        "ndcg8": 0.68315
+      },
+      "symbols": {
+        "recall": 0.40317,
+        "precision": 0.09685,
+        "mrr": 0.48,
+        "ndcg8": 0.3684
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 0.94,
+        "precision": 0.34039,
+        "mrr": 1,
+        "ndcg8": 0.71693
+      },
+      "symbols": {
+        "recall": 0.65111,
+        "precision": 0.11759,
+        "mrr": 0.53,
+        "ndcg8": 0.45699
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.82667,
+        "precision": 0.36807,
+        "mrr": 0.9,
+        "ndcg8": 0.70291
+      },
+      "symbols": {
+        "recall": 0.62254,
+        "precision": 0.21489,
+        "mrr": 0.53,
+        "ndcg8": 0.45699
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.63429,
+        "precision": 0.54444,
+        "mrr": 0.9,
+        "ndcg8": 0.70291
+      },
+      "symbols": {
+        "recall": 0.15746,
+        "precision": 0.26,
+        "mrr": 0.51667,
+        "ndcg8": 0.22226
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.82667,
+        "precision": 0.36807,
+        "mrr": 0.9,
+        "ndcg8": 0.70291
+      },
+      "symbols": {
+        "recall": 0.62254,
+        "precision": 0.21489,
+        "mrr": 0.55,
+        "ndcg8": 0.35907
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "bytes": 7828.2,
+    "estimatedTokens": 1957.4,
+    "continuationBytes": 74455.6,
+    "ms": 44.557,
+    "cpuMs": 51.124,
+    "pages": 10,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.61429,
+      "precision": 0.575,
+      "mrr": 0.9,
+      "ndcg8": 0.70291
+    },
+    "rawRankedFiles": {
+      "recall": 0.61429,
+      "precision": 0.575,
+      "mrr": 0.9,
+      "ndcg8": 0.70291
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.59397,
+      "precision": 0.20817,
+      "mrr": 0.53,
+      "ndcg8": 0.45699
+    },
+    "peakProcessKiB": 164144,
+    "countsMean": {
+      "deferredCount": 140,
+      "deliveredCount": 6.6,
+      "deliveredVerifiedCount": 3.8,
+      "discoveredCount": 193.8,
+      "omittedCount": 140,
+      "selectedCount": 6.6,
+      "upstreamOmittedCount": 47.2,
+      "verifiedCount": 19
+    },
+    "missingFirstPage": {
+      "files": {
+        "response_budget_or_projection": 7,
+        "candidate_to_assembly": 5,
+        "absent_at_candidate_boundary": 3
+      },
+      "symbols": {
+        "absent_at_candidate_boundary": 12,
+        "response_budget_or_projection": 18,
+        "candidate_to_assembly": 1
+      },
+      "edges": {}
+    },
+    "firstTwoEdgePathRecall": null,
+    "cumulativeTwoEdgePathRecall": null
+  },
+  {
+    "dataset": "storefront",
+    "split": "independent",
+    "view": "contextPack",
+    "budget": 4000,
+    "tasks": 5,
+    "successes": 5,
+    "search60": {
+      "files": {
+        "recall": 0.91143,
+        "precision": 0.36322,
+        "mrr": 1,
+        "ndcg8": 0.71693
+      },
+      "symbols": {
+        "recall": 0.57397,
+        "precision": 0.13907,
+        "mrr": 0.53,
+        "ndcg8": 0.4582
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.87143,
+        "precision": 0.37628,
+        "mrr": 1,
+        "ndcg8": 0.68315
+      },
+      "symbols": {
+        "recall": 0.40317,
+        "precision": 0.09685,
+        "mrr": 0.48,
+        "ndcg8": 0.3684
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 0.94,
+        "precision": 0.34039,
+        "mrr": 1,
+        "ndcg8": 0.71693
+      },
+      "symbols": {
+        "recall": 0.65111,
+        "precision": 0.11759,
+        "mrr": 0.53,
+        "ndcg8": 0.45699
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.82667,
+        "precision": 0.36807,
+        "mrr": 0.9,
+        "ndcg8": 0.70291
+      },
+      "symbols": {
+        "recall": 0.62254,
+        "precision": 0.21489,
+        "mrr": 0.53,
+        "ndcg8": 0.45699
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.66762,
+        "precision": 0.55758,
+        "mrr": 0.9,
+        "ndcg8": 0.70291
+      },
+      "symbols": {
+        "recall": 0.17746,
+        "precision": 0.26571,
+        "mrr": 0.51667,
+        "ndcg8": 0.23912
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.82667,
+        "precision": 0.36807,
+        "mrr": 0.9,
+        "ndcg8": 0.70291
+      },
+      "symbols": {
+        "recall": 0.62254,
+        "precision": 0.21489,
+        "mrr": 0.55,
+        "ndcg8": 0.35907
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "bytes": 15874.4,
+    "estimatedTokens": 3969,
+    "continuationBytes": 64017.2,
+    "ms": 56.246,
+    "cpuMs": 61.18,
+    "pages": 4.6,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.61429,
+      "precision": 0.575,
+      "mrr": 0.9,
+      "ndcg8": 0.70291
+    },
+    "rawRankedFiles": {
+      "recall": 0.61429,
+      "precision": 0.575,
+      "mrr": 0.9,
+      "ndcg8": 0.70291
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.59397,
+      "precision": 0.20817,
+      "mrr": 0.53,
+      "ndcg8": 0.45699
+    },
+    "peakProcessKiB": 164688,
+    "countsMean": {
+      "deferredCount": 119.2,
+      "deliveredCount": 27.4,
+      "deliveredVerifiedCount": 6,
+      "discoveredCount": 193.8,
+      "omittedCount": 119.2,
+      "selectedCount": 27.4,
+      "upstreamOmittedCount": 47.2,
+      "verifiedCount": 19
+    },
+    "missingFirstPage": {
+      "files": {
+        "candidate_to_assembly": 5,
+        "response_budget_or_projection": 6,
+        "absent_at_candidate_boundary": 3
+      },
+      "symbols": {
+        "absent_at_candidate_boundary": 12,
+        "response_budget_or_projection": 17,
+        "candidate_to_assembly": 1
+      },
+      "edges": {}
+    },
+    "firstTwoEdgePathRecall": null,
+    "cumulativeTwoEdgePathRecall": null
+  },
+  {
+    "dataset": "storefront",
+    "split": "independent",
+    "view": "navigation",
+    "budget": 1500,
+    "tasks": 5,
+    "successes": 5,
+    "search60": {
+      "files": {
+        "recall": 0.91143,
+        "precision": 0.36322,
+        "mrr": 1,
+        "ndcg8": 0.71693
+      },
+      "symbols": {
+        "recall": 0.57397,
+        "precision": 0.13907,
+        "mrr": 0.53,
+        "ndcg8": 0.4582
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.87143,
+        "precision": 0.37628,
+        "mrr": 1,
+        "ndcg8": 0.68315
+      },
+      "symbols": {
+        "recall": 0.40317,
+        "precision": 0.09685,
+        "mrr": 0.48,
+        "ndcg8": 0.3684
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 0.94,
+        "precision": 0.34039,
+        "mrr": 1,
+        "ndcg8": 0.71693
+      },
+      "symbols": {
+        "recall": 0.65111,
+        "precision": 0.11759,
+        "mrr": 0.53,
+        "ndcg8": 0.45699
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.80476,
+        "precision": 0.45228,
+        "mrr": 0.9,
+        "ndcg8": 0.70291
+      },
+      "symbols": {
+        "recall": 0.55175,
+        "precision": 0.39322,
+        "mrr": 0.53,
+        "ndcg8": 0.45699
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.7381,
+        "precision": 0.64154,
+        "mrr": 0.9,
+        "ndcg8": 0.73256
+      },
+      "symbols": {
+        "recall": 0.4346,
+        "precision": 0.42929,
+        "mrr": 0.54,
+        "ndcg8": 0.42354
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.80476,
+        "precision": 0.56881,
+        "mrr": 0.9,
+        "ndcg8": 0.73256
+      },
+      "symbols": {
+        "recall": 0.55175,
+        "precision": 0.39322,
+        "mrr": 0.54,
+        "ndcg8": 0.45684
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "bytes": 5929.4,
+    "estimatedTokens": 1482.6,
+    "continuationBytes": 26496.4,
+    "ms": 13.878,
+    "cpuMs": 17.632,
+    "pages": 5,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.46762,
+      "precision": 0.5,
+      "mrr": 0.7,
+      "ndcg8": 0.52835
+    },
+    "rawRankedFiles": {
+      "recall": 0.61429,
+      "precision": 0.575,
+      "mrr": 0.9,
+      "ndcg8": 0.70291
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.47238,
+      "precision": 0.38167,
+      "mrr": 0.53,
+      "ndcg8": 0.45699
+    },
+    "peakProcessKiB": 162608,
+    "countsMean": {},
+    "missingFirstPage": {
+      "files": {
+        "candidate_to_assembly": 7,
+        "response_budget_or_projection": 2,
+        "absent_at_candidate_boundary": 1
+      },
+      "symbols": {
+        "absent_at_candidate_boundary": 12,
+        "response_budget_or_projection": 5,
+        "candidate_to_assembly": 4
+      },
+      "edges": {}
+    },
+    "firstTwoEdgePathRecall": null,
+    "cumulativeTwoEdgePathRecall": null
+  },
+  {
+    "dataset": "storefront",
+    "split": "independent",
+    "view": "navigation",
+    "budget": 2000,
+    "tasks": 5,
+    "successes": 5,
+    "search60": {
+      "files": {
+        "recall": 0.91143,
+        "precision": 0.36322,
+        "mrr": 1,
+        "ndcg8": 0.71693
+      },
+      "symbols": {
+        "recall": 0.57397,
+        "precision": 0.13907,
+        "mrr": 0.53,
+        "ndcg8": 0.4582
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.87143,
+        "precision": 0.37628,
+        "mrr": 1,
+        "ndcg8": 0.68315
+      },
+      "symbols": {
+        "recall": 0.40317,
+        "precision": 0.09685,
+        "mrr": 0.48,
+        "ndcg8": 0.3684
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 0.94,
+        "precision": 0.34039,
+        "mrr": 1,
+        "ndcg8": 0.71693
+      },
+      "symbols": {
+        "recall": 0.65111,
+        "precision": 0.11759,
+        "mrr": 0.53,
+        "ndcg8": 0.45699
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.80476,
+        "precision": 0.45228,
+        "mrr": 0.9,
+        "ndcg8": 0.70291
+      },
+      "symbols": {
+        "recall": 0.55175,
+        "precision": 0.39322,
+        "mrr": 0.53,
+        "ndcg8": 0.45699
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.80476,
+        "precision": 0.56881,
+        "mrr": 0.9,
+        "ndcg8": 0.70291
+      },
+      "symbols": {
+        "recall": 0.55175,
+        "precision": 0.42207,
+        "mrr": 0.53,
+        "ndcg8": 0.45699
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.80476,
+        "precision": 0.56881,
+        "mrr": 0.9,
+        "ndcg8": 0.70291
+      },
+      "symbols": {
+        "recall": 0.55175,
+        "precision": 0.39322,
+        "mrr": 0.53,
+        "ndcg8": 0.45699
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "bytes": 7959.2,
+    "estimatedTokens": 1990.2,
+    "continuationBytes": 23595.4,
+    "ms": 13.283,
+    "cpuMs": 15.612,
+    "pages": 3.2,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.61429,
+      "precision": 0.575,
+      "mrr": 0.9,
+      "ndcg8": 0.70291
+    },
+    "rawRankedFiles": {
+      "recall": 0.61429,
+      "precision": 0.575,
+      "mrr": 0.9,
+      "ndcg8": 0.70291
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.47238,
+      "precision": 0.38167,
+      "mrr": 0.53,
+      "ndcg8": 0.45699
+    },
+    "peakProcessKiB": 164144,
+    "countsMean": {},
+    "missingFirstPage": {
+      "files": {
+        "candidate_to_assembly": 7,
+        "absent_at_candidate_boundary": 1
+      },
+      "symbols": {
+        "absent_at_candidate_boundary": 12,
+        "candidate_to_assembly": 4
+      },
+      "edges": {}
+    },
+    "firstTwoEdgePathRecall": null,
+    "cumulativeTwoEdgePathRecall": null
+  },
+  {
+    "dataset": "storefront",
+    "split": "independent",
+    "view": "navigation",
+    "budget": 4000,
+    "tasks": 5,
+    "successes": 5,
+    "search60": {
+      "files": {
+        "recall": 0.91143,
+        "precision": 0.36322,
+        "mrr": 1,
+        "ndcg8": 0.71693
+      },
+      "symbols": {
+        "recall": 0.57397,
+        "precision": 0.13907,
+        "mrr": 0.53,
+        "ndcg8": 0.4582
+      }
+    },
+    "withoutGraph60": {
+      "files": {
+        "recall": 0.87143,
+        "precision": 0.37628,
+        "mrr": 1,
+        "ndcg8": 0.68315
+      },
+      "symbols": {
+        "recall": 0.40317,
+        "precision": 0.09685,
+        "mrr": 0.48,
+        "ndcg8": 0.3684
+      }
+    },
+    "candidate": {
+      "files": {
+        "recall": 0.94,
+        "precision": 0.34039,
+        "mrr": 1,
+        "ndcg8": 0.71693
+      },
+      "symbols": {
+        "recall": 0.65111,
+        "precision": 0.11759,
+        "mrr": 0.53,
+        "ndcg8": 0.45699
+      }
+    },
+    "raw": {
+      "files": {
+        "recall": 0.80476,
+        "precision": 0.45228,
+        "mrr": 0.9,
+        "ndcg8": 0.70291
+      },
+      "symbols": {
+        "recall": 0.55175,
+        "precision": 0.39322,
+        "mrr": 0.53,
+        "ndcg8": 0.45699
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "first": {
+      "files": {
+        "recall": 0.80476,
+        "precision": 0.56881,
+        "mrr": 0.9,
+        "ndcg8": 0.70291
+      },
+      "symbols": {
+        "recall": 0.55175,
+        "precision": 0.39322,
+        "mrr": 0.53,
+        "ndcg8": 0.45699
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "cumulative": {
+      "files": {
+        "recall": 0.80476,
+        "precision": 0.56881,
+        "mrr": 0.9,
+        "ndcg8": 0.70291
+      },
+      "symbols": {
+        "recall": 0.55175,
+        "precision": 0.39322,
+        "mrr": 0.53,
+        "ndcg8": 0.45699
+      },
+      "verifiedEdges": {
+        "recall": null,
+        "precision": null,
+        "mrr": null,
+        "ndcg8": null
+      }
+    },
+    "bytes": 12087,
+    "estimatedTokens": 3022,
+    "continuationBytes": 20624.2,
+    "ms": 13.392,
+    "cpuMs": 16.774,
+    "pages": 1.6,
+    "oversize": 0,
+    "rankedFiles": {
+      "recall": 0.61429,
+      "precision": 0.575,
+      "mrr": 0.9,
+      "ndcg8": 0.70291
+    },
+    "rawRankedFiles": {
+      "recall": 0.61429,
+      "precision": 0.575,
+      "mrr": 0.9,
+      "ndcg8": 0.70291
+    },
+    "rawSelectedSymbols": {
+      "recall": 0.47238,
+      "precision": 0.38167,
+      "mrr": 0.53,
+      "ndcg8": 0.45699
+    },
+    "peakProcessKiB": 164688,
+    "countsMean": {},
+    "missingFirstPage": {
+      "files": {
+        "candidate_to_assembly": 7,
+        "absent_at_candidate_boundary": 1
+      },
+      "symbols": {
+        "absent_at_candidate_boundary": 12,
+        "candidate_to_assembly": 4
+      },
+      "edges": {}
+    },
+    "firstTwoEdgePathRecall": null,
+    "cumulativeTwoEdgePathRecall": null
+  }
+]

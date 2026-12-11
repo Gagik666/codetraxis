@@ -11,9 +11,12 @@ import type {
 } from "../../../native/codetraxisCore";
 import {
   MAX_DECOMPRESSED_AST_BYTES,
-  decodeAstDocument,
   type NormalizedAstDocument,
 } from "../parsers/parserTypes";
+import {
+  AstArtifactValidationError,
+  decodeValidatedAstArtifact,
+} from "../parsers/validatedAstArtifact";
 import { StageCancelledError } from "../stageErrors";
 import type {
   ChangeEventInput,
@@ -35,9 +38,28 @@ import {
 import { DEPENDENCY_INDEX_STAGE_ID } from "./dependencyIndexStage";
 
 export const REFERENCE_INDEX_STAGE_ID = "reference-index";
-export const REFERENCE_INDEX_STAGE_VERSION = 1;
-export const REFERENCE_EXTRACTOR_VERSION = 1;
-export const REFERENCE_RESOLVER_VERSION = 1;
+export const REFERENCE_INDEX_STAGE_VERSION = 5;
+export const REFERENCE_EXTRACTOR_VERSION = 4;
+export const REFERENCE_RESOLVER_VERSION = 3;
+
+export { AstArtifactValidationError as ReferenceAstUnavailableError };
+
+const STORAGE_PAGE_SIZE = 1_000;
+
+async function loadAllOffsetPages<T>(
+  signal: AbortSignal,
+  loadPage: (offset: number, limit: number) => Promise<T[]>
+): Promise<T[]> {
+  const out: T[] = [];
+  let offset = 0;
+  for (;;) {
+    checkAbort(signal);
+    const page = await loadPage(offset, STORAGE_PAGE_SIZE);
+    out.push(...page);
+    if (page.length < STORAGE_PAGE_SIZE) return out;
+    offset += page.length;
+  }
+}
 
 const DEFAULT_BATCH_SIZE = 100;
 const MAX_REFS_PER_BATCH = 15_000;
@@ -301,6 +323,23 @@ export function createReferenceIndexStage(
         }
       }
 
+      const decodeRequiredArtifact = decodeValidatedAstArtifact;
+
+      // A completed parse must always have a valid, compatible AST. Validate every required
+      // artifact before publishing success so corruption cannot masquerade as zero references.
+      const validatedDirtyDocs = new Map<number, NormalizedAstDocument>();
+      const validationConcurrency = 1;
+      await runWithConcurrency(
+        parsedFiles,
+        validationConcurrency,
+        context.signal,
+        async (parsed) => {
+          const artifact = await context.storage.getAstArtifactByFileId(parsed.fileId);
+          const doc = decodeRequiredArtifact(parsed, artifact, maxDecompressedAstBytes);
+          if (dirtySet.has(parsed.fileId)) validatedDirtyDocs.set(parsed.fileId, doc);
+        }
+      );
+
       if (dirtySet.size === 0) {
         return {
           outputRevision: context.inputRevision,
@@ -347,35 +386,44 @@ export function createReferenceIndexStage(
 
       const loadFileData = async (fid: number): Promise<void> => {
         if (symbolsByFileId.has(fid)) return;
+        const validatedDoc = validatedDirtyDocs.get(fid);
         const [syms, deps, exps, artifact] = await Promise.all([
-          context.storage.getSymbolsByFileId(fid, { limit: 5000 }),
-          context.storage.getFileDependencies(fid, { limit: 2000 }),
-          context.storage.getExportsByFileId(fid, { limit: 2000 }),
-          context.storage.getAstArtifactByFileId(fid),
+          loadAllOffsetPages(context.signal, (offset, limit) =>
+            context.storage.getSymbolsByFileId(fid, { limit, offset })
+          ),
+          loadAllOffsetPages(context.signal, (offset, limit) =>
+            context.storage.getFileDependencies(fid, { limit, offset })
+          ),
+          loadAllOffsetPages(context.signal, (offset, limit) =>
+            context.storage.getExportsByFileId(fid, { limit, offset })
+          ),
+          validatedDoc
+            ? Promise.resolve(null)
+            : context.storage.getAstArtifactByFileId(fid),
         ]);
         symbolsByFileId.set(fid, syms);
         depsByImporterFileId.set(fid, deps);
         exportsByFileId.set(fid, exps);
-        if (artifact) {
-          try {
-            const doc = decodeAstDocument(
-              artifact.payload,
-              artifact.compression,
-              maxDecompressedAstBytes
-            );
-            docsByFileId.set(fid, doc);
-          } catch {
-            // Unparseable/corrupt AST payload skipped safely
-          }
+        const parseRecord = parsedByFileId.get(fid);
+        if (!parseRecord) {
+          throw new AstArtifactValidationError(fid, "incompatible", "parse row absent");
         }
+        docsByFileId.set(
+          fid,
+          validatedDoc ?? decodeRequiredArtifact(parseRecord, artifact, maxDecompressedAstBytes)
+        );
       };
+      const storageConcurrency = Math.max(
+        1,
+        Math.min(8, context.resourceBudget.maxConcurrentStorageOps)
+      );
 
       // 7. For small incremental updates, check export-surface changes on dirty files and propagate
       //    reverse-importer closure (handles barrel/re-export chains & cycles cleanly).
       const isIncremental = dirtySet.size < Math.max(20, parsedFiles.length * 0.25);
       if (isIncremental) {
         const initialDirty = Array.from(dirtySet);
-        await runWithConcurrency(initialDirty, 16, context.signal, loadFileData);
+        await runWithConcurrency(initialDirty, storageConcurrency, context.signal, loadFileData);
 
         const queue: number[] = [];
         const visitedReverse = new Set<number>();
@@ -396,15 +444,23 @@ export function createReferenceIndexStage(
         while (queue.length > 0) {
           checkAbort(context.signal);
           const cur = queue.shift()!;
-          const dependents = await context.storage.getFileDependents(cur, { limit: 2000 });
-          for (const d of dependents) {
-            const importerId = d.importerFileId;
-            if (!parsedByFileId.has(importerId)) continue;
-            dirtySet.add(importerId);
-            if (!visitedReverse.has(importerId)) {
-              visitedReverse.add(importerId);
-              queue.push(importerId);
+          let offset = 0;
+          for (;;) {
+            const dependents = await context.storage.getFileDependents(cur, {
+              limit: STORAGE_PAGE_SIZE,
+              offset,
+            });
+            for (const d of dependents) {
+              const importerId = d.importerFileId;
+              if (!parsedByFileId.has(importerId)) continue;
+              dirtySet.add(importerId);
+              if (!visitedReverse.has(importerId)) {
+                visitedReverse.add(importerId);
+                queue.push(importerId);
+              }
             }
+            if (dependents.length < STORAGE_PAGE_SIZE) break;
+            offset += dependents.length;
           }
         }
 
@@ -430,7 +486,7 @@ export function createReferenceIndexStage(
       } else {
         // Cold / bulk indexing: load all parsed files
         const allFids = parsedFiles.map((p) => p.fileId);
-        await runWithConcurrency(allFids, 24, context.signal, loadFileData);
+        await runWithConcurrency(allFids, storageConcurrency, context.signal, loadFileData);
       }
 
       const resolutionIndex: ReferenceResolutionIndex = {

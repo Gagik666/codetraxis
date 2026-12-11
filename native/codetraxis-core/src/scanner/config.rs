@@ -16,4 +16,9 @@ pub struct ScanOptions {
     pub max_depth: Option<u32>,
     /// Whether to also return a flat list of all discovered entries (default: false).
     pub include_entries: Option<bool>,
+    /// Whether to build the hierarchical tree (default: true).
+    /// Discovery callers that only need flat entries can disable it to avoid duplication.
+    pub include_tree: Option<bool>,
+    /// Compute SHA-256 for files within the indexable source-size bound (default: false).
+    pub include_content_hashes: Option<bool>,
 }

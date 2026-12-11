@@ -12,7 +12,7 @@ import type {
   NormalizedAstNode,
 } from "../parsers/parserTypes";
 
-export const SYMBOL_EXTRACTOR_VERSION = 2;
+export const SYMBOL_EXTRACTOR_VERSION = 3;
 
 const REACT_BUILTIN_HOOKS = new Set([
   "useState",
@@ -78,10 +78,12 @@ interface MutableSymbolRecord extends SymbolRecordInput {
 
 interface ScopeContext {
   scopeKey: string;
+  lexicalKind: "module" | "function" | "block" | "catch" | "loop" | "class" | "type" | "object" | "initializer";
   parentSymbolId: string | null;
   qualifiedPrefix: string;
   occurrences: Map<string, number>;
   symbolRef: MutableSymbolRecord | null;
+  objectMembers: boolean;
 }
 
 interface PendingExportWrapper {
@@ -210,6 +212,25 @@ function extractSimpleName(node: NormalizedAstNode | null | undefined): string |
   return null;
 }
 
+function extractStaticPropertyName(
+  node: NormalizedAstNode | null | undefined,
+  computed: boolean
+): string | null {
+  if (!node) return null;
+  if (computed && node.t !== "StringLiteral" && node.t !== "NumericLiteral") {
+    return null;
+  }
+  if (
+    node.t === "Identifier" ||
+    node.t === "StringLiteral" ||
+    node.t === "NumericLiteral" ||
+    node.t === "PrivateName"
+  ) {
+    return extractSimpleName(node);
+  }
+  return null;
+}
+
 function unwrapTypeWrapperExpression(node: NormalizedAstNode): NormalizedAstNode {
   let cur = node;
   for (let i = 0; i < 8; i++) {
@@ -228,6 +249,18 @@ function unwrapTypeWrapperExpression(node: NormalizedAstNode): NormalizedAstNode
     break;
   }
   return cur;
+}
+
+function getSupportedHofCallable(node: NormalizedAstNode | null): NormalizedAstNode | null {
+  if (!node || node.t !== "CallExpression") return null;
+  const calleeName = extractSimpleName(getFirstChildByKey(node, "callee"));
+  const shortName = calleeName?.split(".").pop();
+  if (shortName !== "memo" && shortName !== "forwardRef") return null;
+  return (
+    getChildrenByKey(node, "arguments").find(
+      (arg) => arg.t === "FunctionExpression" || arg.t === "ArrowFunctionExpression"
+    ) ?? null
+  );
 }
 
 /**
@@ -570,10 +603,12 @@ export function extractSymbolsFromAst(
 
   const rootScope: ScopeContext = {
     scopeKey: "__file__",
+    lexicalKind: "module",
     parentSymbolId: null,
     qualifiedPrefix: "",
     occurrences: new Map<string, number>(),
     symbolRef: null,
+    objectMembers: false,
   };
   const scopeStack: ScopeContext[] = [rootScope];
 
@@ -593,8 +628,14 @@ export function extractSymbolsFromAst(
     visibility?: SymbolVisibility | null;
     confidence?: number;
     initEvidenceTarget?: boolean;
+    scopeSelection?: "current" | "function";
   }): MutableSymbolRecord {
-    const scope = currentScope();
+    const scope =
+      input.scopeSelection === "function"
+        ? ([...scopeStack].reverse().find((candidate) =>
+            candidate.lexicalKind === "function" || candidate.lexicalKind === "module"
+          ) ?? rootScope)
+        : currentScope();
     const ordinal = nextOccurrence(scope.occurrences, input.kind, input.name);
     const symbolId = computeSymbolId(
       projectId,
@@ -786,7 +827,7 @@ export function extractSymbolsFromAst(
       }
     | {
         op: "exit_scope";
-        symbol: MutableSymbolRecord;
+        symbol: MutableSymbolRecord | null;
       };
 
   const workStack: StackWorkItem[] = [
@@ -801,6 +842,31 @@ export function extractSymbolsFromAst(
       const ch = children[i];
       if (ch) workStack.push({ op: "visit", node: ch, exportCtx });
     }
+  }
+
+  function pushLexicalScope(
+    lexicalKind: ScopeContext["lexicalKind"],
+    options: {
+      owner?: MutableSymbolRecord | null;
+      qualifiedPrefix?: string;
+      objectMembers?: boolean;
+    } = {}
+  ): ScopeContext {
+    const enclosing = currentScope();
+    const ordinal = nextOccurrence(enclosing.occurrences, "__scope__", lexicalKind);
+    const owner = options.owner === undefined ? enclosing.symbolRef : options.owner;
+    const scope: ScopeContext = {
+      scopeKey: `${enclosing.scopeKey}/lex:${lexicalKind}:${ordinal}`,
+      lexicalKind,
+      parentSymbolId: owner?.symbolId ?? enclosing.parentSymbolId,
+      qualifiedPrefix:
+        options.qualifiedPrefix ?? owner?.qualifiedName ?? enclosing.qualifiedPrefix,
+      occurrences: new Map<string, number>(),
+      symbolRef: owner ?? enclosing.symbolRef,
+      objectMembers: options.objectMembers ?? false,
+    };
+    scopeStack.push(scope);
+    return scope;
   }
 
   function extractCallableParams(callableNode: NormalizedAstNode): void {
@@ -840,7 +906,9 @@ export function extractSymbolsFromAst(
     if (item.op === "exit_scope") {
       const exitedScope = scopeStack.pop();
       void exitedScope;
-      finalizeSemanticClassification(item.symbol, doc.language, fileEvidence);
+      if (item.symbol) {
+        finalizeSemanticClassification(item.symbol, doc.language, fileEvidence);
+      }
       continue;
     }
 
@@ -1085,6 +1153,87 @@ export function extractSymbolsFromAst(
     }
 
     if (
+      (node.t === "FunctionExpression" || node.t === "ArrowFunctionExpression") &&
+      !expCtx?.isDefaultExport
+    ) {
+      const explicitName = extractSimpleName(getFirstChildByKey(node, "id"));
+      let callableOwner: MutableSymbolRecord | null = null;
+      if (explicitName) {
+        callableOwner = registerSymbol({
+          name: explicitName,
+          kind: node.t === "ArrowFunctionExpression" ? "arrow_function" : "function",
+          spanNode: node,
+          isExported: false,
+          isDefaultExport: false,
+          isAsync: Boolean(node.m?.async),
+          initEvidenceTarget: true,
+        });
+        const body = getFirstChildByKey(node, "body");
+        if (body && callableOwner._evidence) {
+          pushReactEvidenceForExpressionSubtree(
+            body,
+            callableOwner,
+            node.t === "ArrowFunctionExpression" && body.t !== "BlockStatement"
+          );
+        }
+        scopeStack.push({
+          scopeKey: callableOwner.symbolId,
+          lexicalKind: "function",
+          parentSymbolId: callableOwner.symbolId,
+          qualifiedPrefix: callableOwner.qualifiedName,
+          occurrences: new Map<string, number>(),
+          symbolRef: callableOwner,
+          objectMembers: false,
+        });
+      } else {
+        pushLexicalScope("function");
+      }
+      workStack.push({ op: "exit_scope", symbol: callableOwner });
+      extractCallableParams(node);
+      const body = getFirstChildByKey(node, "body");
+      if (body) workStack.push({ op: "visit", node: body, exportCtx: null });
+      continue;
+    }
+
+    if (node.t === "CatchClause") {
+      pushLexicalScope("catch");
+      workStack.push({ op: "exit_scope", symbol: null });
+      const param = getFirstChildByKey(node, "param");
+      if (param) {
+        for (const binding of collectPatternBindings(param)) {
+          registerSymbol({
+            name: binding.name,
+            kind: "parameter",
+            spanNode: binding.spanNode,
+            isExported: false,
+            isDefaultExport: false,
+          });
+        }
+      }
+      const body = getFirstChildByKey(node, "body");
+      if (body) workStack.push({ op: "visit", node: body, exportCtx: null });
+      continue;
+    }
+
+    if (
+      node.t === "ForStatement" ||
+      node.t === "ForInStatement" ||
+      node.t === "ForOfStatement"
+    ) {
+      pushLexicalScope("loop");
+      workStack.push({ op: "exit_scope", symbol: null });
+      if (node.c) pushChildrenReversed(node.c, null);
+      continue;
+    }
+
+    if (node.t === "BlockStatement") {
+      pushLexicalScope("block");
+      workStack.push({ op: "exit_scope", symbol: null });
+      if (node.c) pushChildrenReversed(node.c, null);
+      continue;
+    }
+
+    if (
       node.t === "FunctionDeclaration" ||
       node.t === "TSDeclareFunction" ||
       ((node.t === "ArrowFunctionExpression" || node.t === "FunctionExpression") &&
@@ -1147,10 +1296,12 @@ export function extractSymbolsFromAst(
 
       scopeStack.push({
         scopeKey: sym.symbolId,
+        lexicalKind: "function",
         parentSymbolId: sym.symbolId,
         qualifiedPrefix: sym.qualifiedName,
         occurrences: new Map<string, number>(),
         symbolRef: sym,
+        objectMembers: false,
       });
       workStack.push({ op: "exit_scope", symbol: sym });
       extractCallableParams(node);
@@ -1163,11 +1314,14 @@ export function extractSymbolsFromAst(
     if (node.t === "VariableDeclaration") {
       const varKind: SymbolKind = node.m?.kind === "const" ? "constant" : "variable";
       const declarators = getChildrenByKey(node, "declarations");
+      let singleInitializerOwner: MutableSymbolRecord | null = null;
+      let singleInitializerNode: NormalizedAstNode | null = null;
       for (let i = declarators.length - 1; i >= 0; i -= 1) {
         const decl = declarators[i];
         if (!decl || decl.t !== "VariableDeclarator") continue;
         const idNode = getFirstChildByKey(decl, "id");
         const initNode = getFirstChildByKey(decl, "init");
+        const wrappedCallable = getSupportedHofCallable(initNode);
         if (!idNode) continue;
 
         const isExported = Boolean(expCtx?.isExported);
@@ -1178,12 +1332,14 @@ export function extractSymbolsFromAst(
           initNode &&
           (initNode.t === "ArrowFunctionExpression" ||
             initNode.t === "FunctionExpression" ||
-            initNode.t === "ClassExpression")
+            initNode.t === "ClassExpression" ||
+            wrappedCallable)
         ) {
+          const callableNode = wrappedCallable ?? initNode;
           const symKind: SymbolKind =
             initNode.t === "ClassExpression"
               ? "class"
-              : initNode.t === "ArrowFunctionExpression"
+              : callableNode.t === "ArrowFunctionExpression"
                 ? "arrow_function"
                 : "function";
           const sym = registerSymbol({
@@ -1192,8 +1348,9 @@ export function extractSymbolsFromAst(
             spanNode: decl,
             isExported,
             isDefaultExport: false,
-            isAsync: Boolean(initNode.m?.async),
+            isAsync: Boolean(callableNode.m?.async),
             initEvidenceTarget: true,
+            scopeSelection: node.m?.kind === "var" ? "function" : "current",
           });
 
           if (symKind === "class" && sym._evidence) {
@@ -1208,7 +1365,7 @@ export function extractSymbolsFromAst(
               sym._evidence.extendsReactComponent = true;
             }
           } else if (sym._evidence) {
-            const retType = getFirstChildByKey(initNode, "returnType");
+            const retType = getFirstChildByKey(callableNode, "returnType");
             const idType = getFirstChildByKey(idNode, "typeAnnotation");
             if (
               (retType && hasJsxTypeAnnotation(retType)) ||
@@ -1216,12 +1373,12 @@ export function extractSymbolsFromAst(
             ) {
               sym._evidence.hasJsxReturnTypeAnnotation = true;
             }
-            const bodyNode = getFirstChildByKey(initNode, "body");
+            const bodyNode = getFirstChildByKey(callableNode, "body");
             if (bodyNode) {
               pushReactEvidenceForExpressionSubtree(
                 bodyNode,
                 sym,
-                initNode.t === "ArrowFunctionExpression" &&
+                callableNode.t === "ArrowFunctionExpression" &&
                   bodyNode.t !== "BlockStatement"
               );
             }
@@ -1252,16 +1409,18 @@ export function extractSymbolsFromAst(
 
           scopeStack.push({
             scopeKey: sym.symbolId,
+            lexicalKind: symKind === "class" ? "class" : "function",
             parentSymbolId: sym.symbolId,
             qualifiedPrefix: sym.qualifiedName,
             occurrences: new Map<string, number>(),
             symbolRef: sym,
+            objectMembers: false,
           });
           workStack.push({ op: "exit_scope", symbol: sym });
           if (symKind !== "class") {
-            extractCallableParams(initNode);
+            extractCallableParams(callableNode);
           }
-          const innerBody = getFirstChildByKey(initNode, "body");
+          const innerBody = getFirstChildByKey(callableNode, "body");
           if (innerBody) {
             workStack.push({ op: "visit", node: innerBody, exportCtx: null });
           }
@@ -1277,7 +1436,12 @@ export function extractSymbolsFromAst(
             spanNode: bindings.length === 1 ? decl : b.spanNode,
             isExported,
             isDefaultExport: false,
+            scopeSelection: node.m?.kind === "var" ? "function" : "current",
           });
+          if (declarators.length === 1 && bindings.length === 1 && initNode) {
+            singleInitializerOwner = sym;
+            singleInitializerNode = unwrapTypeWrapperExpression(initNode);
+          }
           if (isExported) {
             const expSpan = extractNodeSpan(expCtx?.exportWrapperNode ?? decl);
             exportsList.push({
@@ -1316,10 +1480,116 @@ export function extractSymbolsFromAst(
             }
           }
         }
-        if (initNode) {
+        if (initNode && declarators.length !== 1) {
           workStack.push({ op: "visit", node: initNode, exportCtx: null });
         }
       }
+      if (singleInitializerOwner && singleInitializerNode) {
+        pushLexicalScope("initializer", {
+          owner: singleInitializerOwner,
+          qualifiedPrefix: singleInitializerOwner.qualifiedName,
+          objectMembers: singleInitializerNode.t === "ObjectExpression",
+        });
+        workStack.push({ op: "exit_scope", symbol: null });
+        workStack.push({ op: "visit", node: singleInitializerNode, exportCtx: null });
+      }
+      continue;
+    }
+
+    if (node.t === "ObjectProperty" && currentScope().objectMembers) {
+      const key = getFirstChildByKey(node, "key");
+      const value = getFirstChildByKey(node, "value");
+      const name = extractStaticPropertyName(key, Boolean(node.m?.computed));
+      if (!name) {
+        if (value) workStack.push({ op: "visit", node: value, exportCtx: null });
+        continue;
+      }
+      const unwrappedValue = value ? unwrapTypeWrapperExpression(value) : null;
+      const callable =
+        unwrappedValue?.t === "FunctionExpression" ||
+        unwrappedValue?.t === "ArrowFunctionExpression";
+      const member = registerSymbol({
+        name,
+        kind: callable ? "method" : "property",
+        spanNode: node,
+        isExported: false,
+        isDefaultExport: false,
+        isAsync: Boolean(unwrappedValue?.m?.async),
+        initEvidenceTarget: callable,
+      });
+      if (!unwrappedValue) continue;
+      if (callable) {
+        if (member._evidence) {
+          const body = getFirstChildByKey(unwrappedValue, "body");
+          if (body) {
+            pushReactEvidenceForExpressionSubtree(
+              body,
+              member,
+              unwrappedValue.t === "ArrowFunctionExpression" && body.t !== "BlockStatement"
+            );
+          }
+        }
+        scopeStack.push({
+          scopeKey: member.symbolId,
+          lexicalKind: "function",
+          parentSymbolId: member.symbolId,
+          qualifiedPrefix: member.qualifiedName,
+          occurrences: new Map<string, number>(),
+          symbolRef: member,
+          objectMembers: false,
+        });
+        workStack.push({ op: "exit_scope", symbol: member });
+        extractCallableParams(unwrappedValue);
+        const body = getFirstChildByKey(unwrappedValue, "body");
+        if (body) workStack.push({ op: "visit", node: body, exportCtx: null });
+      } else if (unwrappedValue.t === "ObjectExpression") {
+        pushLexicalScope("object", {
+          owner: member,
+          qualifiedPrefix: member.qualifiedName,
+          objectMembers: true,
+        });
+        workStack.push({ op: "exit_scope", symbol: null });
+        workStack.push({ op: "visit", node: unwrappedValue, exportCtx: null });
+      } else {
+        workStack.push({ op: "visit", node: unwrappedValue, exportCtx: null });
+      }
+      continue;
+    }
+
+    if (node.t === "ObjectMethod") {
+      const key = getFirstChildByKey(node, "key");
+      const name = currentScope().objectMembers
+        ? extractStaticPropertyName(key, Boolean(node.m?.computed))
+        : null;
+      let methodOwner: MutableSymbolRecord | null = null;
+      if (name) {
+        methodOwner = registerSymbol({
+          name,
+          kind: node.m?.kind === "get" ? "getter" : node.m?.kind === "set" ? "setter" : "method",
+          spanNode: node,
+          isExported: false,
+          isDefaultExport: false,
+          isAsync: Boolean(node.m?.async),
+          initEvidenceTarget: true,
+        });
+      }
+      if (methodOwner) {
+        scopeStack.push({
+          scopeKey: methodOwner.symbolId,
+          lexicalKind: "function",
+          parentSymbolId: methodOwner.symbolId,
+          qualifiedPrefix: methodOwner.qualifiedName,
+          occurrences: new Map<string, number>(),
+          symbolRef: methodOwner,
+          objectMembers: false,
+        });
+      } else {
+        pushLexicalScope("function");
+      }
+      workStack.push({ op: "exit_scope", symbol: methodOwner });
+      extractCallableParams(node);
+      const body = getFirstChildByKey(node, "body");
+      if (body) workStack.push({ op: "visit", node: body, exportCtx: null });
       continue;
     }
 
@@ -1375,10 +1645,12 @@ export function extractSymbolsFromAst(
 
       scopeStack.push({
         scopeKey: sym.symbolId,
+        lexicalKind: "class",
         parentSymbolId: sym.symbolId,
         qualifiedPrefix: sym.qualifiedName,
         occurrences: new Map<string, number>(),
         symbolRef: sym,
+        objectMembers: false,
       });
       workStack.push({ op: "exit_scope", symbol: sym });
       const classBody = getFirstChildByKey(node, "body");
@@ -1425,10 +1697,12 @@ export function extractSymbolsFromAst(
 
       scopeStack.push({
         scopeKey: sym.symbolId,
+        lexicalKind: "function",
         parentSymbolId: sym.symbolId,
         qualifiedPrefix: sym.qualifiedName,
         occurrences: new Map<string, number>(),
         symbolRef: sym,
+        objectMembers: false,
       });
       workStack.push({ op: "exit_scope", symbol: sym });
       extractCallableParams(node);
@@ -1464,10 +1738,12 @@ export function extractSymbolsFromAst(
         if (val && (val.t === "ArrowFunctionExpression" || val.t === "FunctionExpression")) {
           scopeStack.push({
             scopeKey: sym.symbolId,
+            lexicalKind: "function",
             parentSymbolId: sym.symbolId,
             qualifiedPrefix: sym.qualifiedName,
             occurrences: new Map<string, number>(),
             symbolRef: sym,
+            objectMembers: false,
           });
           workStack.push({ op: "exit_scope", symbol: sym });
           extractCallableParams(val);
@@ -1515,10 +1791,12 @@ export function extractSymbolsFromAst(
       }
       scopeStack.push({
         scopeKey: sym.symbolId,
+        lexicalKind: "type",
         parentSymbolId: sym.symbolId,
         qualifiedPrefix: sym.qualifiedName,
         occurrences: new Map<string, number>(),
         symbolRef: sym,
+        objectMembers: false,
       });
       workStack.push({ op: "exit_scope", symbol: sym });
       const body = getFirstChildByKey(node, "body");
@@ -1600,10 +1878,12 @@ export function extractSymbolsFromAst(
         }
         scopeStack.push({
           scopeKey: sym.symbolId,
+          lexicalKind: "type",
           parentSymbolId: sym.symbolId,
           qualifiedPrefix: sym.qualifiedName,
           occurrences: new Map<string, number>(),
           symbolRef: sym,
+          objectMembers: false,
         });
         workStack.push({ op: "exit_scope", symbol: sym });
         const members = getChildrenByKey(node, "members");
@@ -1662,10 +1942,12 @@ export function extractSymbolsFromAst(
         }
         scopeStack.push({
           scopeKey: sym.symbolId,
+          lexicalKind: "type",
           parentSymbolId: sym.symbolId,
           qualifiedPrefix: sym.qualifiedName,
           occurrences: new Map<string, number>(),
           symbolRef: sym,
+          objectMembers: false,
         });
         workStack.push({ op: "exit_scope", symbol: sym });
         const body = getFirstChildByKey(node, "body");
@@ -1727,6 +2009,25 @@ export function extractSymbolsFromAst(
           isTypeOnly: false,
           ...span,
         });
+      }
+
+      const objectArguments = args.filter((argument) => argument.t === "ObjectExpression");
+      if (
+        objectArguments.length === 1 &&
+        currentScope().lexicalKind === "initializer" &&
+        currentScope().symbolRef
+      ) {
+        const objectArgument = objectArguments[0]!;
+        const remainingChildren = (node.c ?? []).filter((child) => child !== objectArgument);
+        pushChildrenReversed(remainingChildren, null);
+        pushLexicalScope("object", {
+          owner: currentScope().symbolRef,
+          qualifiedPrefix: currentScope().qualifiedPrefix,
+          objectMembers: true,
+        });
+        workStack.push({ op: "exit_scope", symbol: null });
+        workStack.push({ op: "visit", node: objectArgument, exportCtx: null });
+        continue;
       }
     }
 

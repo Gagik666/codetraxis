@@ -57,6 +57,8 @@ PORT=4000 codetraxis .
 2. **Install the Agent**: Click **Install Agent** in the UI. A lightweight agent (`codetraxisAgent`) is safely injected into your project's entry file.
 3. **Debug**: The agent intercepts `console.*`, `fetch`, and `XMLHttpRequest` and sends events via WebSocket directly to your codetraxis dashboard.
 
+For AI coding agents, use **Connect Agent** to install a project-bound Skill. It uses the authenticated local API to navigate the index, inspect verified source, and build task-specific ContextPacks. See [Intelligent code navigation](docs/skills/intelligent-navigation.md).
+
 **Manual axios attachment** (for `axios.create()` instances):
 
 ```typescript

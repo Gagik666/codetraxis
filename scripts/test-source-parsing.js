@@ -115,7 +115,7 @@ async function testCoreParsingAndAstFidelity(dataDir) {
       const art = await core.getAstArtifactByFileId(projectRoot, r.fileId);
       assert.ok(art, `Missing AST artifact for fileId=${r.fileId}`);
       assert.equal(art.compression, "deflate");
-      assert.equal(art.astFormat, "normalized-ast-v1");
+      assert.equal(art.astFormat, "normalized-ast-v2");
 
       const decoded = decodeAstDocument(art.payload, art.compression);
       assert.equal(decoded.root.t, "Program");
@@ -258,7 +258,8 @@ async function testIncrementalMisleadingMtimeDeletionAndRace(dataDir) {
       parserVersion: baseAdapter.parserVersion,
       astNormalizationVersion: baseAdapter.astNormalizationVersion,
       supportedLanguages: baseAdapter.supportedLanguages,
-      getConfigFingerprint: (lang) => baseAdapter.getConfigFingerprint(lang),
+      getConfigFingerprint: (lang, relativePath) =>
+        baseAdapter.getConfigFingerprint(lang, relativePath),
       supports: (lang) => baseAdapter.supports(lang),
       parse: (input) => {
         parseCallCount += 1;
@@ -338,7 +339,8 @@ async function testIncrementalMisleadingMtimeDeletionAndRace(dataDir) {
       parserVersion: baseAdapter.parserVersion,
       astNormalizationVersion: baseAdapter.astNormalizationVersion,
       supportedLanguages: baseAdapter.supportedLanguages,
-      getConfigFingerprint: (lang) => baseAdapter.getConfigFingerprint(lang),
+      getConfigFingerprint: (lang, relativePath) =>
+        baseAdapter.getConfigFingerprint(lang, relativePath),
       supports: (lang) => baseAdapter.supports(lang),
       parse: (input) => {
         if (input.relativePath === "src/b.ts" && !racedOnce) {
@@ -451,7 +453,7 @@ async function testCancellationAndLifecycleWatcher(dataDir) {
       parserVersion: slowBase.parserVersion,
       astNormalizationVersion: slowBase.astNormalizationVersion,
       supportedLanguages: slowBase.supportedLanguages,
-      getConfigFingerprint: (l) => slowBase.getConfigFingerprint(l),
+      getConfigFingerprint: (l, relativePath) => slowBase.getConfigFingerprint(l, relativePath),
       supports: (l) => slowBase.supports(l),
       parse: (input) => {
         if (!cancelFired) {

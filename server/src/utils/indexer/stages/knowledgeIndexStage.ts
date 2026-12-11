@@ -158,7 +158,7 @@ export function createKnowledgeIndexStage(options: KnowledgeIndexStageOptions = 
       let unchanged = 0;
       let deleted = 0;
       let warningsCount = 0;
-      const allExternalPkgNames = new Set<string>();
+      const warningSamples = new Set<string>();
 
       const flushBatch = async (filesBatch: StoredFileRecord[]) => {
         checkAbort(ctx.signal);
@@ -170,8 +170,8 @@ export function createKnowledgeIndexStage(options: KnowledgeIndexStageOptions = 
           ctx.signal
         );
         warningsCount += built.docWarnings.length;
-        for (const pkgName of built.externalPackages.keys()) {
-          allExternalPkgNames.add(pkgName);
+        for (const warning of built.docWarnings) {
+          if (warningSamples.size < 100) warningSamples.add(warning);
         }
         const replaceIds = filesBatch.map((f) => f.fileId);
         // Upsert in chunks <= 5000 units per SQLite tx
@@ -230,6 +230,27 @@ export function createKnowledgeIndexStage(options: KnowledgeIndexStageOptions = 
           }
         }
 
+        // An affected directory is only one row in the invalidation scope. Enumerate its
+        // persisted subtree in Rust so newly added/renamed descendants cannot be omitted.
+        const affectedDirectories = Array.from(targetFilesById.values()).filter(
+          (record) => record.entryType === "folder"
+        );
+        for (const directory of affectedDirectories) {
+          let afterFileId = 0;
+          for (;;) {
+            checkAbort(ctx.signal);
+            const page = await ctx.storage.listFilesByPrefixCursor({
+              prefix: directory.relativePath,
+              afterFileId,
+              limit: batchSize,
+            });
+            if (page.length === 0) break;
+            for (const record of page) targetFilesById.set(record.fileId, record);
+            afterFileId = page[page.length - 1]!.fileId;
+            if (page.length < batchSize) break;
+          }
+        }
+
         // Also include parent directories when files inside them change/add/delete
         const parentDirs = new Set<string>();
         for (const p of affectedPaths) {
@@ -246,11 +267,31 @@ export function createKnowledgeIndexStage(options: KnowledgeIndexStageOptions = 
         const directIds = Array.from(targetFilesById.keys());
         const importerIdSet = new Set<number>();
         if (directIds.length > 0) {
-          const revIds = await ctx.storage.findImportersByTargetFileIds(directIds, 200);
-          for (const id of revIds) importerIdSet.add(id);
+          let afterImporterFileId = 0;
+          for (;;) {
+            checkAbort(ctx.signal);
+            const revIds = await ctx.storage.findImportersByTargetFileIds(
+              directIds,
+              200,
+              afterImporterFileId
+            );
+            for (const id of revIds) importerIdSet.add(id);
+            if (revIds.length < 200) break;
+            afterImporterFileId = revIds[revIds.length - 1]!;
+          }
         }
-        const candIds = await ctx.storage.findImportersByCandidatePaths(affectedPaths, 200);
-        for (const id of candIds) importerIdSet.add(id);
+        let afterCandidateImporterId = 0;
+        for (;;) {
+          checkAbort(ctx.signal);
+          const candIds = await ctx.storage.findImportersByCandidatePaths(
+            affectedPaths,
+            200,
+            afterCandidateImporterId
+          );
+          for (const id of candIds) importerIdSet.add(id);
+          if (candIds.length < 200) break;
+          afterCandidateImporterId = candIds[candIds.length - 1]!;
+        }
 
         const missingImporterIds = Array.from(importerIdSet).filter((id) => !targetFilesById.has(id));
         if (missingImporterIds.length > 0) {
@@ -280,7 +321,21 @@ export function createKnowledgeIndexStage(options: KnowledgeIndexStageOptions = 
       // Ensure external packages found across batches not in top-30 high-degree list also exist cleanly
       const pkgMap = new Map<string, KnowledgeUnitInput>();
       for (const p of packageUnits) pkgMap.set(p.unitId, p);
-      for (const pkgName of allExternalPkgNames) {
+      // Package units are global knowledge. Reconcile them from the authoritative persisted
+      // dependency table on every run so the last removed import cannot leave stale FTS evidence.
+      const currentPackageNames = new Set<string>();
+      let afterPackageName: string | undefined;
+      for (;;) {
+        checkAbort(ctx.signal);
+        const page = await ctx.storage.listExternalPackagesCursor(afterPackageName, 500);
+        for (const pkgName of page) currentPackageNames.add(pkgName);
+        if (page.length < 500) break;
+        afterPackageName = page[page.length - 1]!;
+      }
+      for (const [unitId, unit] of pkgMap) {
+        if (!currentPackageNames.has(unit.entityId)) pkgMap.delete(unitId);
+      }
+      for (const pkgName of currentPackageNames) {
         const uid = makePackageUnitId(ctx.projectId, pkgName);
         if (!pkgMap.has(uid)) {
           pkgMap.set(uid, {
@@ -307,13 +362,11 @@ export function createKnowledgeIndexStage(options: KnowledgeIndexStageOptions = 
       updated += globalRes.updated;
       unchanged += globalRes.unchanged;
 
-      if (shouldRunFull) {
-        const pruneRes = await ctx.storage.pruneStaleKnowledgeUnits(
-          KNOWLEDGE_MODEL_VERSION,
-          globalUnits.map((u) => u.unitId)
-        );
-        deleted += pruneRes.deleted;
-      }
+      const pruneRes = await ctx.storage.pruneStaleKnowledgeUnits(
+        KNOWLEDGE_MODEL_VERSION,
+        globalUnits.map((u) => u.unitId)
+      );
+      deleted += pruneRes.deleted;
 
       const stats = await ctx.storage.getKnowledgeIndexStats();
 
@@ -324,6 +377,8 @@ export function createKnowledgeIndexStage(options: KnowledgeIndexStageOptions = 
           knowledgeModelVersion: KNOWLEDGE_MODEL_VERSION,
           totalUnits: stats.totalUnits,
           fts5Enabled: stats.fts5Enabled,
+          warnings: Array.from(warningSamples),
+          warningsTruncated: warningsCount > warningSamples.size,
           updatedAtMs: Date.now(),
         }),
         metrics: {

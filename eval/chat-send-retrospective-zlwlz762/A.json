@@ -1,0 +1,465 @@
+{
+  "source": "transcript_full.jsonl",
+  "promptAt": "2026-12-03T12:08:38Z",
+  "finalStepCreatedAt": "2026-12-03T12:09:21Z",
+  "completedWallTimeMs": null,
+  "modelTurnCount": 12,
+  "toolCalls": 27,
+  "uncachedInput": 75096,
+  "cachedInput": 406091,
+  "output": 9070,
+  "incompleteOrUnparsedLines": 0,
+  "turns": [
+    {
+      "step": 1,
+      "at": "2026-12-03T12:08:38Z",
+      "model": "gemini-4-hydrogen-medium",
+      "uncachedInput": 17812,
+      "cachedInput": 0,
+      "output": 233
+    },
+    {
+      "step": 4,
+      "at": "2026-12-03T12:08:41Z",
+      "model": "gemini-4-hydrogen-medium",
+      "uncachedInput": 3778,
+      "cachedInput": 15763,
+      "output": 80
+    },
+    {
+      "step": 6,
+      "at": "2026-12-03T12:08:45Z",
+      "model": "gemini-4-hydrogen-medium",
+      "uncachedInput": 3328,
+      "cachedInput": 19539,
+      "output": 69
+    },
+    {
+      "step": 8,
+      "at": "2026-12-03T12:08:47Z",
+      "model": "gemini-4-hydrogen-medium",
+      "uncachedInput": 3076,
+      "cachedInput": 20818,
+      "output": 291
+    },
+    {
+      "step": 10,
+      "at": "2026-12-03T12:08:51Z",
+      "model": "gemini-4-hydrogen-medium",
+      "uncachedInput": 2652,
+      "cachedInput": 21845,
+      "output": 442
+    },
+    {
+      "step": 17,
+      "at": "2026-12-03T12:08:54Z",
+      "model": "gemini-4-hydrogen-medium",
+      "uncachedInput": 9739,
+      "cachedInput": 24495,
+      "output": 429
+    },
+    {
+      "step": 22,
+      "at": "2026-12-03T12:08:59Z",
+      "model": "gemini-4-hydrogen-medium",
+      "uncachedInput": 8334,
+      "cachedInput": 34232,
+      "output": 291
+    },
+    {
+      "step": 27,
+      "at": "2026-12-03T12:09:01Z",
+      "model": "gemini-4-hydrogen-medium",
+      "uncachedInput": 10864,
+      "cachedInput": 42564,
+      "output": 95
+    },
+    {
+      "step": 29,
+      "at": "2026-12-03T12:09:03Z",
+      "model": "gemini-4-hydrogen-medium",
+      "uncachedInput": 3620,
+      "cachedInput": 51379,
+      "output": 434
+    },
+    {
+      "step": 34,
+      "at": "2026-12-03T12:09:16Z",
+      "model": "gemini-4-hydrogen-medium",
+      "uncachedInput": 3895,
+      "cachedInput": 54997,
+      "output": 285
+    },
+    {
+      "step": 37,
+      "at": "2026-12-03T12:09:19Z",
+      "model": "gemini-4-hydrogen-medium",
+      "uncachedInput": 4728,
+      "cachedInput": 58890,
+      "output": 138
+    },
+    {
+      "step": 39,
+      "at": "2026-12-03T12:09:21Z",
+      "model": "gemini-4-hydrogen-medium",
+      "uncachedInput": 3270,
+      "cachedInput": 61569,
+      "output": 6283
+    }
+  ],
+  "calls": [
+    {
+      "step": 1,
+      "name": "update_focus",
+      "shellNavigation": false
+    },
+    {
+      "step": 1,
+      "name": "run_command",
+      "shellNavigation": false
+    },
+    {
+      "step": 4,
+      "name": "run_command",
+      "shellNavigation": false
+    },
+    {
+      "step": 6,
+      "name": "run_command",
+      "shellNavigation": false
+    },
+    {
+      "step": 8,
+      "name": "run_command",
+      "shellNavigation": false
+    },
+    {
+      "step": 10,
+      "name": "update_focus",
+      "shellNavigation": false
+    },
+    {
+      "step": 10,
+      "name": "read_file",
+      "pathDigest": "045089628a01610d9b36b290ab55079c358b81400d39ee4240092e9abd828dfe",
+      "from": 1,
+      "to": 250,
+      "shellNavigation": false
+    },
+    {
+      "step": 10,
+      "name": "read_file",
+      "pathDigest": "3be5df1d4e9231e61e876dfe3d876a5992366c28f955c6a557ccaeb0376689a1",
+      "from": 1,
+      "to": 250,
+      "shellNavigation": false
+    },
+    {
+      "step": 10,
+      "name": "read_file",
+      "pathDigest": "6c721cd4f24ebd952af6e808f91484e46c0f6de8b6963f3275e7fbc974a1a508",
+      "from": 1,
+      "to": 100,
+      "shellNavigation": false
+    },
+    {
+      "step": 10,
+      "name": "read_file",
+      "pathDigest": "5abb6d8dcf922304e218af0cf1d1c1f1b6da20d2f5bc6fb38a7f4e6ee5856d6d",
+      "from": 1,
+      "to": 250,
+      "shellNavigation": false
+    },
+    {
+      "step": 10,
+      "name": "read_file",
+      "pathDigest": "09f1b8ebf16701c17cd403566410d9f7e0246d3fdc47221549e84fbe73702c90",
+      "from": 1,
+      "to": 250,
+      "shellNavigation": false
+    },
+    {
+      "step": 17,
+      "name": "read_file",
+      "pathDigest": "3be5df1d4e9231e61e876dfe3d876a5992366c28f955c6a557ccaeb0376689a1",
+      "from": 250,
+      "to": 431,
+      "shellNavigation": false
+    },
+    {
+      "step": 17,
+      "name": "read_file",
+      "pathDigest": "139b2a6166a6bf7bf976546608c9c0e8fc64d98c77eb736c24b7e1e7993150a7",
+      "from": 1,
+      "to": 250,
+      "shellNavigation": false
+    },
+    {
+      "step": 17,
+      "name": "read_file",
+      "pathDigest": "76a0a3f4471752212c845b973220876581ae993ad05df435ef75a01551cbec1a",
+      "from": 1,
+      "to": 250,
+      "shellNavigation": false
+    },
+    {
+      "step": 17,
+      "name": "read_file",
+      "pathDigest": "338b6ec902e70e9573613fab01e70c4d189ca256be1f4cf1c904483a6cbec2f7",
+      "from": 1,
+      "to": 200,
+      "shellNavigation": false
+    },
+    {
+      "step": 22,
+      "name": "update_focus",
+      "shellNavigation": false
+    },
+    {
+      "step": 22,
+      "name": "read_file",
+      "pathDigest": "8199c8c713b4f522200a047820b951ca1f3641bc46f300d2a2156d5fa35e501f",
+      "from": 1,
+      "to": 300,
+      "shellNavigation": false
+    },
+    {
+      "step": 22,
+      "name": "read_file",
+      "pathDigest": "998fa90b1673008060bdf42422825a57548680a349e6eea0e206c3b01465f55e",
+      "from": 1,
+      "to": 300,
+      "shellNavigation": false
+    },
+    {
+      "step": 22,
+      "name": "read_file",
+      "pathDigest": "4bce90f658f84c43e8c5460c768a42d1075e6fb99b1145e98f916bea64ae13d1",
+      "from": 1,
+      "to": 300,
+      "shellNavigation": false
+    },
+    {
+      "step": 27,
+      "name": "read_file",
+      "pathDigest": "8199c8c713b4f522200a047820b951ca1f3641bc46f300d2a2156d5fa35e501f",
+      "from": 301,
+      "to": 410,
+      "shellNavigation": false
+    },
+    {
+      "step": 29,
+      "name": "update_focus",
+      "shellNavigation": false
+    },
+    {
+      "step": 29,
+      "name": "run_command",
+      "shellNavigation": false
+    },
+    {
+      "step": 29,
+      "name": "read_file",
+      "pathDigest": "0afa47db3dc7fff908ceeb414a0a5b5bc75e7a92c0acd1c12650ec919faf870d",
+      "from": 1,
+      "to": 200,
+      "shellNavigation": false
+    },
+    {
+      "step": 29,
+      "name": "read_file",
+      "pathDigest": "95d94e9a309bc9d409e6b207d70b055904455bf0d9bd540bccc97c2bd5efc11b",
+      "from": 1,
+      "to": 100,
+      "shellNavigation": false
+    },
+    {
+      "step": 34,
+      "name": "read_file",
+      "pathDigest": "1c7ec52abd12444c7a369419ab15d255fb26b6a8977fb10d12031d1a56b4f748",
+      "from": 1,
+      "to": 200,
+      "shellNavigation": false
+    },
+    {
+      "step": 34,
+      "name": "read_file",
+      "pathDigest": "20ee6edbf2b43bafa64022a10894f070a6f242d614b5b4958e6d11a1527eefee",
+      "from": 1,
+      "to": 200,
+      "shellNavigation": false
+    },
+    {
+      "step": 37,
+      "name": "read_file",
+      "pathDigest": "2093a4522d1728114375cfbdbbc87e08709f7af568141590b6b08d6d571da1cb",
+      "from": 1,
+      "to": 90,
+      "shellNavigation": false
+    }
+  ],
+  "results": [
+    {
+      "step": 2,
+      "at": "2026-12-03T12:08:40Z",
+      "exportedBytes": 158,
+      "truncationMarker": false
+    },
+    {
+      "step": 3,
+      "at": "2026-12-03T12:08:40Z",
+      "exportedBytes": 2860,
+      "truncationMarker": false
+    },
+    {
+      "step": 5,
+      "at": "2026-12-03T12:08:43Z",
+      "exportedBytes": 10318,
+      "truncationMarker": true
+    },
+    {
+      "step": 7,
+      "at": "2026-12-03T12:08:46Z",
+      "exportedBytes": 3229,
+      "truncationMarker": false
+    },
+    {
+      "step": 9,
+      "at": "2026-12-03T12:08:50Z",
+      "exportedBytes": 1021,
+      "truncationMarker": false
+    },
+    {
+      "step": 11,
+      "at": "2026-12-03T12:08:54Z",
+      "exportedBytes": 158,
+      "truncationMarker": false
+    },
+    {
+      "step": 12,
+      "at": "2026-12-03T12:08:54Z",
+      "exportedBytes": 2073,
+      "truncationMarker": false
+    },
+    {
+      "step": 13,
+      "at": "2026-12-03T12:08:54Z",
+      "exportedBytes": 8763,
+      "truncationMarker": false
+    },
+    {
+      "step": 14,
+      "at": "2026-12-03T12:08:54Z",
+      "exportedBytes": 2017,
+      "truncationMarker": false
+    },
+    {
+      "step": 15,
+      "at": "2026-12-03T12:08:54Z",
+      "exportedBytes": 4957,
+      "truncationMarker": false
+    },
+    {
+      "step": 16,
+      "at": "2026-12-03T12:08:54Z",
+      "exportedBytes": 8944,
+      "truncationMarker": false
+    },
+    {
+      "step": 18,
+      "at": "2026-12-03T12:08:58Z",
+      "exportedBytes": 7087,
+      "truncationMarker": false
+    },
+    {
+      "step": 19,
+      "at": "2026-12-03T12:08:59Z",
+      "exportedBytes": 8805,
+      "truncationMarker": false
+    },
+    {
+      "step": 20,
+      "at": "2026-12-03T12:08:59Z",
+      "exportedBytes": 6961,
+      "truncationMarker": false
+    },
+    {
+      "step": 21,
+      "at": "2026-12-03T12:08:59Z",
+      "exportedBytes": 763,
+      "truncationMarker": false
+    },
+    {
+      "step": 23,
+      "at": "2026-12-03T12:09:01Z",
+      "exportedBytes": 158,
+      "truncationMarker": false
+    },
+    {
+      "step": 24,
+      "at": "2026-12-03T12:09:01Z",
+      "exportedBytes": 11243,
+      "truncationMarker": false
+    },
+    {
+      "step": 25,
+      "at": "2026-12-03T12:09:01Z",
+      "exportedBytes": 9074,
+      "truncationMarker": false
+    },
+    {
+      "step": 26,
+      "at": "2026-12-03T12:09:01Z",
+      "exportedBytes": 10160,
+      "truncationMarker": false
+    },
+    {
+      "step": 28,
+      "at": "2026-12-03T12:09:03Z",
+      "exportedBytes": 4666,
+      "truncationMarker": false
+    },
+    {
+      "step": 30,
+      "at": "2026-12-03T12:09:15Z",
+      "exportedBytes": 158,
+      "truncationMarker": false
+    },
+    {
+      "step": 31,
+      "at": "2026-12-03T12:09:15Z",
+      "exportedBytes": 2280,
+      "truncationMarker": false
+    },
+    {
+      "step": 32,
+      "at": "2026-12-03T12:09:15Z",
+      "exportedBytes": 5276,
+      "truncationMarker": false
+    },
+    {
+      "step": 33,
+      "at": "2026-12-03T12:09:15Z",
+      "exportedBytes": 2365,
+      "truncationMarker": false
+    },
+    {
+      "step": 35,
+      "at": "2026-12-03T12:09:18Z",
+      "exportedBytes": 8254,
+      "truncationMarker": false
+    },
+    {
+      "step": 36,
+      "at": "2026-12-03T12:09:19Z",
+      "exportedBytes": 5490,
+      "truncationMarker": false
+    },
+    {
+      "step": 38,
+      "at": "2026-12-03T12:09:21Z",
+      "exportedBytes": 2884,
+      "truncationMarker": false
+    }
+  ]
+}

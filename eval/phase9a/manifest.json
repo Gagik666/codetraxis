@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "experimentId": "codetraxis-phase9a",
+  "status": "execution-ready-pending-model-choice",
+  "repository": {
+    "workspace": "../phase81/benchmark-workspace",
+    "codeTraxisRevision": "ff42d955d97df7ce20b22290d857fd47f279124d",
+    "fixtureSnapshotSha256": "dd778362ef9f8cb9f07f23bc7802a6dac46b1889bb1170bed5f4394686dbde39",
+    "codeTraxisWorkingTree": "dirty; exact tracked and relevant untracked source frozen by the Phase 9B external archive",
+    "snapshotPolicy": "Each session receives a fresh read-only copy whose SHA-256 tree digest must match the prepared manifest."
+  },
+  "design": {
+    "taskCount": 5,
+    "repetitionsPerArm": 3,
+    "arms": ["A", "B"],
+    "sessionCount": 30,
+    "randomizationSeed": "codetraxis-phase9a-v1",
+    "unit": "independent-session",
+    "pairing": "task + repetition",
+    "goldIsolation": "tasks.json is provider-visible; ground-truth.json is scorer-only and must be loaded after the final answer."
+  },
+  "arms": {
+    "A": {
+      "label": "standard-tools",
+      "allowedTools": ["repo.search", "repo.read", "repo.list"]
+    },
+    "B": {
+      "label": "codetraxis-assisted",
+      "allowedTools": ["repo.search", "repo.read", "repo.list", "codetraxis.context", "codetraxis.knowledge", "codetraxis.symbols", "codetraxis.graph"]
+    }
+  },
+  "model": {
+    "provider": null,
+    "modelId": null,
+    "reasoningSetting": null,
+    "temperature": null,
+    "maxOutputTokens": null,
+    "cachePolicy": null,
+    "paidRunsAuthorized": false
+  },
+  "telemetry": {
+    "providerAdapterConfigured": false,
+    "actualPerSessionUsageAvailable": false,
+    "requiredActualFields": ["inputTokens", "outputTokens"],
+    "optionalActualFields": ["cachedInputTokens", "reasoningTokens", "totalTokens"],
+    "policy": "Keep unavailable fields null. Never derive a provider-reported total or mix heuristic ContextPack estimates into provider usage.",
+    "comparisonWhenUnavailable": "INCONCLUSIVE"
+  },
+  "verifiedReadiness": {
+    "build": "PASS",
+    "fixtureSnapshotSha256": "dd778362ef9f8cb9f07f23bc7802a6dac46b1889bb1170bed5f4394686dbde39",
+    "indexRevision": 1,
+    "indexFingerprintSha256": "f6f1bacb226a3589fd6d2ee079bd86cfefdeaed5d8182116d26cd248fe33571f",
+    "repeatIndexFingerprint": "PASS",
+    "requiredStages": ["project-discovery@2", "file-classification@1", "source-parsing@1", "symbol-index@1", "dependency-index@2", "literal-index@1", "reference-index@3", "project-graph@1", "knowledge-index@1"]
+  },
+  "codetraxis": {
+    "serverMode": "disposable",
+    "projectMode": "fresh synthetic copy per session",
+    "explicitSelectionRequired": true,
+    "tokenBudget": 4000,
+    "runtimeEvidence": "disabled",
+    "phase8bKnownLimitation": "The documented 25k fixture was not executed; scale conclusions remain out of scope."
+  }
+}

@@ -209,6 +209,6 @@ pub fn update_stage_states_batch_internal(
             records.push(stmt_get.query_row(params![input.stage_id], map_stage_row)?);
         }
     }
-    tx.commit()?;
+    instance.commit_write_tx(tx)?;
     Ok(records)
 }

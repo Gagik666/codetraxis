@@ -1,7 +1,9 @@
 use std::collections::HashSet;
 use std::time::Instant;
 
-use rusqlite::{params, params_from_iter, types::Value, OptionalExtension, Row, TransactionBehavior};
+use rusqlite::{
+    params, params_from_iter, types::Value, OptionalExtension, Row, TransactionBehavior,
+};
 
 use crate::storage::connection_manager::{now_unix_ms, ProjectStorageInstance};
 use crate::storage::errors::StorageError;
@@ -72,6 +74,7 @@ fn is_valid_provenance(prov: &str) -> bool {
             | "jsx_inline_callback"
             | "member_ref"
             | "ident_arg"
+            | "ident_read"
     )
 }
 
@@ -388,7 +391,7 @@ pub fn replace_file_references_batch_internal(
         }
     }
 
-    tx.commit()?;
+    instance.commit_write_tx(tx)?;
     Ok(ReferenceBatchReplaceResult {
         files_processed,
         references_persisted,
@@ -449,7 +452,7 @@ pub fn delete_references_by_file_ids_internal(
         }
     }
 
-    tx.commit()?;
+    instance.commit_write_tx(tx)?;
     Ok(ReferenceDeleteResult {
         files_cleared,
         references_deleted,
@@ -470,6 +473,7 @@ fn execute_filtered_ref_query(
         .limit
         .unwrap_or(DEFAULT_LIST_LIMIT)
         .clamp(1, MAX_LIST_LIMIT);
+    let offset = opts.offset.unwrap_or(0);
 
     let resolved_only = opts.resolved_only.unwrap_or(false);
     let mut sql = if resolved_only {
@@ -524,7 +528,10 @@ fn execute_filtered_ref_query(
             let placeholders: Vec<String> = (0..kinds.len())
                 .map(|i| format!("?{}", start_idx + i))
                 .collect();
-            sql.push_str(&format!(" AND sr.ref_kind IN ({})", placeholders.join(", ")));
+            sql.push_str(&format!(
+                " AND sr.ref_kind IN ({})",
+                placeholders.join(", ")
+            ));
             for k in kinds {
                 params_vec.push(Value::Text(k));
             }
@@ -532,8 +539,12 @@ fn execute_filtered_ref_query(
     }
 
     let limit_idx = params_vec.len() + 1;
-    sql.push_str(&format!(" ORDER BY {order_by} LIMIT ?{limit_idx}"));
+    let offset_idx = limit_idx + 1;
+    sql.push_str(&format!(
+        " ORDER BY {order_by}, sr.reference_id ASC LIMIT ?{limit_idx} OFFSET ?{offset_idx}"
+    ));
     params_vec.push(Value::Integer(limit as i64));
+    params_vec.push(Value::Integer(offset as i64));
 
     let lease = instance.readers.acquire()?;
     let conn = lease.conn();
@@ -682,10 +693,17 @@ mod tests {
     use crate::storage::connection_manager::{
         close_project_storage_internal, get_open_instance, open_project_storage_internal,
     };
+    use crate::storage::dependency_repository::{
+        delete_dependencies_by_file_ids_internal, replace_file_dependencies_batch_internal,
+    };
     use crate::storage::file_repository::upsert_files_batch_internal;
+    use crate::storage::graph_repository::{
+        get_graph_edges_internal, get_graph_edges_page_internal, get_graph_stats_internal,
+    };
     use crate::storage::symbol_repository::replace_file_symbols_batch_internal;
     use crate::storage::types::{
-        FileSymbolBundleInput, FileUpsertInput, StorageOpenOptions, SymbolRecordInput,
+        DependencyRecordInput, FileDependencyBundleInput, FileSymbolBundleInput, FileUpsertInput,
+        StorageOpenOptions, SymbolRecordInput, CURRENT_SCHEMA_VERSION,
     };
     use rusqlite::TransactionBehavior;
     use std::path::PathBuf;
@@ -718,7 +736,10 @@ mod tests {
         }
     }
 
-    fn open_test_instance(tmp: &LocalSandbox, name: &str) -> (String, PathBuf, std::sync::Arc<ProjectStorageInstance>) {
+    fn open_test_instance(
+        tmp: &LocalSandbox,
+        name: &str,
+    ) -> (String, PathBuf, std::sync::Arc<ProjectStorageInstance>) {
         let proj = tmp.path().join(name);
         std::fs::create_dir_all(&proj).unwrap();
         let data = tmp.path().join(format!("{name}-data"));
@@ -773,8 +794,18 @@ mod tests {
             let lease = inst.readers.acquire().unwrap();
             let c = lease.conn();
             (
-                c.query_row("SELECT file_id FROM files WHERE relative_path = 'src/caller.tsx'", [], |r| r.get(0)).unwrap(),
-                c.query_row("SELECT file_id FROM files WHERE relative_path = 'src/target.ts'", [], |r| r.get(0)).unwrap(),
+                c.query_row(
+                    "SELECT file_id FROM files WHERE relative_path = 'src/caller.tsx'",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap(),
+                c.query_row(
+                    "SELECT file_id FROM files WHERE relative_path = 'src/target.ts'",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap(),
             )
         };
 
@@ -890,30 +921,467 @@ mod tests {
         }
     }
 
+    fn make_dependency_bundle(
+        file_id: i64,
+        target_file_id: i64,
+        fingerprint: &str,
+    ) -> FileDependencyBundleInput {
+        FileDependencyBundleInput {
+            file_id,
+            symbol_input_fingerprint: "symbols-caller".to_string(),
+            config_fingerprint: fingerprint.to_string(),
+            resolver_version: 3,
+            input_fingerprint: fingerprint.to_string(),
+            dependencies: vec![DependencyRecordInput {
+                dependency_id: format!("dep-{fingerprint}"),
+                target_file_id: Some(target_file_id),
+                source_specifier: "@services/user".to_string(),
+                dependency_kind: "static_import".to_string(),
+                resolution_status: "resolved_internal".to_string(),
+                resolution_mode: "tsconfig_paths".to_string(),
+                is_type_only: false,
+                imported_name: Some("getUser".to_string()),
+                local_name: Some("getUser".to_string()),
+                source_export_name: None,
+                start_offset: 0,
+                end_offset: 48,
+                start_line: 1,
+                start_column: 0,
+                end_line: 1,
+                end_column: 48,
+                resolved_package_name: None,
+                resolved_subpath: None,
+                diagnostic: None,
+                candidate_paths: vec!["src/services/user.ts".to_string()],
+            }],
+        }
+    }
+
+    #[test]
+    fn dependency_changes_stale_references_atomically_but_identical_writes_do_not() {
+        let tmp = LocalSandbox::new("dependency-invalidation");
+        let (_project, _data, instance) = open_test_instance(&tmp, "project");
+        let (caller_id, target_id) = seed_two_files_and_symbols(&instance);
+
+        let v1 = make_dependency_bundle(caller_id, target_id, "dependency-v1");
+        replace_file_dependencies_batch_internal(&instance, vec![v1.clone()]).unwrap();
+        replace_file_references_internal(
+            &instance,
+            &FileReferenceBundleInput {
+                file_id: caller_id,
+                parse_fingerprint: "parse-unchanged".to_string(),
+                export_surface_fingerprint: "exports-unchanged".to_string(),
+                extractor_version: 2,
+                resolver_version: 2,
+                index_status: None,
+                references: vec![make_ref(
+                    "ref-current",
+                    "calls_symbol",
+                    "resolved",
+                    "resolved_import",
+                    Some(target_id),
+                    Some("sym_target_fn"),
+                )],
+            },
+        )
+        .unwrap();
+
+        let unchanged = replace_file_dependencies_batch_internal(&instance, vec![v1]).unwrap();
+        assert_eq!(unchanged.unchanged, 1);
+        assert_eq!(
+            get_reference_index_file_internal(&instance, caller_id)
+                .unwrap()
+                .unwrap()
+                .index_status,
+            "indexed"
+        );
+
+        let changed = replace_file_dependencies_batch_internal(
+            &instance,
+            vec![make_dependency_bundle(
+                caller_id,
+                target_id,
+                "dependency-v2",
+            )],
+        )
+        .unwrap();
+        assert_eq!(changed.updated, 1);
+        assert_eq!(
+            get_reference_index_file_internal(&instance, caller_id)
+                .unwrap()
+                .unwrap()
+                .index_status,
+            "stale"
+        );
+        assert!(query_outgoing_references_internal(
+            &instance,
+            caller_id,
+            Some(ReferenceQueryOptions {
+                resolved_only: Some(true),
+                ..Default::default()
+            }),
+        )
+        .unwrap()
+        .is_empty());
+        assert!(get_graph_edges_internal(
+            &instance,
+            "sym:sym_caller_comp",
+            Some(crate::storage::types::GraphEdgeQueryOptions {
+                direction: Some("outgoing".to_string()),
+                edge_types: Some(vec!["calls_symbol".to_string()]),
+                ..Default::default()
+            }),
+        )
+        .unwrap()
+        .is_empty());
+        assert!(get_graph_edges_internal(
+            &instance,
+            "sym:sym_target_fn",
+            Some(crate::storage::types::GraphEdgeQueryOptions {
+                direction: Some("incoming".to_string()),
+                edge_types: Some(vec!["calls_symbol".to_string()]),
+                ..Default::default()
+            }),
+        )
+        .unwrap()
+        .is_empty());
+        assert_eq!(
+            get_graph_stats_internal(&instance)
+                .unwrap()
+                .symbol_reference_edge_count,
+            0
+        );
+
+        replace_file_references_internal(
+            &instance,
+            &FileReferenceBundleInput {
+                file_id: caller_id,
+                parse_fingerprint: "parse-unchanged".to_string(),
+                export_surface_fingerprint: "exports-unchanged".to_string(),
+                extractor_version: 2,
+                resolver_version: 2,
+                index_status: None,
+                references: vec![],
+            },
+        )
+        .unwrap();
+        delete_dependencies_by_file_ids_internal(&instance, vec![caller_id]).unwrap();
+        assert_eq!(
+            get_reference_index_file_internal(&instance, caller_id)
+                .unwrap()
+                .unwrap()
+                .index_status,
+            "stale"
+        );
+    }
+
+    #[test]
+    fn graph_filters_reference_kinds_before_limits_and_pages_high_fanout() {
+        let tmp = LocalSandbox::new("graph-reference-pagination");
+        let (_project, _data, instance) = open_test_instance(&tmp, "project");
+        let (caller_id, target_id) = seed_two_files_and_symbols(&instance);
+
+        let mut references = Vec::with_capacity(5_002);
+        for index in 0..5_001 {
+            let mut reference = make_ref(
+                &format!("ref-call-{index:05}"),
+                "calls_symbol",
+                "resolved",
+                "resolved_import",
+                Some(target_id),
+                Some("sym_target_fn"),
+            );
+            reference.start_offset = index * 2;
+            reference.end_offset = reference.start_offset + 1;
+            reference.line = index + 1;
+            references.push(reference);
+        }
+        let mut dispatch = make_ref(
+            "ref-dispatch-last",
+            "dispatches_thunk",
+            "resolved",
+            "resolved_import",
+            Some(target_id),
+            Some("sym_target_fn"),
+        );
+        dispatch.start_offset = 20_000;
+        dispatch.end_offset = 20_001;
+        dispatch.line = 10_001;
+        references.push(dispatch);
+
+        replace_file_references_internal(
+            &instance,
+            &FileReferenceBundleInput {
+                file_id: caller_id,
+                parse_fingerprint: "parse-high-fanout".to_string(),
+                export_surface_fingerprint: "exports-high-fanout".to_string(),
+                extractor_version: 2,
+                resolver_version: 2,
+                index_status: None,
+                references,
+            },
+        )
+        .unwrap();
+
+        let dispatch_edges = get_graph_edges_internal(
+            &instance,
+            "sym:sym_caller_comp",
+            Some(crate::storage::types::GraphEdgeQueryOptions {
+                direction: Some("outgoing".to_string()),
+                edge_types: Some(vec!["dispatches_thunk".to_string()]),
+                limit: Some(10),
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+        assert_eq!(dispatch_edges.len(), 1);
+        assert_eq!(
+            dispatch_edges[0].source_record_id.as_deref(),
+            Some("ref-dispatch-last")
+        );
+
+        let first = get_graph_edges_page_internal(
+            &instance,
+            "sym:sym_caller_comp",
+            Some(crate::storage::types::GraphEdgeQueryOptions {
+                direction: Some("outgoing".to_string()),
+                edge_types: Some(vec!["calls_symbol".to_string()]),
+                limit: Some(1_000),
+                offset: Some(0),
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+        let last = get_graph_edges_page_internal(
+            &instance,
+            "sym:sym_caller_comp",
+            Some(crate::storage::types::GraphEdgeQueryOptions {
+                direction: Some("outgoing".to_string()),
+                edge_types: Some(vec!["calls_symbol".to_string()]),
+                limit: Some(1_000),
+                offset: Some(5_000),
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+        assert_eq!(first.edges.len(), 1_000);
+        assert!(first.has_more);
+        assert_eq!(last.edges.len(), 1);
+        assert!(!last.has_more);
+        assert_ne!(first.edges[0].edge_id, last.edges[0].edge_id);
+
+        let mut mixed_edges = Vec::new();
+        let mut offset = 0;
+        loop {
+            let page = get_graph_edges_page_internal(
+                &instance,
+                "sym:sym_caller_comp",
+                Some(crate::storage::types::GraphEdgeQueryOptions {
+                    direction: Some("both".to_string()),
+                    edge_types: Some(vec![
+                        "declares_symbol".to_string(),
+                        "calls_symbol".to_string(),
+                        "dispatches_thunk".to_string(),
+                    ]),
+                    limit: Some(1_000),
+                    offset: Some(offset),
+                    ..Default::default()
+                }),
+            )
+            .unwrap();
+            assert_eq!(page.offset, offset);
+            assert_eq!(page.limit, 1_000);
+            mixed_edges.extend(page.edges);
+            if !page.has_more {
+                break;
+            }
+            offset += 1_000;
+        }
+        assert_eq!(mixed_edges.len(), 5_003);
+        assert_eq!(
+            mixed_edges
+                .iter()
+                .map(|edge| edge.edge_id.as_str())
+                .collect::<std::collections::HashSet<_>>()
+                .len(),
+            mixed_edges.len()
+        );
+        assert_eq!(mixed_edges[0].edge_type, "declares_symbol");
+        assert!(mixed_edges
+            .iter()
+            .any(|edge| edge.source_record_id.as_deref() == Some("ref-dispatch-last")));
+    }
+
+    #[test]
+    fn graph_reuses_only_proven_import_reference_targets_for_symbol_import_edges() {
+        let tmp = LocalSandbox::new("graph-import-symbol-reference");
+        let (_project, _data, instance) = open_test_instance(&tmp, "project");
+        let (caller_id, target_id) = seed_two_files_and_symbols(&instance);
+
+        replace_file_references_internal(
+            &instance,
+            &FileReferenceBundleInput {
+                file_id: caller_id,
+                parse_fingerprint: "parse-import-chain".to_string(),
+                export_surface_fingerprint: "exports-import-chain".to_string(),
+                extractor_version: 2,
+                resolver_version: 2,
+                index_status: None,
+                references: vec![
+                    make_ref(
+                        "ref-proven-barrel-target",
+                        "calls_symbol",
+                        "resolved",
+                        "resolved_import",
+                        Some(target_id),
+                        Some("sym_target_fn"),
+                    ),
+                    make_ref(
+                        "ref-ambiguous-star-target",
+                        "references_symbol",
+                        "ambiguous",
+                        "ambiguous_import_member",
+                        None,
+                        None,
+                    ),
+                ],
+            },
+        )
+        .unwrap();
+
+        let edges = get_graph_edges_internal(
+            &instance,
+            &format!("file:{caller_id}"),
+            Some(crate::storage::types::GraphEdgeQueryOptions {
+                direction: Some("outgoing".to_string()),
+                edge_types: Some(vec!["imports_symbol".to_string()]),
+                limit: Some(20),
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+        assert_eq!(edges.len(), 1);
+        assert_eq!(edges[0].to_node_id.as_deref(), Some("sym:sym_target_fn"));
+        assert_eq!(
+            edges[0].evidence_provenance.as_deref(),
+            Some("static_reference_index")
+        );
+        assert_eq!(
+            edges[0].source_record_id.as_deref(),
+            Some("ref-proven-barrel-target")
+        );
+        assert_eq!(
+            get_graph_stats_internal(&instance)
+                .unwrap()
+                .imports_symbol_edge_count,
+            1
+        );
+    }
+
+    #[test]
+    fn outgoing_reference_pagination_is_complete_and_stable() {
+        let tmp = LocalSandbox::new("reference-pagination");
+        let (_project, _data, instance) = open_test_instance(&tmp, "project");
+        let (caller_id, target_id) = seed_two_files_and_symbols(&instance);
+        let references = (0..2_001)
+            .map(|index| {
+                let mut reference = make_ref(
+                    &format!("ref-{index:04}"),
+                    "calls_symbol",
+                    "resolved",
+                    "resolved_import",
+                    Some(target_id),
+                    Some("sym_target_fn"),
+                );
+                reference.line = index;
+                reference.start_offset = index * 2;
+                reference.end_offset = index * 2 + 1;
+                reference
+            })
+            .collect();
+        replace_file_references_internal(
+            &instance,
+            &FileReferenceBundleInput {
+                file_id: caller_id,
+                parse_fingerprint: "parse-many".to_string(),
+                export_surface_fingerprint: "exports-many".to_string(),
+                extractor_version: 2,
+                resolver_version: 2,
+                index_status: None,
+                references,
+            },
+        )
+        .unwrap();
+
+        let mut all = Vec::new();
+        for offset in [0, 1_000, 2_000] {
+            let page = query_outgoing_references_internal(
+                &instance,
+                caller_id,
+                Some(ReferenceQueryOptions {
+                    resolved_only: Some(true),
+                    limit: Some(1_000),
+                    offset: Some(offset),
+                    ..Default::default()
+                }),
+            )
+            .unwrap();
+            all.extend(page);
+        }
+        assert_eq!(all.len(), 2_001);
+        assert_eq!(all[999].reference_id, "ref-0999");
+        assert_eq!(all[1_000].reference_id, "ref-1000");
+        assert_eq!(all[2_000].reference_id, "ref-2000");
+        assert_eq!(
+            all.iter()
+                .map(|reference| reference.reference_id.as_str())
+                .collect::<HashSet<_>>()
+                .len(),
+            2_001
+        );
+    }
+
     #[test]
     fn test_fresh_migration_fk_inline_noise_queries_and_isolation() {
         let tmp = LocalSandbox::new("ref_repo");
         let (proj_a, _data_a, inst_a) = open_test_instance(&tmp, "projA");
         let (_proj_b, _data_b, inst_b) = open_test_instance(&tmp, "projB");
 
-        // 1. Fresh DB schema_version == 10
+        // 1. Fresh DB uses the current schema.
         {
             let lease = inst_a.readers.acquire().unwrap();
-            let v: u32 = lease.conn().query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
-            assert_eq!(v, 10);
+            let v: u32 = lease
+                .conn()
+                .query_row("PRAGMA user_version", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(v, CURRENT_SCHEMA_VERSION);
         }
 
         let (caller_a, target_a) = seed_two_files_and_symbols(&inst_a);
         let (caller_b, target_b) = seed_two_files_and_symbols(&inst_b);
 
         // 2. Persist resolved, ambiguous, diagnostic unresolved, inline callback, duplicate ID, + noise (js_builtin / external_import)
-        let mut inline_cb = make_ref("ref_inline_1", "binds_handler", "unresolved", "inline_jsx_callback", None, None);
+        let mut inline_cb = make_ref(
+            "ref_inline_1",
+            "binds_handler",
+            "unresolved",
+            "inline_jsx_callback",
+            None,
+            None,
+        );
         inline_cb.provenance = "jsx_inline_callback".to_string();
         inline_cb.target_resolution_kind = Some("inline_callback".to_string());
         inline_cb.source_name = "onPress".to_string();
         inline_cb.callback_prop_name = Some("onPress".to_string());
 
-        let mut amb = make_ref("ref_amb_1", "calls_symbol", "ambiguous", "ambiguous_import_target", None, None);
+        let mut amb = make_ref(
+            "ref_amb_1",
+            "calls_symbol",
+            "ambiguous",
+            "ambiguous_import_target",
+            None,
+            None,
+        );
         amb.candidate_count = 2;
         amb.candidate_targets_json = Some(r#"[{"fileId":2,"sym":"submitAction"}]"#.to_string());
 
@@ -927,15 +1395,50 @@ mod tests {
                 resolver_version: 2,
                 index_status: None,
                 references: vec![
-                    make_ref("ref_ok_1", "calls_symbol", "resolved", "resolved_import", Some(target_a), Some("sym_target_fn")),
+                    make_ref(
+                        "ref_ok_1",
+                        "calls_symbol",
+                        "resolved",
+                        "resolved_import",
+                        Some(target_a),
+                        Some("sym_target_fn"),
+                    ),
                     // Duplicate reference_id in same batch -> idempotently deduplicated
-                    make_ref("ref_ok_1", "calls_symbol", "resolved", "resolved_import", Some(target_a), Some("sym_target_fn")),
+                    make_ref(
+                        "ref_ok_1",
+                        "calls_symbol",
+                        "resolved",
+                        "resolved_import",
+                        Some(target_a),
+                        Some("sym_target_fn"),
+                    ),
                     inline_cb,
                     amb,
-                    make_ref("ref_diag_unres", "calls_symbol", "unresolved", "unresolved_import_member", None, None),
+                    make_ref(
+                        "ref_diag_unres",
+                        "calls_symbol",
+                        "unresolved",
+                        "unresolved_import_member",
+                        None,
+                        None,
+                    ),
                     // Noise -> MUST be skipped
-                    make_ref("ref_noise_1", "calls_symbol", "unresolved", "js_builtin", None, None),
-                    make_ref("ref_noise_2", "calls_symbol", "unresolved", "external_import", None, None),
+                    make_ref(
+                        "ref_noise_1",
+                        "calls_symbol",
+                        "unresolved",
+                        "js_builtin",
+                        None,
+                        None,
+                    ),
+                    make_ref(
+                        "ref_noise_2",
+                        "calls_symbol",
+                        "unresolved",
+                        "external_import",
+                        None,
+                        None,
+                    ),
                 ],
             },
         )
@@ -958,6 +1461,7 @@ mod tests {
                 ref_kinds: None,
                 min_confidence_tier: Some("proven".to_string()),
                 limit: Some(10),
+                offset: None,
             }),
         )
         .unwrap();
@@ -973,16 +1477,21 @@ mod tests {
                 ref_kinds: Some(vec!["binds_handler".to_string()]),
                 min_confidence_tier: None,
                 limit: Some(10),
+                offset: None,
             }),
         )
         .unwrap();
         assert_eq!(out_binds.len(), 1);
         assert_eq!(out_binds[0].callback_prop_name.as_deref(), Some("onPress"));
         assert_eq!(out_binds[0].target_symbol_id, None);
-        assert_eq!(out_binds[0].target_resolution_kind.as_deref(), Some("inline_callback"));
+        assert_eq!(
+            out_binds[0].target_resolution_kind.as_deref(),
+            Some("inline_callback")
+        );
         assert_eq!(out_binds[0].confidence_tier, "ambiguous");
 
-        let in_sym = query_incoming_references_by_symbol_internal(&inst_a, "sym_target_fn", None).unwrap();
+        let in_sym =
+            query_incoming_references_by_symbol_internal(&inst_a, "sym_target_fn", None).unwrap();
         assert_eq!(in_sym.len(), 1);
         let in_file = query_incoming_references_by_file_internal(&inst_a, target_a, None).unwrap();
         assert_eq!(in_file.len(), 1);
@@ -1005,10 +1514,16 @@ mod tests {
         let survived = query_incoming_references_by_file_internal(&inst_a, target_a, None).unwrap();
         assert_eq!(survived.len(), 1);
         assert_eq!(survived[0].target_symbol_id, None);
-        assert_eq!(survived[0].target_symbol_name.as_deref(), Some("submitAction"));
+        assert_eq!(
+            survived[0].target_symbol_name.as_deref(),
+            Some("submitAction")
+        );
 
         assert_eq!(
-            get_reference_index_file_internal(&inst_a, caller_a).unwrap().unwrap().index_status,
+            get_reference_index_file_internal(&inst_a, caller_a)
+                .unwrap()
+                .unwrap()
+                .index_status,
             "stale"
         );
         let resolved_after_target_delete = query_outgoing_references_internal(
@@ -1026,11 +1541,22 @@ mod tests {
         {
             let mut writer_guard = inst_a.writer.lock().unwrap();
             let writer = writer_guard.as_mut().unwrap();
-            let tx = writer.transaction_with_behavior(TransactionBehavior::Immediate).unwrap();
-            tx.execute("DELETE FROM symbol_references WHERE file_id = ?1", params![caller_a]).unwrap();
+            let tx = writer
+                .transaction_with_behavior(TransactionBehavior::Immediate)
+                .unwrap();
+            tx.execute(
+                "DELETE FROM symbol_references WHERE file_id = ?1",
+                params![caller_a],
+            )
+            .unwrap();
             // Drop without commit -> automatic rollback
         }
-        assert_eq!(query_outgoing_references_internal(&inst_a, caller_a, None).unwrap().len(), 4);
+        assert_eq!(
+            query_outgoing_references_internal(&inst_a, caller_a, None)
+                .unwrap()
+                .len(),
+            4
+        );
 
         // 7. Reopen / restart persistence test
         close_project_storage_internal(&proj_a).unwrap();
@@ -1048,9 +1574,17 @@ mod tests {
         .unwrap();
         let inst_reopen = get_open_instance(&info_reopen.canonical_root).unwrap();
         assert_eq!(
-            get_reference_index_file_internal(&inst_reopen, caller_a).unwrap().unwrap().index_status,
+            get_reference_index_file_internal(&inst_reopen, caller_a)
+                .unwrap()
+                .unwrap()
+                .index_status,
             "stale"
         );
-        assert_eq!(query_outgoing_references_internal(&inst_reopen, caller_a, None).unwrap().len(), 4);
+        assert_eq!(
+            query_outgoing_references_internal(&inst_reopen, caller_a, None)
+                .unwrap()
+                .len(),
+            4
+        );
     }
 }

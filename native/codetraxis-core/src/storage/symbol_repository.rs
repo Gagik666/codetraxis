@@ -617,7 +617,7 @@ pub fn replace_file_symbols_batch_internal(
                 ])?;
             }
         }
-        tx.commit()?;
+        instance.commit_write_tx(tx)?;
     }
     instance.bump_graph_epoch();
 
@@ -702,7 +702,7 @@ pub fn delete_symbols_by_file_ids_internal(
                 }
             }
         }
-        tx.commit()?;
+        instance.commit_write_tx(tx)?;
     }
     if deleted > 0 {
         instance.bump_graph_epoch();
@@ -739,7 +739,7 @@ pub fn get_symbols_by_file_id_internal(
         "SELECT {SELECT_SYMBOL_COLUMNS}
          FROM symbols
          WHERE file_id = ?1
-         ORDER BY start_offset ASC
+         ORDER BY start_offset ASC, symbol_id ASC
          LIMIT ?2 OFFSET ?3"
     );
     let mut stmt = conn.prepare_cached(&sql)?;
@@ -822,8 +822,9 @@ pub fn find_symbols_by_name_internal(
         None
     };
 
-    let lease = instance.readers.acquire()?;
-    let conn = lease.conn();
+    let mut lease = instance.readers.acquire()?;
+    let tx = lease.begin_read_tx()?;
+    let conn: &Connection = &tx;
 
     if exact {
         let sql = format!(
@@ -1124,7 +1125,7 @@ pub fn get_child_symbols_internal(
         "SELECT {SELECT_SYMBOL_COLUMNS}
          FROM symbols
          WHERE parent_symbol_id = ?1
-         ORDER BY start_offset ASC
+         ORDER BY start_offset ASC, symbol_id ASC
          LIMIT ?2 OFFSET ?3"
     );
     let mut stmt = conn.prepare_cached(&sql)?;
@@ -1186,7 +1187,7 @@ pub fn get_imports_by_file_id_internal(
         "SELECT {SELECT_IMPORT_COLUMNS}
          FROM module_imports
          WHERE file_id = ?1
-         ORDER BY start_offset ASC
+         ORDER BY start_offset ASC, import_id ASC
          LIMIT ?2 OFFSET ?3"
     );
     let mut stmt = conn.prepare_cached(&sql)?;
@@ -1222,7 +1223,7 @@ pub fn get_exports_by_file_id_internal(
         "SELECT {SELECT_EXPORT_COLUMNS}
          FROM module_exports
          WHERE file_id = ?1
-         ORDER BY start_offset ASC
+         ORDER BY start_offset ASC, export_id ASC
          LIMIT ?2 OFFSET ?3"
     );
     let mut stmt = conn.prepare_cached(&sql)?;
